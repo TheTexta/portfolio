@@ -344,12 +344,22 @@ test("marketplace demos omit the removed banner and retain recording credits", a
   const notes = page.getByText(/Interactive demo using sample listings/);
   await expect(notes).toHaveCount(0);
   await expect(page.getByText(/Built on.*RVRX\/grailed-plus/)).toHaveCount(0);
-  const recordingNote = page.getByText(
-    "Recorded MobileCLIP-S1 comparison · sample metadata.",
-  );
+  const recordingNote = page.locator("#feature-market-compare p").filter({
+    hasText: "A recorded example using sample listings—not a live search.",
+  });
   await expect(recordingNote).toHaveCount(1);
-  await expect(recordingNote).toContainText(
-    "No live search or model download.",
+  await expect(
+    recordingNote.getByRole("link", { name: "Photo credits", exact: true }),
+  ).toHaveAttribute(
+    "href",
+    "/projects/grailed-plus/recorded-demo/photo-credits.html",
+  );
+  await recordingNote.scrollIntoViewIfNeeded();
+  await expect(
+    page.locator('#feature-market-compare iframe[src*="recorded-demo/"]'),
+  ).toHaveAttribute(
+    "aria-describedby",
+    (await recordingNote.getAttribute("id"))!,
   );
   for (const frame of await page
     .locator('iframe[title*="sample listings"]:not([src*="recorded-demo/"])')

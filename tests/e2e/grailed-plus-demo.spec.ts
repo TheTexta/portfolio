@@ -48,19 +48,27 @@ for (const colorScheme of ["light", "dark"] as const) {
         exact: true,
       }),
     ).toBeInViewport();
-    const position = await page.locator("#feature-pricing").evaluate(
-      (section) =>
-        new Promise<number>((resolve) => {
-          const target = Math.round(
-            section.getBoundingClientRect().top + scrollY + 87,
-          );
-          scrollTo({ top: target, behavior: "instant" });
-          requestAnimationFrame(() =>
-            requestAnimationFrame(() => resolve(target)),
-          );
-        }),
-    );
-    await expect.poll(() => page.evaluate(() => scrollY)).toBe(position);
+    const section = page.locator("#feature-pricing");
+    await section.evaluate((section) => {
+      scrollTo({
+        top: Math.round(section.getBoundingClientRect().top + scrollY + 87),
+        behavior: "instant",
+      });
+    });
+    // The recording above can grow after loading. Native scroll anchoring
+    // preserves the visible section, not its absolute document scroll offset.
+    await expect(
+      page
+        .locator("#feature-market-compare")
+        .getByRole("slider", { name: "Image comparison timeline" }),
+    ).toBeEnabled();
+    await expect
+      .poll(() =>
+        section.evaluate((section) =>
+          Math.round(section.getBoundingClientRect().top),
+        ),
+      )
+      .toBe(-87);
   });
 }
 
