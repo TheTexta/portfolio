@@ -340,7 +340,7 @@ test("Contact deep links move the next keyboard step to contact actions", async 
 test("marketplace demos omit the removed banner and retain recording credits", async ({
   page,
 }) => {
-  await page.goto("/grailed-plus");
+  await page.goto("/grailed-plus#feature-market-compare");
   const notes = page.getByText(/Interactive demo using sample listings/);
   await expect(notes).toHaveCount(0);
   await expect(page.getByText(/Built on.*RVRX\/grailed-plus/)).toHaveCount(0);
