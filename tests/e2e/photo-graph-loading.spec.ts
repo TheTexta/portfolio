@@ -73,37 +73,39 @@ for (const colorScheme of ["light", "dark"] as const) {
 
         // Observe actual paint frames, rather than assuming an opacity class
         // guarantees a fade or a canvas exists when loading finishes.
-        const reveal = status.evaluate(
-          (overlay) =>
-            new Promise<{ faded: boolean; canvasReady: boolean }>(
-              (resolve, reject) => {
-                const graph = overlay.parentElement!;
-                const start = performance.now();
-                let faded = false;
-                const sample = () => {
-                  if (!overlay.isConnected) {
-                    resolve({
-                      faded,
-                      canvasReady: Boolean(
-                        graph.querySelector('[data-graph-mode="2d"] canvas'),
-                      ),
-                    });
-                    return;
-                  }
-                  const opacity = Number(getComputedStyle(overlay).opacity);
-                  faded ||= opacity > 0 && opacity < 1;
-                  if (performance.now() - start > 15_000) {
-                    reject(new Error("Loading overlay did not finish"));
-                    return;
-                  }
-                  requestAnimationFrame(sample);
-                };
+        // Arm the observer before releasing the request: evaluate() alone can
+        // start after a reduced-motion overlay has already been removed.
+        const reveal = await status.evaluateHandle((overlay) => ({
+          result: new Promise<{ faded: boolean; canvasReady: boolean }>(
+            (resolve, reject) => {
+              const graph = overlay.parentElement!;
+              const start = performance.now();
+              let faded = false;
+              const sample = () => {
+                if (!overlay.isConnected) {
+                  resolve({
+                    faded,
+                    canvasReady: Boolean(
+                      graph.querySelector('[data-graph-mode="2d"] canvas'),
+                    ),
+                  });
+                  return;
+                }
+                const opacity = Number(getComputedStyle(overlay).opacity);
+                faded ||= opacity > 0 && opacity < 1;
+                if (performance.now() - start > 15_000) {
+                  reject(new Error("Loading overlay did not finish"));
+                  return;
+                }
                 requestAnimationFrame(sample);
-              },
-            ),
-        );
+              };
+              requestAnimationFrame(sample);
+            },
+          ),
+        }));
         release();
-        const result = await reveal;
+        const result = await reveal.evaluate(({ result }) => result);
+        await reveal.dispose();
         expect(result.canvasReady).toBe(true);
         expect(result.faded).toBe(reducedMotion === "no-preference");
         await expect(bar).toHaveCount(0);
