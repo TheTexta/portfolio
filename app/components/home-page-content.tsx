@@ -113,9 +113,10 @@ export default function HomePageContent() {
         </div>
       </section>
 
-      <footer
+      <section
         tabIndex={-1}
         id="contact"
+        aria-label="Contact"
         className="scroll-mt-12 pt-12 pb-16 outline-none sm:py-20 lg:py-24"
       >
         <EditorialRuleHeading>Contact</EditorialRuleHeading>
@@ -149,7 +150,7 @@ export default function HomePageContent() {
             </ul>
           </BorderContainer>
         </div>
-      </footer>
+      </section>
     </>
   );
 }

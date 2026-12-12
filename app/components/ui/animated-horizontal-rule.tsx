@@ -62,3 +62,37 @@ export function AnimatedHorizontalRule({
     </>
   );
 }
+
+export function AnimatedFooterTicks() {
+  // Observe the full tick area even while the lines are scaled to zero.
+  const ticksRef = useRef<HTMLDivElement>(null);
+  const isInView = useInView(ticksRef);
+  const shouldReduceMotion = useReducedMotion();
+
+  return (
+    <div
+      ref={ticksRef}
+      aria-hidden
+      className="@container absolute inset-x-5 bottom-0 sm:inset-x-8 lg:inset-x-12"
+    >
+      <motion.div
+        className="grid origin-bottom grid-cols-1 grid-rows-1 items-end justify-items-center *:col-start-1 *:row-start-1"
+        initial={false}
+        animate={{ scaleY: shouldReduceMotion || isInView ? 1 : 0 }}
+        transition={
+          shouldReduceMotion || !isInView
+            ? { duration: 0 }
+            : horizontalRuleTransition
+        }
+      >
+        <span className="h-6 w-full border-x border-ink" />
+        {/* Keep the content, title and article guides at least 4px off the gutters. */}
+        <span className="hidden h-8 w-228.25 border-x border-ink @min-[57.5625rem]:block" />
+        <span className="hidden h-12 w-200 border-x border-ink @min-[50.5rem]:block" />
+        <span className="hidden h-8 w-2xl border-x border-ink @min-[42.5rem]:block" />
+        <span className="h-6 w-[calc(100%-4rem)] max-w-160 border-x border-ink" />
+        <span className="h-1.5 w-px bg-ink" />
+      </motion.div>
+    </div>
+  );
+}
