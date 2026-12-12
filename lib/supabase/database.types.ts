@@ -50,6 +50,23 @@ export type SupabaseDatabase = {
     };
     Views: Record<string, never>;
     Functions: {
+      cms_operations: {
+        Args: { p_actor: string };
+        Returns: unknown;
+      };
+      cms_register_project: {
+        Args: { p_actor: string; p_project: string };
+        Returns: undefined;
+      };
+      cms_set_access: {
+        Args: {
+          p_actor: string;
+          p_project: string;
+          p_user: string;
+          p_grant: boolean;
+        };
+        Returns: undefined;
+      };
       queue_photo_graph_r2_deletion: {
         Args: { p_node_id: number };
         Returns: number;

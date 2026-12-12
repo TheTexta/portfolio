@@ -68,6 +68,30 @@ test.beforeEach(async ({ context }) => {
   ).toBeTruthy();
 });
 
+test("delete review identifies retained neighbours and cancels without a write", async ({
+  page,
+}) => {
+  await page.route("**/api/admin/photo-graph/graph", (route) =>
+    route.fulfill({ json: graph }),
+  );
+  let writes = 0;
+  await page.route("**/api/admin/photo-graph/delete", (route) => {
+    writes++;
+    return route.abort();
+  });
+  await page.goto("/admin");
+  const trigger = page
+    .getByRole("button", { name: "Delete", exact: true })
+    .first();
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "Delete photo 10?" });
+  await expect(dialog).toContainText("Connected photos: 30.");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeEnabled();
+  expect(writes).toBe(0);
+});
+
 test("source, visibility and relationships use loaded metadata, not preview settings", async ({
   page,
 }, info) => {

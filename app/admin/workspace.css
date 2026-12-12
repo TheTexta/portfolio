@@ -1,0 +1,76 @@
+.cms.dy-admin {
+  --color-canvas: var(--cms-canvas);
+  --color-surface: var(--cms-surface);
+  --color-ink: var(--cms-ink);
+  --color-muted: var(--cms-muted);
+  --color-danger: var(--cms-danger);
+  --color-warning: light-dark(#804a00, #ffd484);
+  --color-success: light-dark(#126131, #81e3a2);
+  --canvas-rgb: 255 255 255;
+  --ink-rgb: 0 0 0;
+  --surface-rgb: 233 233 233;
+  --muted-rgb: 88 88 88;
+  --danger-rgb: 169 19 19;
+  --action-hover-rgb: 66 66 66;
+  --success-rgb: 18 97 49;
+  --warning-rgb: 128 74 0;
+}
+.dy-admin[data-cms-theme="dark"] {
+  --canvas-rgb: 0 0 0;
+  --ink-rgb: 235 235 235;
+  --surface-rgb: 38 38 38;
+  --muted-rgb: 186 186 186;
+  --danger-rgb: 255 150 150;
+  --action-hover-rgb: 194 194 194;
+  --success-rgb: 129 227 162;
+  --warning-rgb: 255 212 132;
+}
+@media (prefers-color-scheme: dark) {
+  .dy-admin:not([data-cms-theme="light"]) {
+    --canvas-rgb: 0 0 0;
+    --ink-rgb: 235 235 235;
+    --surface-rgb: 38 38 38;
+    --muted-rgb: 186 186 186;
+    --danger-rgb: 255 150 150;
+    --action-hover-rgb: 194 194 194;
+    --success-rgb: 129 227 162;
+    --warning-rgb: 255 212 132;
+  }
+}
+.dy-admin .cms-entry h2,
+.dy-admin .cms-body > h2 {
+  font: 600 clamp(1.375rem, 2vw, 2rem)/1.25 var(--cms-display);
+  letter-spacing: -0.025em;
+}
+.dy-admin .ops-readings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 1rem;
+  padding-block: 0.75rem;
+}
+.dy-admin .ops-readings dt,
+.dy-admin .ops-status {
+  font-size: 0.75rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.dy-admin .ops-readings dt {
+  color: var(--cms-muted);
+}
+.dy-admin .ops-status[data-state="critical"] {
+  color: var(--cms-danger);
+}
+.dy-admin .ops-status:is([data-state="warning"], [data-state="stale"]) {
+  color: var(--color-warning);
+}
+.dy-admin .ops-form {
+  align-items: end;
+  margin-block: 1rem;
+}
+.dy-admin .ops-form label {
+  width: min(100%, 25rem);
+}
+.dy-admin .cms-body > section {
+  scroll-margin-top: 1rem;
+}

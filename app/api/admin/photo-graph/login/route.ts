@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 
 import { NextResponse } from "next/server";
 
-import { isAdminUser } from "@/lib/server/admin-auth";
+import { hasPhotoGraphAccess } from "@/lib/server/admin-auth";
+import { isOperator } from "@/lib/server/operator";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
@@ -170,7 +171,11 @@ export async function POST(request: Request) {
     return tooManyFailedLogins(60);
   }
 
-  if (error || !isAdminUser(data.user)) {
+  if (
+    error ||
+    (!isOperator(data.user) &&
+      !(await hasPhotoGraphAccess(data.user, supabase)))
+  ) {
     // A valid Supabase account alone does not grant admin access.
     if (data.session) {
       await supabase.auth.signOut({ scope: "local" });

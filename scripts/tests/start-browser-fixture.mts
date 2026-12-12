@@ -40,6 +40,8 @@ const claims = Buffer.from(
 ).toString("base64url");
 const unsigned = `${header}.${claims}`;
 const token = `${unsigned}.${createHmac("sha256", "test-only").update(unsigned).digest("base64url")}`;
+const member = "22222222-2222-4222-8222-222222222222";
+let granted = false;
 // No Storage or database writes are implemented. Every backend URL points here.
 const auth = createServer(async (request, response) => {
   const path = new URL(request.url ?? "/", "http://localhost").pathname;
@@ -66,6 +68,45 @@ const auth = createServer(async (request, response) => {
     request.headers.authorization === `Bearer ${token}`
   )
     return send(200, user);
+  if (
+    path.startsWith("/rest/v1/rpc/cms_") &&
+    request.method === "POST" &&
+    request.headers.authorization === "Bearer test-service"
+  ) {
+    let text = "";
+    for await (const chunk of request) text += chunk;
+    const input = JSON.parse(text);
+    if (input.p_actor !== adminId) return send(403, null);
+    if (path === "/rest/v1/rpc/cms_operations") {
+      return send(200, {
+        projects: [
+          { project: "anya", registered_at: new Date().toISOString() },
+        ],
+        reports: [
+          {
+            project: "anya",
+            observed_at: new Date(Date.now() - 360000).toISOString(),
+            report: {
+              status: "ok",
+              queueDepth: 0,
+              rawLog: "must-never-reach-browser",
+            },
+          },
+        ],
+        members: granted ? [{ project: "anya", user_id: member }] : [],
+        audit: [],
+      });
+    }
+    if (
+      path === "/rest/v1/rpc/cms_set_access" &&
+      input.p_project === "anya" &&
+      input.p_user === member &&
+      typeof input.p_grant === "boolean"
+    ) {
+      granted = input.p_grant;
+      return send(204, null);
+    }
+  }
   return send(404, { message: "Unsupported test-only endpoint" });
 });
 auth.listen(0, "127.0.0.1");
@@ -133,6 +174,8 @@ const child = spawn(
       NEXT_PUBLIC_SUPABASE_ANON_KEY: "test-anon",
       SUPABASE_SERVICE_ROLE_KEY: "test-service",
       SUPABASE_ADMIN_USER_IDS: adminId,
+      CMS_OPERATOR_USER_ID: adminId,
+      CMS_ACCESS_MODE: "legacy",
     },
     stdio: "inherit",
   },

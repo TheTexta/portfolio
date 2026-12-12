@@ -10,13 +10,14 @@ import { setTimeout as delay } from "node:timers/promises";
 
 const adminId = "11111111-1111-4111-8111-111111111111";
 const memberId = "22222222-2222-4222-8222-222222222222";
+const operatorId = "33333333-3333-4333-8333-333333333333";
 const cookieName = "photo_graph_supabase_auth";
 const password = "local-test-password";
 const projectDir = fileURLToPath(new URL("../../", import.meta.url));
 let fixtureDir: string;
-const users = [adminId, memberId].map((id, index) => ({
+const users = [adminId, memberId, operatorId].map((id, index) => ({
   id,
-  email: index === 0 ? "admin@example.test" : "member@example.test",
+  email: ["admin", "member", "operator"][index] + "@example.test",
   aud: "authenticated",
   role: "authenticated",
   app_metadata: { provider: "email" },
@@ -149,6 +150,8 @@ async function startNext(authPort: number, allowedIds: string) {
         NEXT_PUBLIC_SUPABASE_ANON_KEY: "local-test-anon-key",
         SUPABASE_SERVICE_ROLE_KEY: "local-test-service-key",
         SUPABASE_ADMIN_USER_IDS: allowedIds,
+        CMS_ACCESS_MODE: "legacy",
+        CMS_OPERATOR_USER_ID: operatorId,
       },
       stdio: ["ignore", "pipe", "pipe"],
     },
@@ -246,6 +249,27 @@ async function validate() {
     assert.equal((await login(users[1].email)).status, 401);
 
     const memberSession = session(users[1]);
+    const operator = await login(users[2].email);
+    assert.equal(operator.status, 200);
+    const operatorCookie = responseCookies(operator);
+    const landing = await fetch(`${base}/admin`, {
+      headers: { cookie: operatorCookie },
+      redirect: "manual",
+    });
+    assert.equal(landing.status, 307);
+    assert.equal(landing.headers.get("location"), "/admin/operations");
+    const forgedOperator = sessionCookie({ ...memberSession, user: users[2] });
+    assert.equal(
+      (
+        await fetch(`${base}/api/admin/operations`, {
+          headers: { cookie: forgedOperator },
+        })
+      ).status,
+      403,
+    );
+    console.log(
+      "PASS: owner-only login opens operations and forged owner is denied",
+    );
     const forgedUserCookie = sessionCookie({
       ...memberSession,
       user: users[0],
@@ -270,6 +294,7 @@ async function validate() {
       "photo_graph_admin_session=legacy",
       sessionCookie(memberSession),
       forgedUserCookie,
+      operatorCookie,
     ]) {
       for (const [route, method] of protectedRoutes) {
         const response = await fetch(`${base}/api/admin/photo-graph/${route}`, {
@@ -284,7 +309,7 @@ async function validate() {
       }
     }
     console.log(
-      "PASS: every admin API rejects anonymous, legacy, non-admin, and forged-user sessions",
+      "PASS: every graph API rejects anonymous, legacy, non-admin, operator-only and forged-user sessions",
     );
 
     const signedIn = await login();
@@ -302,6 +327,22 @@ async function validate() {
       headers: { cookie },
     });
     assert.match(await authorizedPage.text(), /Manage Photos/);
+    const operations = `${base}/api/admin/operations`;
+    assert.equal(
+      (await fetch(operations, { headers: { cookie } })).status,
+      403,
+    );
+    assert.equal(
+      (
+        await fetch(operations, {
+          method: "POST",
+          headers: { cookie, origin: base, "content-type": "application/json" },
+          body: JSON.stringify({ project: "anya", action: "register" }),
+        })
+      ).status,
+      403,
+    );
+    console.log("PASS: graph admin cannot view or mutate operations");
     const allowed = await fetch(`${base}/api/admin/photo-graph/upload-url`, {
       method: "POST",
       headers: { cookie, "content-type": "application/json" },

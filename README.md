@@ -40,6 +40,12 @@ see [development and configuration](docs/development.md) and
 credentials just to run the UI, or expose privileged keys through `NEXT_PUBLIC_*`.
 Spotify Nodify is retired; Spotify credentials are not required.
 
+`/admin` uses the pinned `lib/shared-cms` workspace. Photo Graph keeps its
+allowlist by default. `CMS_ACCESS_MODE` controls the staged membership check;
+`CMS_OPERATOR_USER_ID` separately restricts `/admin/operations` to the owner.
+Both are server-only. See [operations setup](docs/photo-graph-admin.md#owner-operations)
+for the database prerequisites, grant semantics and rollback.
+
 ## Checks
 
 ```bash

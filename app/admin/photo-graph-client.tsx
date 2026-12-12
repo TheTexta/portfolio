@@ -18,11 +18,7 @@ import {
   GRAPH_CONTROL_SLIDERS,
 } from "@/app/components/projects/photo-graph/config";
 import { ControlButton, ControlLabel } from "@/app/components/ui/control";
-import {
-  EDITORIAL_HEADER_CONTROL_CLASS,
-  SiteHeader,
-} from "@/app/components/ui/editorial";
-import ThemeToggle from "@/app/components/ui/theme-toggle";
+import { Action, Review, Transfer, Workspace } from "@/lib/shared-cms/react";
 import type {
   AdminPhotoGraphNode,
   AdminPhotoGraphResponse,
@@ -268,8 +264,39 @@ function buildPreviewGraphUrl(
   return `/api/admin/photo-graph/graph-preview?${searchParams.toString()}`;
 }
 
-export default function PhotoGraphAdminClient() {
+export default function PhotoGraphAdminClient({
+  operator = false,
+}: {
+  operator?: boolean;
+}) {
+  const [reviewNode, setReviewNode] = useState<AdminPhotoGraphNode | null>(
+    null,
+  );
   const router = useRouter();
+  const previewRoot = useRef<HTMLDivElement>(null);
+  const [previewDark, setPreviewDark] = useState<boolean>();
+  useEffect(() => {
+    // Canvas drawing needs an explicit colour scheme; the public site theme
+    // and editor preference are independent, including in system mode.
+    const root = previewRoot.current?.closest<HTMLElement>(".cms");
+    if (!root) return;
+    const system = window.matchMedia("(prefers-color-scheme: dark)");
+    const sync = () => {
+      const theme = root.dataset.cmsTheme;
+      setPreviewDark(theme === "dark" || (theme !== "light" && system.matches));
+    };
+    const observer = new MutationObserver(sync);
+    observer.observe(root, {
+      attributes: true,
+      attributeFilter: ["data-cms-theme"],
+    });
+    system.addEventListener("change", sync);
+    sync();
+    return () => {
+      observer.disconnect();
+      system.removeEventListener("change", sync);
+    };
+  }, []);
 
   const [files, setFiles] = useState<File[]>([]);
   const [pendingUpload, setPendingUpload] =
@@ -284,6 +311,10 @@ export default function PhotoGraphAdminClient() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [createdIds, setCreatedIds] = useState<string[]>([]);
   const [graphNodes, setGraphNodes] = useState<AdminPhotoGraphNode[]>([]);
+  const nodesById = useMemo(
+    () => new Map(graphNodes.map((node) => [node.id, node])),
+    [graphNodes],
+  );
   const [graphSource, setGraphSource] = useState<"database" | "static" | null>(
     null,
   );
@@ -762,14 +793,6 @@ export default function PhotoGraphAdminClient() {
         return;
       }
 
-      const confirmed = window.confirm(
-        `Delete node ${node.id}? This removes the photo and its graph edges.`,
-      );
-
-      if (!confirmed) {
-        return;
-      }
-
       setDeletingNodeId(node.id);
       setErrorMessage(null);
       setStatusWithLog(`Deleting node ${node.id}...`, "warn");
@@ -815,6 +838,7 @@ export default function PhotoGraphAdminClient() {
         );
       } finally {
         setDeletingNodeId(null);
+        setReviewNode(null);
       }
     },
     [
@@ -979,34 +1003,47 @@ export default function PhotoGraphAdminClient() {
     deletingNodeId !== null;
 
   return (
-    <main className="min-h-dvh bg-canvas text-ink">
-      <SiteHeader>
-        <ThemeToggle />
+    <Workspace
+      title="Dexter Young"
+      className="dy-admin"
+      navigation={
+        <>
+          <a href="#graph">Graph preview</a>
+          <a href="#uploads">Uploads{pendingUpload ? " · Recovery" : ""}</a>
+          <a href="#photos">Photos</a>
+          {operator && (
+            <a
+              href="/admin/operations"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Operations
+            </a>
+          )}
+        </>
+      }
+      account={
         <button
           type="button"
           onClick={handleLogout}
-          disabled={isSigningOut}
-          className={EDITORIAL_HEADER_CONTROL_CLASS}
+          disabled={isSigningOut || adminBusy}
         >
           {isSigningOut ? "Signing out..." : "Log Out"}
         </button>
-      </SiteHeader>
-      <div className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-8">
-        <div className="mb-6 flex flex-col gap-4 border-b border-ink pb-6 sm:flex-row sm:items-end sm:justify-between">
-          <div className="max-w-3xl">
-            <p className="text-[11px] font-medium tracking-[0.28em] uppercase opacity-55">
-              Admin
-            </p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight">
-              Photo Graph
-            </h1>
-            <p className="mt-2 text-sm leading-6 opacity-70">
-              Manage photos, preview the graph, and save its defaults.
-            </p>
-          </div>
+      }
+    >
+      <main className="cms-body">
+        <div className="cms-row mb-6">
+          <h1 className="cms-title">Photo Graph</h1>
+          <a href="#uploads" className="cms-action" data-tone="primary">
+            Add photos
+          </a>
         </div>
-
-        <section className="overflow-hidden border border-ink bg-surface p-4 sm:p-5">
+        <section
+          id="graph"
+          aria-label="Graph preview"
+          className="overflow-hidden border-y border-ink py-5"
+        >
           <div className="grid gap-5 xl:grid-cols-[minmax(18rem,24rem)_minmax(0,1fr)]">
             <div className="flex flex-col gap-4">
               <div className="border border-ink bg-canvas p-4">
@@ -1338,8 +1375,12 @@ export default function PhotoGraphAdminClient() {
                 </div>
               </div>
 
-              <div className="h-[min(42rem,70vh)] min-h-[22rem]">
+              <div
+                ref={previewRoot}
+                className="h-[min(42rem,70vh)] min-h-[22rem]"
+              >
                 <PhotoGraphCanvas
+                  forcedDarkMode={previewDark}
                   controls={previewGraphControls}
                   graphUrl={previewGraphUrl}
                   fitToCanvas
@@ -1351,11 +1392,28 @@ export default function PhotoGraphAdminClient() {
           </div>
         </section>
 
-        <section className="mt-6 border border-ink p-4">
+        <section id="uploads" className="mt-8 border-b border-ink pb-6">
+          <h2 className="text-2xl font-semibold">Uploads</h2>
+          <p className="cms-note my-3">
+            PNG, JPEG or WebP. Registering adds photos to the public graph and
+            recalculates connections. Keep this page open until registration
+            finishes.
+          </p>
+          {isProcessing && (
+            <Transfer
+              name="Photo Graph"
+              stage={
+                pendingUpload?.phase === "registering"
+                  ? "confirming"
+                  : "uploading"
+              }
+              detail={statusMessage ?? undefined}
+            />
+          )}
           <div
             onDrop={handleDrop}
             onDragOver={(event) => event.preventDefault()}
-            className="border border-dashed border-ink p-6 text-center"
+            className="cms-drop text-center focus-within:outline-2"
           >
             <p className="text-sm">Drag and drop images here</p>
             <p className="my-2 text-xs opacity-70">or</p>
@@ -1367,7 +1425,7 @@ export default function PhotoGraphAdminClient() {
                 multiple
                 disabled={isProcessing || !recoveryReady}
                 onChange={handleInputChange}
-                className="hidden"
+                className="sr-only"
               />
             </ControlLabel>
           </div>
@@ -1408,12 +1466,26 @@ export default function PhotoGraphAdminClient() {
 
           {files.length > 0 && (
             <ul className="mt-3 max-h-56 overflow-y-auto border border-ink p-3 text-sm">
-              {files.map((file) => (
+              {files.map((file, index) => (
                 <li
                   key={`${file.name}-${file.size}-${file.lastModified}`}
-                  className="py-1"
+                  className="cms-row py-1"
                 >
-                  {file.name} ({bytesToMb(file.size)})
+                  <span>
+                    {file.name} ({bytesToMb(file.size)})
+                  </span>
+                  <Action
+                    tone="quiet"
+                    disabled={isProcessing}
+                    aria-label={`Deselect ${file.name}`}
+                    onClick={() =>
+                      setFiles((current) =>
+                        current.filter((_, i) => i !== index),
+                      )
+                    }
+                  >
+                    Deselect
+                  </Action>
                 </li>
               ))}
             </ul>
@@ -1456,11 +1528,15 @@ export default function PhotoGraphAdminClient() {
             </ControlButton>
           </div>
 
-          {statusMessage && (
-            <p className="mt-4 text-sm text-ink">{statusMessage}</p>
+          {statusMessage && !isProcessing && (
+            <p role="status" className="mt-4 text-sm text-ink">
+              {statusMessage}
+            </p>
           )}
           {errorMessage && (
-            <p className="mt-2 text-sm text-danger">{errorMessage}</p>
+            <p role="alert" className="mt-2 text-sm text-danger">
+              {errorMessage}
+            </p>
           )}
 
           {createdIds.length > 0 && (
@@ -1471,12 +1547,13 @@ export default function PhotoGraphAdminClient() {
         </section>
 
         <section
+          id="photos"
           aria-labelledby="manage-photos-heading"
           aria-busy={loadingGraphNodes}
-          className="mt-6 border border-ink p-4"
+          className="mt-8"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="manage-photos-heading" className="text-sm font-semibold">
+            <h2 id="manage-photos-heading" className="text-2xl font-semibold">
               Manage Photos
             </h2>
             <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -1603,13 +1680,13 @@ export default function PhotoGraphAdminClient() {
                           </div>
                         </div>
                         <ControlButton
-                          onClick={() => void handleDeleteNode(node)}
+                          onClick={() => setReviewNode(node)}
                           disabled={
                             persistenceUnavailable ||
                             isProcessing ||
                             isSavingEdgeDefaults ||
                             loadingGraphNodes ||
-                            (deletingNodeId !== null && !isDeleting)
+                            deletingNodeId !== null
                           }
                           layout="action"
                           size="sm"
@@ -1654,6 +1731,23 @@ export default function PhotoGraphAdminClient() {
                               {connectionIds.length
                                 ? `${connectionIds.length} ${connectionLabel} · node IDs ${connectionIds.join(", ")}`
                                 : "No connections in this snapshot."}
+                              <div className="mt-2 flex flex-wrap gap-2">
+                                {connectionIds.map((id) => {
+                                  const neighbor = nodesById.get(id);
+                                  return neighbor?.previewUrl ? (
+                                    // eslint-disable-next-line @next/next/no-img-element -- Worker thumbnails are already transformed.
+                                    <img
+                                      key={id}
+                                      src={neighbor.previewUrl}
+                                      alt={`Connected photo ${id}`}
+                                      loading="lazy"
+                                      width={64}
+                                      height={64}
+                                      className="size-16 object-cover"
+                                    />
+                                  ) : null;
+                                })}
+                              </div>
                             </dd>
                           </div>
                           <div>
@@ -1724,7 +1818,27 @@ export default function PhotoGraphAdminClient() {
             <p className="mt-2 text-xs opacity-70">Panel hidden.</p>
           )}
         </section>
-      </div>
-    </main>
+        {reviewNode && (
+          <Review
+            title={`Delete photo ${reviewNode.id}?`}
+            confirm="Delete photo"
+            destructive
+            busy={deletingNodeId !== null}
+            onCancel={() => setReviewNode(null)}
+            onConfirm={() => void handleDeleteNode(reviewNode)}
+          >
+            <p>
+              This removes the public photo and its graph connections. Original
+              file cleanup may finish later. You cannot undo this here.
+            </p>
+            <p className="cms-note">
+              Connected photos:{" "}
+              {nodeConnectionIds(reviewNode).join(", ") || "None"}. These photos
+              will be kept.
+            </p>
+          </Review>
+        )}
+      </main>
+    </Workspace>
   );
 }

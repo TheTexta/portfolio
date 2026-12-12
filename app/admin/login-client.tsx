@@ -2,15 +2,11 @@
 
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ControlButton } from "@/app/components/ui/control";
+import { Action, Workspace } from "@/lib/shared-cms/react";
 import {
   EDITORIAL_INPUT_CLASS,
   EDITORIAL_LABEL_CLASS,
-  EditorialPanel,
-  Eyebrow,
-  SiteHeader,
 } from "@/app/components/ui/editorial";
-import ThemeToggle from "@/app/components/ui/theme-toggle";
 
 export default function AdminLoginClient() {
   const router = useRouter();
@@ -57,18 +53,12 @@ export default function AdminLoginClient() {
   };
 
   return (
-    <main className="min-h-dvh bg-canvas text-ink">
-      <SiteHeader>
-        <ThemeToggle />
-      </SiteHeader>
+    <Workspace className="dy-admin" title="Dexter Young">
       <div className="mx-auto flex min-h-[calc(100dvh-3rem)] w-full max-w-xl items-center px-5 py-12 sm:px-8">
-        <EditorialPanel className="w-full bg-canvas p-5 sm:p-8">
-          <Eyebrow className="text-muted">Admin</Eyebrow>
-          <h1 className="mt-4 text-4xl leading-none font-bold tracking-[-0.04em]">
-            Photo Graph
-          </h1>
+        <main className="w-full border-y border-ink py-8">
+          <h1 className="cms-title">Sign in</h1>
           <p className="mt-3 text-sm leading-6 text-muted">
-            Sign in to manage photos and graph settings.
+            Use your administrator account to open your workspace.
           </p>
 
           <form onSubmit={handleSubmit} className="mt-7 space-y-3">
@@ -113,17 +103,12 @@ export default function AdminLoginClient() {
               </p>
             )}
 
-            <ControlButton
-              type="submit"
-              disabled={submitting}
-              layout="action"
-              size="lg"
-            >
+            <Action type="submit" disabled={submitting} tone="primary">
               {submitting ? "Signing in..." : "Sign In"}
-            </ControlButton>
+            </Action>
           </form>
-        </EditorialPanel>
+        </main>
       </div>
-    </main>
+    </Workspace>
   );
 }

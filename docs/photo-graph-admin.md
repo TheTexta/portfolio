@@ -16,7 +16,7 @@ For an approved environment:
 1. Create or identify a Supabase Auth email/password account with confirmed email.
    There is no public registration flow.
 2. Set server-only `SUPABASE_ADMIN_USER_IDS` to its UUID, or a comma-separated list
-   for multiple administrators. Missing/empty denies everyone.
+   for multiple administrators. Missing/empty denies legacy graph access.
 3. Configure `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and
    server-only `SUPABASE_SERVICE_ROLE_KEY` for the same project. Auth uses the
    anon key; privileged graph operations use the service role.
@@ -27,7 +27,7 @@ For an approved environment:
 
 Supabase tokens use HttpOnly cookies. `proxy.ts` refreshes them only for admin
 pages/APIs. Both the page and each `/api/admin/photo-graph/` data route validate
-the current user through Auth and check the allowlist, not merely hidden UI.
+the current user through Auth and check the configured graph policy.
 Sign-out ends the current session, not other devices. Browser signed-upload
 handling is separate from authentication. Reference:
 [Supabase server-side Auth](https://supabase.com/docs/guides/auth/server-side/creating-a-client).
@@ -35,6 +35,39 @@ The Auth flow itself requires no Storage policy/data migration.
 
 `npm run admin:validate-auth` checks authorization/login/refresh/sign-out using
 an isolated local Auth stub, not production. See [development](development.md#tests).
+
+## Owner operations
+
+The UI is pinned in `lib/shared-cms/release.json` from `dextery-infrastructure/cms`.
+Use Graph preview, Uploads and Photos to jump within the same editor. Check
+pending recovery before choosing another batch. Delete review lists connected
+photos and does not remove them. Escape cancels before submission.
+
+`CMS_ACCESS_MODE` is server-only. Unset or `legacy` uses `SUPABASE_ADMIN_USER_IDS`;
+`shadow` compares the verified user's `cms_has_access('portfolio')` decision
+without changing access. `shared` uses only fresh membership, denying lookup
+failure. Unknown modes deny. Before switching, verify every approved UUID,
+revocation and all independent database/storage guards. Review lost and revoked
+permissions before restoring the old mode.
+
+`CMS_OPERATOR_USER_ID` must be the single verified owner Auth UUID. Leave it
+unset until the separately reviewed `dextery-infrastructure/operations` database
+module and independent operator row are installed. It confers no graph access.
+The owner signs in at `/admin`; an owner with graph access opens Operations in
+a separate tab, otherwise the owner goes straight to `/admin/operations`.
+`/api/admin/operations` revalidates Auth, takes the actor only from that result
+and calls database-checked service RPCs. Production writes require the canonical
+`https://dextery.dev` Origin. The dashboard returns only projected measurements
+and project identifiers. It has no worker credentials or log reader.
+
+Register one of the five existing project keys, then review grants or revocations
+against existing Supabase user UUIDs. Granting oneself access is prohibited.
+Membership writes govern only clients already using the shared authority; in
+legacy or shadow mode also use the site's own procedure for any urgent revocation.
+The dashboard shows up to 1,000 current memberships and 200 recent changes.
+Reports come from the separately installed `cms_reporter` and are stale after five
+minutes. To disable operations, remove the operator setting and redeploy through
+the approved release procedure. Preserve the membership and audit records.
 
 ## Required schema
 
