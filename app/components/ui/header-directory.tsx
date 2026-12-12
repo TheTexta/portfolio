@@ -1,28 +1,21 @@
 "use client";
 
-import { AnimatePresence, motion, type Transition } from "framer-motion";
+import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { PROJECT_ROUTES } from "@/app/components/projects/project-routes";
-import { useReducedMotion } from "@/app/hooks/use-reduced-motion";
+import { AnimatedText } from "@/app/components/ui/animated-text";
 
 export type HeaderDirectorySegment = {
   label: string;
   href: string;
 };
 
-const DIRECTORY_SEGMENT_CLASS =
-  "transition-opacity outline-none hover:underline hover:opacity-55 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ink active:opacity-80";
-const DIRECTORY_TRANSITION_EASE = [0.22, 1, 0.36, 1] as const;
-
-function getDirectoryTransition(
-  shouldReduceMotion: boolean | null,
-): Transition {
-  return shouldReduceMotion
-    ? { duration: 0 }
-    : { duration: 0.35, ease: DIRECTORY_TRANSITION_EASE };
-}
+// Server HTML (and its hydration render) has a complete path without motion.
+const subscribe = () => () => {};
+const onClient = () => true;
+const onServer = () => false;
 
 function getPathDirectorySegments(pathname: string): HeaderDirectorySegment[] {
   const normalizedPathname = pathname.replace(/\/+$/, "");
@@ -38,7 +31,7 @@ function getPathDirectorySegments(pathname: string): HeaderDirectorySegment[] {
     }
 
     if (label === "write-ups") {
-      return { label, href: PROJECT_ROUTES.writeUps };
+      return { label, href: PROJECT_ROUTES.portfolioWriteUps };
     }
 
     return {
@@ -54,45 +47,54 @@ export default function HeaderDirectory({
   segments?: readonly HeaderDirectorySegment[];
 }) {
   const pathname = usePathname();
-  const shouldReduceMotion = useReducedMotion();
+  const hydrated = useSyncExternalStore(subscribe, onClient, onServer);
   const directorySegments = segments ?? getPathDirectorySegments(pathname);
   const directoryKey = directorySegments
     .map((segment) => `${segment.label}-${segment.href}`)
     .join("/");
-  const directoryTransition = getDirectoryTransition(shouldReduceMotion);
+  const characterOffsets = directorySegments.reduce(
+    (offsets, segment) => [
+      ...offsets,
+      offsets[offsets.length - 1] + Array.from(segment.label).length + 1,
+    ],
+    [1],
+  );
 
-  if (directorySegments.length === 0) {
-    return "/";
+  function renderText(text: string, offset: number) {
+    return (
+      <AnimatedText
+        aria-hidden
+        animateOnMount={hydrated}
+        animationKey={directoryKey}
+        characterOffset={offset}
+      >
+        {text}
+      </AnimatedText>
+    );
   }
 
   return (
-    <AnimatePresence mode="wait" initial={false}>
-      <motion.span
-        key={directoryKey}
-        aria-label="Directory"
-        initial={{ opacity: shouldReduceMotion ? 1 : 0, y: -2 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: shouldReduceMotion ? 1 : 0, y: 2 }}
-        transition={directoryTransition}
-      >
-        <span aria-hidden>/</span>
-        {directorySegments.map((segment) => (
+    <span aria-label="Directory" className="inline-block">
+      {directorySegments.length > 0 && renderText("/", 0)}
+      {directorySegments.map((segment, index) => {
+        const SegmentLink =
+          segment.href === PROJECT_ROUTES.home ||
+          segment.href.startsWith(`${pathname}#`)
+            ? "a"
+            : Link;
+        return (
           <span key={`${segment.label}-${segment.href}`}>
-            {segment.href === PROJECT_ROUTES.home ||
-            segment.href === PROJECT_ROUTES.writeUps ||
-            segment.href.includes("#") ? (
-              <a href={segment.href} className={DIRECTORY_SEGMENT_CLASS}>
-                {segment.label}
-              </a>
-            ) : (
-              <Link href={segment.href} className={DIRECTORY_SEGMENT_CLASS}>
-                {segment.label}
-              </Link>
-            )}
-            <span aria-hidden>/</span>
+            <SegmentLink
+              href={segment.href}
+              aria-label={segment.label}
+              className="header-link inline-block"
+            >
+              {renderText(segment.label, characterOffsets[index])}
+            </SegmentLink>
+            {renderText("/", characterOffsets[index + 1] - 1)}
           </span>
-        ))}
-      </motion.span>
-    </AnimatePresence>
+        );
+      })}
+    </span>
   );
 }

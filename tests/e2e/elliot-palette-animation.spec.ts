@@ -215,7 +215,7 @@ test("late resize callbacks are harmless after leaving the extraction", async ({
     "1",
   );
   await page.getByRole("link", { name: "Index", exact: true }).click();
-  await expect(page).toHaveURL(/\/portfolio#projects$/);
+  await expect(page).toHaveURL("/#projects");
   await expect(figure).toHaveCount(0);
   const unchanged = await page.evaluate(() =>
     (
@@ -354,7 +354,7 @@ test("article return navigation makes queued palette resizes inert and remounts 
       width: viewport.width - 1,
     });
     await page.getByRole("link", { name: "Index", exact: true }).press("Enter");
-    await expect(page).toHaveURL(/\/portfolio#projects$/);
+    await expect(page).toHaveURL("/#projects");
     await expect(figure).toHaveCount(0);
     const flushed = await page.evaluate(() =>
       (

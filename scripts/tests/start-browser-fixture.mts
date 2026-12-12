@@ -109,6 +109,12 @@ await cp(
   join(root, "tests/fixtures/photo-graph-keyboard-page.tsx"),
   join(keyboardFixture, "page.tsx"),
 );
+const animatedTextFixture = join(fixture, "app/test-fixtures/animated-text");
+await mkdir(animatedTextFixture, { recursive: true });
+await cp(
+  join(root, "tests/fixtures/animated-text-page.tsx"),
+  join(animatedTextFixture, "page.tsx"),
+);
 const child = spawn(
   process.execPath,
   [

@@ -37,11 +37,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     page,
   }) => {
     await page.emulateMedia({ colorScheme });
-    for (const path of [
-      "/portfolio",
-      "/write-ups/elliot-mairet",
-      "/grailed-plus",
-    ]) {
+    for (const path of ["/", "/write-ups/elliot-mairet", "/grailed-plus"]) {
       await page.goto(path);
       await expect(page.locator("[data-header-gutter-ticks]")).toHaveCSS(
         "border-left-color",
@@ -75,7 +71,7 @@ for (const colorScheme of ["light", "dark"] as const) {
 test("site header rails and inner ticks follow the shared padding and content column", async ({
   page,
 }) => {
-  for (const path of ["/portfolio", "/write-ups/bot-or-not"]) {
+  for (const path of ["/", "/write-ups/bot-or-not"]) {
     await page.goto(path);
     const header = page.locator("main > header");
     const navigation = header.locator(":scope > nav");
@@ -131,7 +127,7 @@ test("site header rails and inner ticks follow the shared padding and content co
           0,
         );
         expect(innerBounds.height).toBeCloseTo(12, 0);
-        if (path === "/portfolio") {
+        if (path === "/") {
           const contentBounds = (await page
             .locator("[data-about-introduction]")
             .locator("..")
@@ -149,7 +145,7 @@ test("site header rails and inner ticks follow the shared padding and content co
 });
 
 test("homepage header keeps About without a Contact link", async ({ page }) => {
-  await page.goto("/portfolio");
+  await page.goto("/");
   const navigation = page.getByRole("navigation", { name: "Site navigation" });
   await expect(
     navigation.getByRole("link", { name: "About", exact: true }),
@@ -167,7 +163,7 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
     page,
   }) => {
     await page.emulateMedia({ reducedMotion });
-    await page.goto("/portfolio");
+    await page.goto("/");
     await page.evaluate(() => document.fonts.ready);
     const heading = page.getByRole("heading", {
       name: "Dexter Young",
@@ -234,7 +230,7 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
 test("project browsing omits per-project number labels", async ({
   page,
 }, info) => {
-  await page.goto("/portfolio");
+  await page.goto("/");
   const labels =
     info.project.name === "mobile"
       ? page.locator('button[aria-controls$="-preview"]')
@@ -248,7 +244,7 @@ test("mobile project previews include their stack and short description", async 
 }) => {
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 });
-    await page.goto("/portfolio");
+    await page.goto("/");
     for (const project of browserProjects) {
       const toggle = page.getByRole("button", {
         name: project.title,
@@ -280,7 +276,7 @@ test("mobile project previews include their stack and short description", async 
 test("launch experience is primary and owns the outgoing arrow", async ({
   page,
 }) => {
-  await page.goto("/portfolio#project-photo-graph");
+  await page.goto("/#project-photo-graph");
   const focusView = page.getByRole("region", {
     name: "Photo Node-Gallery focus view",
   });
@@ -311,7 +307,7 @@ test("launch experience is primary and owns the outgoing arrow", async ({
 test("Elliot's source precedes its write-up and the overview preview is scaled to 85%", async ({
   page,
 }) => {
-  await page.goto("/portfolio#project-elliotmairet");
+  await page.goto("/#project-elliotmairet");
   const focus = page.getByRole("region", { name: "Elliot Mairet focus view" });
   const source = focus.getByRole("link", { name: "View source", exact: true });
   const actions = source.locator("..");
@@ -339,7 +335,7 @@ test("the contact hover sweep uses the panel's white in dark mode", async ({
   page,
 }) => {
   await page.emulateMedia({ colorScheme: "dark" });
-  await page.goto("/portfolio#contact");
+  await page.goto("/#contact");
   const link = page.locator("#contact").getByRole("link", { name: /GitHub/ });
   const sweep = link.locator('span[aria-hidden="true"]').first();
   await expect(sweep).toHaveCSS("background-color", "rgb(235, 235, 235)");
@@ -354,7 +350,7 @@ test("the contact hover sweep uses the panel's white in dark mode", async ({
 test("About pairs the introduction with every write-up in a scrollable disclosure list", async ({
   page,
 }, info) => {
-  await page.goto("/portfolio#about");
+  await page.goto("/#about");
   const about = page.getByRole("region", { name: "About", exact: true });
   await expect(about.getByRole("heading", { name: "About" })).toBeVisible();
   const introduction = about.locator("[data-about-introduction]");
@@ -471,7 +467,7 @@ test("write-up synopses expand on hover, keyboard focus and touch without losing
   page,
 }, info) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/portfolio#about");
+  await page.goto("/#about");
   const navigation = page.getByRole("navigation", {
     name: "Project write-ups",
   });
@@ -537,7 +533,7 @@ test("write-up synopses expand on hover, keyboard focus and touch without losing
   );
   if (info.project.name === "mobile") {
     await first.getByRole("link").tap();
-    await expect(page).toHaveURL(/\/portfolio#about$/);
+    await expect(page).toHaveURL("/#about");
     await expect(first.getByRole("link")).toHaveAttribute(
       "aria-expanded",
       "true",
@@ -552,7 +548,7 @@ test("write-up synopses expand on hover, keyboard focus and touch without losing
 test("keyboard close restores the originating project after changing projects", async ({
   page,
 }, info) => {
-  await page.goto("/portfolio");
+  await page.goto("/");
   const mobile = info.project.name === "mobile";
   if (mobile)
     await page
@@ -587,7 +583,7 @@ test("keyboard close restores the originating project after changing projects", 
 test("back and forward synchronize the focus view and restore focus", async ({
   page,
 }, info) => {
-  await page.goto("/portfolio");
+  await page.goto("/");
   if (info.project.name === "mobile")
     await page
       .getByRole("button", { name: "Photo Node-Gallery", exact: true })
@@ -613,7 +609,7 @@ test("back and forward synchronize the focus view and restore focus", async ({
 test("deep links open the right project and reject messages from the wrong frame", async ({
   page,
 }) => {
-  await page.goto("/portfolio#project-elliotmairet");
+  await page.goto("/#project-elliotmairet");
   await expect(
     page.getByRole("heading", { name: "Elliot Mairet", exact: true }),
   ).toBeVisible();
@@ -639,7 +635,7 @@ test("mobile accordion opens another project and close restores its trigger", as
   page,
 }, info) => {
   test.skip(info.project.name !== "mobile", "Mobile project table only");
-  await page.goto("/portfolio");
+  await page.goto("/");
   const row = page.getByRole("button", { name: "bur1alrites", exact: true });
   await row.click();
   await expect(row).toHaveAttribute("aria-expanded", "true");
@@ -660,7 +656,7 @@ test("closing a later desktop project restores visible keyboard focus", async ({
 }, info) => {
   test.skip(info.project.name !== "desktop", "Desktop rail only");
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/portfolio");
+  await page.goto("/");
   const trigger = page.getByRole("button", {
     name: "Show nepobabiesruntheunderground in focus view",
     exact: true,

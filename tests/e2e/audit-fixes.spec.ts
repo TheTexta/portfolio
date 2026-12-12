@@ -11,7 +11,7 @@ test.beforeEach(async ({ context }) => {
 test("write-up-only projects stay out of cards and the opening follows owner copy", async ({
   page,
 }) => {
-  await page.goto("/portfolio");
+  await page.goto("/");
   for (const id of ["tvm-discord-bot", "bot-or-not"]) {
     await expect(page.locator(`[data-project-id="${id}"]`)).toHaveCount(0);
     await expect(page.locator(`#about a[href="/write-ups/${id}"]`)).toHaveCount(
@@ -21,8 +21,8 @@ test("write-up-only projects stay out of cards and the opening follows owner cop
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(
       page.getByRole("link", { name: "Back to projects", exact: true }),
-    ).toHaveAttribute("href", "/portfolio#about");
-    await page.goto("/portfolio");
+    ).toHaveAttribute("href", "/#about");
+    await page.goto("/");
   }
   await expect(
     page.getByText(
@@ -52,7 +52,11 @@ test("portfolio design uses live shared components without changing the article 
     "Portfolio design",
   );
   await expect(article.locator("p p")).toHaveCount(0);
-  await expect(article.locator('img[src*="portfolio-design/"]')).toHaveCount(0);
+  await expect(
+    article.locator(
+      'img[src*="portfolio-design/"]:not([src*="/homepage-history/"])',
+    ),
+  ).toHaveCount(0);
   const frame = article.getByRole("figure", {
     name: "Portfolio frame example",
   });
@@ -150,7 +154,7 @@ test("portfolio design uses live shared components without changing the article 
   );
   await expect(
     article.getByRole("link", { name: "Back to projects", exact: true }),
-  ).toHaveAttribute("href", "/portfolio#about");
+  ).toHaveAttribute("href", "/#about");
 });
 
 test("Figma write-up metadata and links share a wrapping row above the lead", async ({
@@ -229,7 +233,7 @@ test("framed write-up titles stay readable on mobile and share larger-screen sca
 }) => {
   const widths = [320, 390, 640, 768, 1024, 1440];
   const homepageSizes = new Map<number, string>();
-  await page.goto("/portfolio");
+  await page.goto("/");
   for (const width of widths) {
     await page.setViewportSize({ width, height: 1000 });
     const homeType = await page.locator("h1").evaluate((title) => ({
@@ -300,7 +304,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     page,
   }, info) => {
     await page.emulateMedia({ colorScheme });
-    for (const path of ["/portfolio", "/write-ups/photo-graph"]) {
+    for (const path of ["/", "/write-ups/photo-graph"]) {
       await page.goto(path);
       const brand = page.locator("header nav a").first();
       await brand.focus();
@@ -320,7 +324,7 @@ test("Contact deep links move the next keyboard step to contact actions", async 
   page,
 }) => {
   for (const hash of ["#contact", "#project-photo-graph"]) {
-    await page.goto(`/portfolio${hash}`);
+    await page.goto(`/${hash}`);
     if (hash !== "#contact") {
       await expect(page.locator(".project-focus-view")).toBeVisible();
       await page.evaluate(() => {

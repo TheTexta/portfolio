@@ -18,14 +18,14 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
       route.fulfill({ json: { nodes: [], links: [] } }),
     );
 
-    for (const path of ["/portfolio", "/grailed-plus"]) {
+    for (const path of ["/", "/grailed-plus"]) {
       await page.goto(path);
       await expect(page.locator("html")).toHaveCSS("scroll-behavior", "auto");
       await expect(page.locator("html")).toHaveCSS("scrollbar-width", "none");
       await expect(page.locator("body")).toHaveCSS("scrollbar-width", "none");
     }
 
-    await page.goto("/portfolio");
+    await page.goto("/");
     await expect(page.locator("main > header > span[aria-hidden]")).toHaveCSS(
       "transform",
       /^(none|matrix\(1, 0, 0, 1, 0, 0\))$/,
@@ -48,7 +48,7 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
     expect(aboutTop).toBeCloseTo(48, 0);
     await expect(page).toHaveURL(/#about$/);
     await page.goBack();
-    await expect(page).toHaveURL(/\/portfolio$/);
+    await expect(page).toHaveURL("/");
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   });
 }

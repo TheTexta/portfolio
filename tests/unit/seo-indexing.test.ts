@@ -5,7 +5,7 @@ import {
   checkPublicHtml,
 } from "@/scripts/seo/indexing-checks";
 
-const canonical = "https://dextery.dev/portfolio";
+const canonical = "https://dextery.dev/";
 const canonicalLink = `<link rel="canonical" href="${canonical}">`;
 
 function documentHtml(head = canonicalLink, body = "") {
@@ -23,6 +23,24 @@ function checkHtml(html: string) {
 describe("public-page canonical validation", () => {
   it("accepts exactly one matching canonical inside head", () => {
     expect(checkHtml(documentHtml()).headCanonicals).toEqual([canonical]);
+  });
+
+  it("accepts Next.js's equivalent domain-root canonical without a trailing slash", () => {
+    const normalized = "https://dextery.dev";
+    expect(
+      checkHtml(documentHtml(`<link rel="canonical" href="${normalized}">`))
+        .headCanonicals,
+    ).toEqual([normalized]);
+  });
+
+  it("rejects the legacy homepage path as a root canonical", () => {
+    expect(() =>
+      checkHtml(
+        documentHtml(
+          '<link rel="canonical" href="https://dextery.dev/portfolio">',
+        ),
+      ),
+    ).toThrow("Expected exactly one canonical URL inside <head>");
   });
 
   it("rejects a canonical emitted only in the body", () => {

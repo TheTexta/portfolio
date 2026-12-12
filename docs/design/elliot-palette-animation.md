@@ -4,6 +4,9 @@ The example in **Navigating by colour** on `/write-ups/elliot-mairet` uses the
 shared [AnimationPlayer](animation-player.md), not an iframe or a second clock.
 It adds no dependency or production change to Elliot's application.
 
+The article also includes separate [vector and neighbourhood demonstrations](elliot-mathematical-demonstrations.md).
+This original sample/group/palette illustration remains intact alongside them.
+
 ## Current snapshot: `mmcq-v1`
 
 `public/projects/elliot-mairet/palette-extraction/mmcq-v1/` contains the versioned

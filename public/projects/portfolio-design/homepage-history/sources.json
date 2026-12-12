@@ -1,0 +1,97 @@
+{
+  "capturedOn": "2026-12-12",
+  "sourceRepository": "portfolio",
+  "method": "Chromium screenshots of homepage components and styles from local Git revisions in light mode. Dates are commit times, not deployments. An isolated React harness substituted local navigation, link and image adapters, skipped external services and used local copies of the original graph photographs from 351c04d in place of Firebase, resized to fit 640 × 640. Dynamic graph and rail positions are illustrative. WebP quality 90.",
+  "viewport": {
+    "width": 1440,
+    "height": 1000,
+    "deviceScaleFactor": 1,
+    "scrollY": 0
+  },
+  "slides": [
+    {
+      "file": "canvas.webp",
+      "revision": "351c04da8a2ce41419fefac338aeb6ee766cd42f",
+      "committedAt": "2026-03-01T16:59:17-05:00",
+      "alt": "The early Photo Graph fills the page with connected photographs and a small panel of simulation controls."
+    },
+    {
+      "file": "introduction.webp",
+      "revision": "21fc94de5c42e333333ddaf128544c24f4f3047d",
+      "committedAt": "2026-03-02T01:10:59-05:00",
+      "alt": "A sparse grey homepage with Dexter Young and CS Student at McGill centred at the top and a single Photo Graph link on the left."
+    },
+    {
+      "file": "projects.webp",
+      "revision": "74b6d2690e9b10d722c6407d597bc2270d07ae91",
+      "committedAt": "2026-03-02T17:27:12-05:00",
+      "alt": "A Projects heading introduces a wide interactive photo graph directly below the name and student line."
+    },
+    {
+      "file": "first-card.webp",
+      "revision": "a95af5fa7c2c4ac8d94a46ccc6cf26421885cba2",
+      "committedAt": "2026-03-02T18:03:01-05:00",
+      "alt": "The first Photo Graph card puts a title, description and technology labels above a smaller preview."
+    },
+    {
+      "file": "contact.webp",
+      "revision": "843f12ea6148cb3a933fd3c86203b9b488d9394e",
+      "committedAt": "2026-03-02T19:38:08-05:00",
+      "alt": "A row of contact links replaces the student line, with more space above the name and a wide rectangular project preview."
+    },
+    {
+      "file": "collection.webp",
+      "revision": "9770d6bfe84f4f7fb5800c3d9755b847af3585d4",
+      "committedAt": "2026-03-02T21:43:46-05:00",
+      "alt": "A taller Node based Photo Gallery preview with a second project beginning below it."
+    },
+    {
+      "file": "wide-preview.webp",
+      "revision": "036d08e69b4764bcf730a052e17f72df6233edc2",
+      "committedAt": "2026-03-05T13:18:04-05:00",
+      "alt": "A wider column brings the photographs to the bottom edge of the screen. A theme toggle sits in the top right."
+    },
+    {
+      "file": "typography.webp",
+      "revision": "9a53524994580da94caff4db196b60d4256214d4",
+      "committedAt": "2026-03-10T14:43:17-04:00",
+      "alt": "A lighter Projects heading and new typeface above the gallery, with the preview controls on the left."
+    },
+    {
+      "file": "grailed.webp",
+      "revision": "d954450157a4145a2945290322bcc877866fb4b9",
+      "committedAt": "2026-03-20T21:29:30-04:00",
+      "alt": "Grailed Plus leads the vertical project list with a split light and dark storefront comparison."
+    },
+    {
+      "file": "rail.webp",
+      "revision": "468c42b5822aad9b7f2d186dc107016b17985bd2",
+      "committedAt": "2026-08-02T15:31:48-04:00",
+      "alt": "A left-aligned Dexter Young heading above a horizontal strip of project cards and a Get in touch footer."
+    },
+    {
+      "file": "directory.webp",
+      "revision": "f178dbcc5dd9f6bc672886bdb348403ec2e6b82c",
+      "committedAt": "2026-08-24T19:52:12-04:00",
+      "alt": "The directory path sits in the middle of the header above a project rail featuring a dense collage of photographs."
+    },
+    {
+      "file": "node-gallery.webp",
+      "revision": "721504d487ac20c3377ad5d89a2f8810f4785c78",
+      "committedAt": "2026-08-25T15:19:53-04:00",
+      "alt": "The portfolio directory, a spaced-out graph on a white card and the new Personal Information heading."
+    },
+    {
+      "file": "frame.webp",
+      "revision": "15e8c1e8484e23a36a44fc42d8882b4419dc1b6e",
+      "committedAt": "2026-09-16T02:21:56-04:00",
+      "alt": "Thin intersecting rules frame the centred name for the first time, with the project rail just entering the bottom of the screen."
+    },
+    {
+      "file": "editorial.webp",
+      "revision": "3b531727029ebcb5c8f37250bcd1567d4912d67f",
+      "committedAt": "2026-11-25T23:55:33-05:00",
+      "alt": "The November homepage with an About link, a wider frame around Dexter Young and a ruled Projects heading above the gallery."
+    }
+  ]
+}

@@ -1,0 +1,210 @@
+.figure {
+  margin-block: 2.5rem;
+}
+.scene {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 1.5rem;
+  min-width: 0;
+}
+.plot {
+  position: relative;
+  aspect-ratio: 400 / 340;
+  min-width: 0;
+}
+.photograph {
+  position: absolute;
+  top: 16.47%;
+  left: 6%;
+  width: 88%;
+  height: auto;
+}
+.surface {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.manimSurface {
+  pointer-events: none;
+}
+.manimSurface canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.axisScale {
+  position: absolute;
+  bottom: 0;
+  left: 5%;
+  font-size: 0.8125rem;
+  opacity: 0;
+}
+.readout {
+  min-width: 0;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.name {
+  min-height: 2.75rem;
+  line-height: 1.5;
+}
+.vector {
+  position: relative;
+  margin-block: 0.75rem 1rem;
+  padding: 0.5rem 1rem;
+}
+.vector::before,
+.vector::after {
+  position: absolute;
+  inset-block: 0;
+  width: 7px;
+  border-block: 1px solid var(--color-ink);
+  content: "";
+}
+.vector::before {
+  left: 0;
+  border-left: 1px solid var(--color-ink);
+}
+.vector::after {
+  right: 0;
+  border-right: 1px solid var(--color-ink);
+}
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.25rem;
+}
+.symbol,
+.operation,
+.caption {
+  color: var(--color-muted);
+}
+.operation {
+  min-height: 4.5rem;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+.equations {
+  position: relative;
+  overflow: hidden;
+  margin-block: 1.5rem 1rem;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.equationRow {
+  min-width: 0;
+  padding-bottom: 1.25rem;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.equationLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.25rem;
+}
+.equationSlot {
+  display: inline-block;
+  white-space: nowrap;
+}
+.equations[data-manim-ready="true"] .equationSlot {
+  color: transparent;
+}
+.substitution {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 0.75rem;
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}
+.math {
+  display: inline-block;
+  white-space: nowrap;
+}
+.math :global(.katex) {
+  font-size: 1.1em;
+}
+.carriedResult {
+  position: absolute;
+  top: 0;
+  left: 0;
+  white-space: nowrap;
+  pointer-events: none;
+  line-height: 1.8;
+  background: var(--color-canvas);
+}
+.equations:not(:has([data-equation-step][style])) .carriedResult {
+  visibility: hidden;
+}
+.comparison {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+.comparison img {
+  width: 64px;
+  height: 40px;
+  object-fit: contain;
+}
+.score {
+  margin-top: 1rem;
+  border-top: 1px solid var(--color-ink);
+  padding-top: 0.75rem;
+}
+.score strong {
+  margin-left: 0.75rem;
+  font-size: 1.5rem;
+  font-weight: 400;
+}
+.caption {
+  margin-top: 0.75rem;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+@media (max-width: 479px) {
+  .figure [data-animation-stage="average"] + span {
+    transform: translateX(-50%);
+  }
+  .scene {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .readout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 1.5rem;
+    align-items: start;
+  }
+  .operation {
+    grid-column: 1;
+    min-height: 4rem;
+  }
+  .comparison {
+    grid-column: 2;
+    grid-row: 1;
+    flex-wrap: wrap;
+    margin-top: 0;
+  }
+  .score {
+    grid-column: 2;
+    grid-row: 2;
+    margin-top: 0;
+  }
+  .score strong {
+    display: block;
+    margin-left: 0;
+    font-size: 1.25rem;
+  }
+}
+@media (max-width: 359px) {
+  .score strong {
+    font-size: 1rem;
+  }
+}

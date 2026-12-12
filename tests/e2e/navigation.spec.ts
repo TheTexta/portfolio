@@ -1,13 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   browserProjects,
-  getAdjacentProjects,
   projectCatalog,
 } from "../../app/components/projects/project-catalog";
 import {
   LEGACY_WRITE_UP_REDIRECTS,
   PROJECT_ROUTES,
 } from "../../app/components/projects/project-routes";
+import { SITE_ORIGIN } from "../../lib/site-config";
+import { inspectHtml } from "../../scripts/seo/indexing-checks";
 
 const writeUps = browserProjects.filter((project) => project.writeUpHref);
 
@@ -35,10 +36,53 @@ test.beforeEach(async ({ context }) => {
 });
 
 async function expectHome(page: Page) {
-  await expect(page).toHaveURL(/\/portfolio$/);
+  await expect(page).toHaveURL("/");
   await expect(page.locator(".project-focus-view")).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 }
+
+for (const path of [
+  "/",
+  "/?navigation=test",
+  "/portfolio",
+  "/portfolio?navigation=test",
+]) {
+  test(`${path} renders the homepage without a redirect and declares the root canonical`, async ({
+    request,
+  }) => {
+    const response = await request.get(path, { maxRedirects: 0 });
+    expect(response.status()).toBe(200);
+    expect(response.headers().location).toBeUndefined();
+    const html = inspectHtml(await response.text());
+    expect(html.headCanonicals.map((href) => new URL(href).href)).toEqual([
+      `${SITE_ORIGIN}/`,
+    ]);
+    expect(html.canonicals.map((href) => new URL(href).href)).toEqual([
+      `${SITE_ORIGIN}/`,
+    ]);
+    expect(html.headings).toContain("Dexter Young");
+    expect(html.links).toContain("/");
+    expect(html.links.some((href) => /^\/portfolio(?:[?#]|$)/.test(href))).toBe(
+      false,
+    );
+  });
+}
+
+test("the legacy homepage preserves query and project-hash links while home navigation uses the root", async ({
+  page,
+}) => {
+  await page.goto("/portfolio?navigation=legacy#project-photo-graph");
+  await expect(page).toHaveURL(
+    "/portfolio?navigation=legacy#project-photo-graph",
+  );
+  await expect(page.locator(".project-focus-view")).toBeVisible();
+  const home = page
+    .getByRole("navigation", { name: "Site navigation" })
+    .getByRole("link", { name: "Dexter Young", exact: true });
+  await expect(home).toHaveAttribute("href", "/");
+  await home.click();
+  await expectHome(page);
+});
 
 test("navigation cancels superseded transitions and keeps the latest hash and focus", async ({
   page,
@@ -71,7 +115,7 @@ test("navigation cancels superseded transitions and keeps the latest hash and fo
   });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("/portfolio?navigation=test#project-photo-graph");
+  await page.goto("/?navigation=test#project-photo-graph");
   await expect(page.locator(".project-focus-view")).toBeFocused();
   // Dispatch consecutive hash navigations before waiting for transition completion.
   await page.evaluate(() => {
@@ -94,7 +138,7 @@ test("navigation cancels superseded transitions and keeps the latest hash and fo
   await page
     .getByRole("button", { name: "Close project focus", exact: true })
     .press("Enter");
-  await expect(page).toHaveURL(/\/portfolio\?navigation=test$/);
+  await expect(page).toHaveURL("/?navigation=test");
   await expect(page.locator("#projects")).toBeFocused();
   expect(errors).toEqual([]);
 });
@@ -173,7 +217,7 @@ test("direct section links focus their target without stealing descendant focus"
   page,
 }) => {
   for (const id of ["about", "contact"]) {
-    await page.goto(`/portfolio#${id}`);
+    await page.goto(`/#${id}`);
     const section = page.locator(`#${id}`);
     await expect(section).toBeFocused();
     const link = section.getByRole("link").first();
@@ -218,7 +262,7 @@ test("the home brand resets project focus, section scroll, and history", async (
   page,
 }) => {
   for (const hash of ["", "#about", "#contact", "#project-elliotmairet"]) {
-    await page.goto(`/portfolio${hash}`);
+    await page.goto(`/${hash}`);
     if (!hash)
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     if (hash.startsWith("#project-"))
@@ -238,41 +282,39 @@ test("the home brand resets project focus, section scroll, and history", async (
   }
 });
 
-test("directory home and projects links reset the focused homepage", async ({
+test("the directory projects link resets the focused homepage", async ({
   page,
 }, info) => {
   test.skip(info.project.name === "mobile", "Directory is desktop-only");
-  for (const label of ["portfolio", "projects"]) {
-    await page.goto("/portfolio#project-elliotmairet");
-    await expect(page.locator(".project-focus-view")).toBeVisible();
-    await page
-      .locator('[aria-label="Directory"]')
-      .getByRole("link", { name: label, exact: true })
-      .click();
-    if (label === "portfolio") await expectHome(page);
-    else await expectSection(page, "projects");
-  }
+  await page.goto("/#project-elliotmairet");
+  await expect(page.locator(".project-focus-view")).toBeVisible();
+  await page
+    .locator('[aria-label="Directory"]')
+    .getByRole("link", { name: "projects", exact: true })
+    .click();
+  await expectSection(page, "projects");
 });
 
-test("the homepage directory follows project changes and resets on close", async ({
+test("the homepage directory shows the section rather than individual project names", async ({
   page,
 }, info) => {
   test.skip(info.project.name === "mobile", "Directory is desktop-only");
-  const { next } = getAdjacentProjects("photo-graph");
-  await page.goto("/portfolio#project-photo-graph");
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.goto("/#project-photo-graph");
   const directory = page.locator('main > header [aria-label="Directory"]');
   await expect(
-    directory.getByRole("link", { name: "photo-graph", exact: true }),
-  ).toHaveAttribute("href", PROJECT_ROUTES.photoGraph);
+    directory.getByRole("link", { name: "projects", exact: true }),
+  ).toHaveAttribute("href", PROJECT_ROUTES.portfolioProjects);
   await page.locator(".project-focus-view").press("ArrowRight");
   await expect(
-    directory.getByRole("link", { name: next.id, exact: true }),
-  ).toHaveAttribute("href", next.writeUpHref!);
+    directory.getByRole("link", { name: "projects", exact: true }),
+  ).toHaveAttribute("href", PROJECT_ROUTES.portfolioProjects);
   await page.locator(".project-focus-view").press("Escape");
   await expect(
-    directory.getByRole("link", { name: "portfolio", exact: true }),
-  ).toHaveAttribute("href", PROJECT_ROUTES.home);
-  await expect(directory.getByRole("link")).toHaveCount(1);
+    directory.getByRole("link", { name: "projects", exact: true }),
+  ).toHaveAttribute("href", PROJECT_ROUTES.portfolioProjects);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(directory).toBeEmpty();
 });
 
 for (const reducedMotion of ["reduce", "no-preference"] as const) {
@@ -280,7 +322,7 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
     page,
   }) => {
     await page.emulateMedia({ reducedMotion });
-    await page.goto("/portfolio#project-elliotmairet");
+    await page.goto("/#project-elliotmairet");
     await expect(page.locator(".project-focus-view")).toBeVisible();
     await page
       .getByRole("navigation", { name: "Site navigation" })
@@ -313,7 +355,7 @@ for (const project of writeUps) {
       await expect(link).toBeFocused();
       await page.keyboard.press("Enter");
     };
-    await page.goto(`/portfolio#project-${project.id}`);
+    await page.goto(`/#project-${project.id}`);
     await openWriteUp();
     await expect(page).toHaveURL(new RegExp(`${project.writeUpHref}$`));
     await page
@@ -329,6 +371,10 @@ for (const project of writeUps) {
     await page.goBack();
     await expect(page).toHaveURL(new RegExp(`${project.writeUpHref}$`));
     await page
+      .getByRole("navigation", {
+        name: `${project.title} navigation`,
+        exact: true,
+      })
       .getByRole("link", { name: "Dexter Young", exact: true })
       .press("Enter");
     await expectHome(page);
@@ -338,7 +384,7 @@ for (const project of writeUps) {
 test("keyboard About link preserves its destination after opening a rail project", async ({
   page,
 }, info) => {
-  await page.goto("/portfolio#projects");
+  await page.goto("/#projects");
   if (info.project.name === "mobile") {
     const accordion = page.getByRole("button", {
       name: "Photo Node-Gallery",
@@ -378,7 +424,7 @@ test("Grailed Plus header and footer return to a reset homepage", async ({
   page,
 }) => {
   for (const selector of ["header", "footer"]) {
-    await page.goto("/portfolio#project-grailed-plus");
+    await page.goto("/#project-grailed-plus");
     await page
       .getByRole("region", { name: "Grailed Plus focus view" })
       .getByRole("link", { name: "Launch experience", exact: true })
@@ -433,7 +479,7 @@ test("every Grailed Plus install link reaches the store without real tracking re
   await context.route("**/api/marketing/grailed-plus-redirect", (route) =>
     route.fulfill({ status: 202, json: { ok: true } }),
   );
-  await page.goto("/portfolio");
+  await page.goto("/");
   for (let index = 0; index < 3; index++) {
     await page.goto("/grailed-plus");
     const links = page.locator(
@@ -451,7 +497,7 @@ test("every Grailed Plus install link reaches the store without real tracking re
 test("Grailed Plus overview preview links open the full product destination", async ({
   page,
 }, info) => {
-  await page.goto("/portfolio#project-grailed-plus");
+  await page.goto("/#project-grailed-plus");
   if (info.project.name === "mobile") {
     await page
       .getByRole("link", {
@@ -525,7 +571,7 @@ test("public page links resolve and their section targets exist", async ({
   request,
 }) => {
   const routes = [
-    "/portfolio",
+    "/",
     ...projectCatalog.flatMap((project) =>
       project.writeUpHref ? [project.writeUpHref] : [],
     ),
@@ -537,7 +583,7 @@ test("public page links resolve and their section targets exist", async ({
   const links = new Set<string>();
   for (const path of [
     ...routes,
-    ...browserProjects.map((project) => `/portfolio#project-${project.id}`),
+    ...browserProjects.map((project) => `/#project-${project.id}`),
   ]) {
     const response = await page.goto(path);
     // Hash-only navigation stays in the document and has no HTTP response.
@@ -601,11 +647,11 @@ test("write-ups use their own directory and preserve old article URLs", async ({
     const directory = page.locator('[aria-label="Directory"]');
     await expect(
       directory.getByRole("link", { name: "write-ups", exact: true }),
-    ).toHaveAttribute("href", "/write-ups");
+    ).toHaveAttribute("href", PROJECT_ROUTES.portfolioWriteUps);
     await directory
       .getByRole("link", { name: "write-ups", exact: true })
       .click();
-    await expect(page).toHaveURL(/\/portfolio#about$/);
+    await expect(page).toHaveURL("/#about");
     await expect(page.locator("#about")).toBeFocused();
   }
   const response = await request.get(PROJECT_ROUTES.photoGraphExperience);

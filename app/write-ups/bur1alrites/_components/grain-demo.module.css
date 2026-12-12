@@ -1,0 +1,119 @@
+.figure {
+  margin: 2rem 0;
+}
+
+.scene {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: var(--color-surface);
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.scene:focus-visible {
+  outline: 1px solid var(--color-ink);
+  outline-offset: 4px;
+}
+
+.poster,
+.video,
+.canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.video,
+.canvas {
+  opacity: 0;
+}
+
+.caption {
+  margin-top: 0.625rem;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 1rem;
+}
+
+.buttons {
+  display: flex;
+  flex-shrink: 0;
+  gap: 1rem;
+}
+
+.buttons button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.buttons button:hover,
+.buttons button[aria-pressed="true"],
+.caption a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.buttons button:focus-visible {
+  outline: 1px solid var(--color-ink);
+  outline-offset: 4px;
+}
+
+.buttons button:disabled {
+  color: var(--color-muted);
+  cursor: default;
+}
+
+.note,
+.credit,
+.message {
+  display: block;
+}
+
+.credit {
+  margin-top: 0.25rem;
+  font-size: 0.6875rem;
+}
+
+.caption a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.message:empty {
+  display: none;
+}
+
+.message:not(:empty) {
+  margin-top: 0.5rem;
+}
+
+@media print {
+  .buttons,
+  .canvas {
+    display: none;
+  }
+}

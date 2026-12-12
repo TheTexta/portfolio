@@ -19,14 +19,6 @@ const edges = (scope: Locator) =>
       weight: Number(line.getAttribute("data-edge-weight")),
     })),
   );
-const points = (scope: Locator) =>
-  scope
-    .locator("circle")
-    .evaluateAll((circles) =>
-      circles.map(
-        (circle) => `${circle.getAttribute("cx")}:${circle.getAttribute("cy")}`,
-      ),
-    );
 
 test.beforeEach(async ({ context, page }) => {
   const errors: string[] = [];
@@ -193,16 +185,12 @@ test("photograph and candidate selections update swatches, vectors, differences 
   await expect(demo.locator('[data-distance="ciede2000"]')).toHaveText(
     "15.467",
   );
-  await expect(rules(page).locator('[data-candidate-id="27"]')).toContainText(
-    "0.033",
-  );
+  await expect(rules(page).locator('[data-rule-photo="112"]')).toHaveCount(1);
   await demo.getByLabel("Candidate", { exact: true }).selectOption("65");
   await expect(demo.locator('[data-distance="ciede2000"]')).toHaveText(
     "41.038",
   );
-  await expect(rules(page).locator('[data-candidate-id="65"]')).toContainText(
-    "No link",
-  );
+  await expect(rules(page).locator('[data-rule-photo="65"]')).toHaveCount(0);
   await demo.getByLabel("Photograph", { exact: true }).selectOption("65");
   await expect(demo.getByLabel("Candidate", { exact: true })).toHaveValue(
     "112",
@@ -210,9 +198,7 @@ test("photograph and candidate selections update swatches, vectors, differences 
   await expect(demo.getByLabel("Photograph", { exact: true })).toHaveValue(
     "65",
   );
-  await expect(rules(page).getByRole("caption")).toContainText(
-    "Amber interior",
-  );
+  await expect(rules(page).locator("figcaption")).toContainText("Performance");
   await expect(demo.locator('[data-distance="ciede2000"]')).toHaveText(
     "41.038",
   );
@@ -244,15 +230,11 @@ test("optional arithmetic uses the selected pair and works with the keyboard", a
   );
 });
 
-test("rules change exact links and weights without moving positions or modifying descriptors", async ({
+test("the fixed rules animation preserves the frozen graph and is independent of comparison descriptors", async ({
   page,
 }) => {
   await page.goto(route);
   const graph = rules(page);
-  const beforePoints = await points(graph);
-  const beforeDescriptors = await comparison(page)
-    .locator("dl")
-    .allTextContents();
   const beforeEdges = await edges(graph);
   const expectedEdges = fixture.defaultGraph.edges;
   expect(beforeEdges.map(({ source, target }) => [source, target])).toEqual(
@@ -267,35 +249,32 @@ test("rules change exact links and weights without moving positions or modifying
       Number.EPSILON * Math.max(Math.abs(weight), Math.abs(expected)),
     );
   });
-  const cutoff = graph.getByRole("slider", {
-    name: "Colour-difference cutoff",
-    exact: true,
+  await graph.scrollIntoViewIfNeeded();
+  const timeline = graph.getByRole("slider", {
+    name: "Neighbour selection timeline",
   });
-  await cutoff.focus();
-  await cutoff.press("ArrowLeft");
-  await expect(cutoff).toHaveValue("15");
-  await expect(graph.locator('[data-candidate-id="27"]')).toContainText(
-    "No link",
+  await expect(timeline).toBeEnabled({ timeout: 45000 });
+  await timeline.press("Home");
+  await timeline.press("ArrowRight");
+  await expect(graph.locator("[data-neighbour-scene]")).toHaveAttribute(
+    "data-outgoing",
+    "3",
   );
-  expect(await points(graph)).toEqual(beforePoints);
-  const limit = graph.getByRole("slider", {
-    name: "Neighbours per photograph",
-    exact: true,
-  });
-  await limit.focus();
-  await limit.press("Home");
-  await cutoff.focus();
-  await cutoff.press("Home");
-  expect((await edges(graph)).length).toBeLessThan(beforeEdges.length);
-  expect(
-    Number(await graph.locator("[data-isolate-count]").innerText()),
-  ).toBeGreaterThan(0);
-  expect(await comparison(page).locator("dl").allTextContents()).toEqual(
-    beforeDescriptors,
+  await timeline.press("ArrowRight");
+  await timeline.press("ArrowRight");
+  await expect(graph.locator("[data-neighbour-scene]")).toHaveAttribute(
+    "data-limit",
+    "2",
   );
+  await expect(graph.locator("[data-neighbour-scene]")).toHaveAttribute(
+    "data-degree",
+    "3",
+  );
+  await timeline.press("End");
+  expect(await edges(graph)).toEqual(beforeEdges);
 });
 
-test("both inspectors fit the reading column across mobile widths and themes without autoplay controls", async ({
+test("the comparison and fixed animation fit the reading column across mobile widths and themes", async ({
   page,
 }, info) => {
   for (const colorScheme of ["light", "dark"] as const) {
@@ -322,9 +301,17 @@ test("both inspectors fit the reading column across mobile widths and themes wit
             );
           }),
         ).toBe(true);
-        await expect(
-          figure.getByRole("button", { name: /Pause|Replay|Reset/ }),
-        ).toHaveCount(0);
+        if (name === "comparison") {
+          await expect(
+            figure.getByRole("button", { name: /Pause|Replay|Reset/ }),
+          ).toHaveCount(0);
+        } else {
+          await expect(
+            figure.getByRole("slider", {
+              name: "Neighbour selection timeline",
+            }),
+          ).toBeAttached();
+        }
         await figure.screenshot({
           path: `.tmp/playwright-results/photo-graph-${name}-${info.project.name}-${width}-${colorScheme}.png`,
         });

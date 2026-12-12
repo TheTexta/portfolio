@@ -29,15 +29,16 @@ article's assembly, define elementary vector arithmetic, or present extraction
 bookkeeping as the central engineering story. The former six-stage teaching
 sequence and looping layout miniature have been removed.
 
-## Two inspectors, one real graph
+## Frozen illustrations and the real graph
 
 The opening `ProjectPreview` uses the existing production `PhotoGraphCanvas`
 with embedded navigation hidden. It requests the public graph API independently
 of the frozen examples. The full experience remains a separate link. No shared
 canvas behavior or production pipeline is changed by the article.
 
-The two page-specific inspectors use `ExampleProvider`. It passes through the
-server-rendered MDX without moving the prose into a client component:
+The comparison inspector uses `ExampleProvider`, which passes through the
+server-rendered MDX without moving the prose into a client component. The fixed
+animations are independent of that inspector's selections:
 
 - **Inspect a colour comparison:** choose any two different photographs from the
   100-photo snapshot. Photographs, average swatches, RGB and LAB values remain
@@ -45,17 +46,20 @@ server-rendered MDX without moving the prose into a client component:
   diagnostic calculation as the scalar function; CIE76 is only an optional
   Euclidean reference. The initial pair is Performance and its nearest candidate,
   photograph 75, rather than presenting weak Harbour as the model's main success.
-- **Explore the graph rules:** visible neighbour-count and cutoff sliders run
-  the production sparse generator on all 100 descriptors. The static map changes
-  links/weights while holding server-settled positions fixed. Counts expose total
-  links and isolates; the table distinguishes direct and reverse nominations.
-  The photograph/candidate selected above also controls the map's focus and table.
+- **From colour difference to graph link:** the owner-selected fixed Manim
+  animation replaces the old neighbour-count/cutoff sliders and candidate table.
+  It constructs selections, weights and merged links from Performance and Harbour,
+  shows a reverse nomination at k=2 and an exact zero-weight cutoff boundary,
+  then restores defaults and reveals 100 photographs/252 links. The production
+  generator prepares the scenarios server-side; the shared animation player
+  supplies playback, keyboard stage selection and reduced-motion alternatives.
+  See [the animation's design and verification notes](photo-graph-neighbours-animation.md).
 
-There are no autoplay sequences, pause/replay/reset rows, duplicate candidate
-pickers or separate force-layout demo. Changing a query that equals the candidate
+The fixed colour and neighbour animations have playback controls rather than
+parameter editors; there is no separate force-layout demo. Changing a comparison query that equals the candidate
 swaps the pair, preserving two distinct photographs. All calculations use saved
 full-precision descriptors; rounding is display-only. Default results and map
-render without JavaScript. Keyboard controls are native selects/range inputs.
+render without JavaScript. Keyboard controls remain native selects/range inputs.
 
 ## Evidence contract and supporting detail
 

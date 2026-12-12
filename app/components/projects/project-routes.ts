@@ -1,7 +1,7 @@
 export const PROJECT_ROUTES = {
-  home: "/portfolio",
-  portfolioProjects: "/portfolio#projects",
-  portfolioWriteUps: "/portfolio#about",
+  home: "/",
+  portfolioProjects: "/#projects",
+  portfolioWriteUps: "/#about",
   writeUps: "/write-ups",
   photoGraph: "/write-ups/photo-graph",
   photoGraphExperience: "/projects/photo-graph/experience",

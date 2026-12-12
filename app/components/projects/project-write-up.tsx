@@ -7,15 +7,12 @@ import {
   projectCatalog,
   type ProjectDefinition,
 } from "./project-catalog";
-import { PROJECT_ROUTES } from "./project-routes";
 import WriteUpContents from "./write-up-contents";
 import {
   BorderContainer,
   BORDER_CONTAINER_TEXT_SCALE_CLASS,
   EDITORIAL_GUTTER_CLASS,
-  SiteHeader,
 } from "@/app/components/ui/editorial";
-import ThemeToggle from "@/app/components/ui/theme-toggle";
 import { cn } from "@/lib/cn";
 import type { WriteUpContentsEntry } from "@/lib/mdx/write-up-contents";
 
@@ -34,17 +31,7 @@ export default function ProjectWriteUp({
   const next = writeUps[(index + 1) % writeUps.length];
 
   return (
-    <main className="relative min-h-dvh bg-canvas text-ink">
-      <SiteHeader ariaLabel={`${project.title} navigation`}>
-        <Link
-          href={PROJECT_ROUTES.portfolioProjects}
-          className="flex min-h-7 items-center transition-opacity hover:opacity-55"
-        >
-          Index
-        </Link>
-        <ThemeToggle />
-      </SiteHeader>
-
+    <>
       <aside
         className={cn(
           EDITORIAL_GUTTER_CLASS,
@@ -94,7 +81,7 @@ export default function ProjectWriteUp({
           </Link>
         </footer>
       </article>
-    </main>
+    </>
   );
 }
 

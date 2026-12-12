@@ -15,15 +15,24 @@ document history, scroll or document-wide transitions. Detail layout follows the
 container width, not the page viewport.
 
 Header identity, portfolio directory and Grailed Plus footer home links use
-document navigation to reset `/portfolio` at the top, clearing mounted project
+document navigation to reset `/` at the top, clearing mounted project
 focus. About/Contact/Projects anchors close focus and retain their target section,
 not an old rail scroll position. Arrival targets suppress an outline without
 removing keyboard focus or individual controls' visible focus indicators.
 
-The homepage composes static sections and content on the server. Its local
-`HomePageInteractions` provider accepts server-rendered children; only directory/
-browser state, section-focus listeners and motion wrappers live in its client
-module. This adds no DOM wrapper or changes to navigation semantics.
+The homepage, its `/portfolio` alias and the write-up articles share a navbar
+in `app/(portfolio)/layout.tsx`. Client navigation keeps the same navbar and
+directory mounted while the destination text and About/Index control update.
+The homepage sections and article content are server-rendered.
+The homepage directory shows only the section occupying the most visible vertical
+space below the header: blank on landing, `/projects/`, `/write-ups/` for the
+About/write-up list, or `/contact/`. Section links target `/#projects`,
+`/#about` and `/#contact`. Focused projects still count as Projects, without adding
+a project breadcrumb. Scrolling changes neither URLs/history nor keyboard focus.
+`use-home-section.ts` batches scroll/resize measurements into one animation frame;
+section/header resize observations handle focus-view and content reflows. Equal
+visible areas retain the previous section. The compact mobile header continues
+to hide the directory.
 Native About/Contact hash changes also reconcile the current router entry without
 adding history or scrolling again, preventing a pending project-hash restore
 from overwriting the section destination.
@@ -49,6 +58,44 @@ capture these gestures.
 The [About design guide](homepage-about.md) documents the biography/write-up list.
 Shared editorial motion uses `app/hooks/use-reduced-motion.ts`: the server and
 first client render agree, then follow live preference changes.
+
+The header directory replaces changed text immediately and types the new path
+left to right, one character at a time, with 20–30 ms seeded timing jitter.
+Untyped characters occupy no space: each keystroke extends the visible text
+instead of exposing letters in a pre-sized line. Links retain complete accessible
+names throughout. The navbar's named view-transition layer suppresses the old snapshot and
+crossfade so document transitions cannot fade over the typing. Initial
+HTML is fully visible; reduced motion reveals the full path immediately,
+including when the preference changes during a reveal.
+
+### Reusable typewriter text
+
+`app/components/ui/animated-text.tsx` owns that animation. Wrap raw text inside
+your element rather than wrapping the element itself:
+
+```tsx
+import { AnimatedText } from "@/app/components/ui/animated-text";
+
+<button onClick={handleClick}>
+  <AnimatedText speed={1.5}>Open project</AnimatedText>
+</button>;
+```
+
+It accepts a string or number, renders inline, and keeps complete screen-reader
+text available throughout the typing. `className` styles its outer span. The
+animation plays on mount and when the text changes; an optional `animationKey`
+can replay unchanged text. Replays replace only character spans, not the enclosing
+controls or their state.
+`speed` is a positive playback multiplier (default `1`): `2` is twice as fast,
+`0.5` is half speed, and fractional values such as `1.5` are supported. Non-positive
+or non-finite values fall back to `1`. Reduced motion always reveals immediately.
+For decorative text already named by its parent, `aria-hidden` omits the
+screen-reader copy; header links already supply their complete `aria-label`.
+
+For text split across links, use the same `animationKey` and set `characterOffset`
+to the number of preceding characters. The header uses this to keep one continuous
+sequence. The directory passes `animateOnMount={false}` during server rendering
+and hydration, then enables typing for subsequent changes.
 
 ## Preview navigation contract
 
@@ -132,6 +179,13 @@ assessment remain manual acceptance checks, not claims established by Chromium.
 
 `tests/e2e/navigation.spec.ts` checks round trips, history and internal/section
 destinations on desktop/mobile with local fixtures.
+`home-sections.spec.ts` checks predominant viewport area, boundary changes,
+resize/reflow, stable URL/history/focus, the legacy alias and mobile visibility.
+`header-directory.spec.ts` covers ordered typing, growing text width,
+native-transition snapshot isolation, rapid changes, accessible link names, and
+the no-JavaScript and reduced-motion paths.
+`animated-text.spec.ts` checks raw text inside interactive controls, numeric text,
+replays without control remounts, accessible names and motion/initial-HTML behavior.
 `page-hydration.spec.ts` covers motion settings and live preference changes;
 `write-up-room.spec.ts` exercises real headed Chromium pointer lock and responsive
 room/mobile playback. See [test setup](../development.md#tests).

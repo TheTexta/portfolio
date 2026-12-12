@@ -35,7 +35,7 @@ try {
     { width: 1366, height: 900 },
     { width: 390, height: 844 },
   ]) {
-    for (const path of ["/portfolio", "/portfolio#project-photo-graph"]) {
+    for (const path of ["/", "/#project-photo-graph"]) {
       for (let iteration = 1; iteration <= repeats; iteration++) {
         const context = await browser.newContext({
           viewport,

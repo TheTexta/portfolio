@@ -68,12 +68,12 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/projects/spotify-nodify/:path*",
-        destination: "/portfolio#projects",
+        destination: PROJECT_ROUTES.portfolioProjects,
         permanent: true,
       },
       {
         source: "/components/projects/spotify-nodify/:path*",
-        destination: "/portfolio#projects",
+        destination: PROJECT_ROUTES.portfolioProjects,
         permanent: true,
       },
       {

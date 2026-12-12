@@ -1,6 +1,6 @@
 # Homepage About
 
-Surface: `/portfolio#about`. Visitor mode: Read.
+Surface: `/#about`. Visitor mode: Read.
 
 Extend the existing monochrome homepage; no new palette, typography, or motion
 language. Place the section between projects and contact, with an About anchor

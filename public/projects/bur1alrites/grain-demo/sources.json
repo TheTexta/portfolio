@@ -1,0 +1,30 @@
+{
+  "preparedOn": "2026-11-26",
+  "credit": "Footage: Allie / bur1alrites. Website and interactive comparison: Dexter Young.",
+  "authorization": "The portfolio owner explicitly requested a video from bur1alrites for this demonstration. No stock or generated footage is included. This records task authorization, not a public reuse licence.",
+  "sourcePage": "https://bur1alrites.vercel.app/",
+  "sourceMaster": "https://media.dextery.dev/bur1alrites/portfolio-images/streams/hero/master.m3u8",
+  "sourceRendition": "https://media.dextery.dev/bur1alrites/portfolio-images/streams/hero/60fa4fe01f0a/720p/index.m3u8",
+  "sourceStartSeconds": 8,
+  "durationSeconds": 5.875,
+  "assets": [
+    {
+      "file": "reel.mp4",
+      "width": 1280,
+      "height": 720,
+      "codec": "H.264 / yuv420p",
+      "bytes": 2612650,
+      "sha256": "f81f3f7a0e7b0fd552fb88555a9b73dc34cca82aecd358826f9d9f6f58cf5444",
+      "method": "FFmpeg read the public versioned 720p HLS rendition, selected source second 8 through the end, removed audio and encoded H.264 at CRF 21 with faststart. No grain, colour grading, bloom or displacement is baked into this derivative."
+    },
+    {
+      "file": "reel-poster.webp",
+      "width": 1280,
+      "height": 720,
+      "sha256": "1cf6b9578e41494f68697a98747f624732ec59a33b77730a295cc6532c709f6c",
+      "method": "The first decoded frame of reel.mp4, encoded with Sharp as WebP at quality 90. Embedded XMP records the source and creator; the adjacent JSON records provenance for the design tooling."
+    }
+  ],
+  "runtimeProcessing": "Only the added animated grain is removed inside the soft circular mask. The site's grain hash is used at strength 0.16, amplified from 0.035 and disclosed in the caption. Original source compression and texture remain.",
+  "motionReference": "https://examples.motion.dev/js/three-uniforms"
+}

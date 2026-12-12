@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 async function openRail(page: Page) {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.route("https://**/*", (route) => route.abort());
-  await page.goto("/portfolio#projects");
+  await page.goto("/#projects");
   await expect(page.locator(".project-rail")).toBeVisible();
   await page.locator(".project-rail").hover();
 }
@@ -331,7 +331,7 @@ test("mobile keeps the project accordion rather than an animated scroll rail", a
 }, info) => {
   test.skip(info.project.name !== "mobile", "Mobile accordion only");
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/portfolio#projects");
+  await page.goto("/#projects");
   await expect(page.locator(".project-rail")).toBeHidden();
   await expect(
     page.getByRole("button", { name: "Grailed Plus", exact: true }),
@@ -349,7 +349,7 @@ test("touch rail popups only open after a tap and dismiss outside the browser", 
   await page.setViewportSize({ width: 768, height: 1024 });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.route("https://**/*", (route) => route.abort());
-  await page.goto("/portfolio#projects");
+  await page.goto("/#projects");
   await expect(page.locator(".project-rail")).toBeVisible();
   await expectPopupsMatchInteraction(page);
 

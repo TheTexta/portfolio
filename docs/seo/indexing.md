@@ -23,6 +23,12 @@ The seven former `/projects/<project>` article routes permanently redirect to
 `/write-ups/<project>`, preserving queries; experience/media paths stay unchanged.
 The `/write-ups` redirect targets the homepage About article list.
 
+The homepage renders directly at `/` with HTTP 200 and a domain-root canonical,
+Open Graph URL and JSON-LD. Only `/` appears in the sitemap. `/portfolio` remains
+a 200 compatibility alias declaring `/` as its canonical; it does not redirect
+back because browsers may still cache the former permanent `/` → `/portfolio`
+redirect. Current navigation and section links use `/` and its fragments.
+
 ## HTTP validation
 
 ```bash
@@ -43,10 +49,14 @@ post-deployment check, use
 The validator only makes GET requests and exits nonzero on failure. It checks
 ordinary/Googlebot agents, page status, titles, descriptions, canonicals,
 server-rendered content/links, sitemap URLs/images/dates, crawl rules,
-experience-page noindex, legacy redirects and the removed preview's 404.
+experience-page noindex, the legacy homepage alias, legacy redirects and the
+removed preview's 404.
 Local pages intentionally declare production canonicals.
 
 Pages must emit exactly one canonical link inside `<head>` and none elsewhere.
+Comparisons normalize absolute URLs because Next.js emits the domain-root
+canonical without a trailing slash; `https://dextery.dev` and
+`https://dextery.dev/` identify the same homepage.
 Title checks also use `<head>` so SVG accessibility titles cannot cause false
 failures. Only when targeting `https://dextery.dev`, the validator additionally
 checks HTTP and `www` redirect chains for the portfolio and Grailed Plus.
@@ -68,7 +78,7 @@ preservation, for example
 redirect to HTTPS. Repository checks do not configure hosting.
 
 After an approved deployment, submit `https://dextery.dev/sitemap.xml` in Search
-Console and inspect priority canonicals such as `/portfolio`,
+Console and inspect priority canonicals such as `/`,
 `/write-ups/photo-graph` and `/grailed-plus`. Use **Test Live URL** to inspect
 rendered content/canonical selection and **Request indexing** where appropriate.
 The URL Inspection API reports recorded status; it cannot perform those actions.
@@ -77,9 +87,11 @@ ordinary portfolio pages.
 
 Investigate affected URLs before treating duplicate, unauthorized (401) or
 crawled-but-unindexed counts as defects. Redirect sources and protected endpoints
-may be intentional exclusions. The four HTTP/HTTPS and www/non-www homepage
-variants intentionally end at `https://dextery.dev/portfolio`; “Page with
-redirect” is expected for their sources. Inspect the final canonical instead.
+may be intentional exclusions. After deploying this routing change, the four
+HTTP/HTTPS and www/non-www homepage variants should end at `https://dextery.dev/`;
+the HTTPS non-www root must return 200 directly. “Page with redirect” is expected
+only for redirecting variants. The legacy `/portfolio` alias declares the root
+canonical. Inspect the final canonical instead.
 For an old malformed sitemap report, compare its last-read date with live XML
 and resubmit the current sitemap. The October 6, 2026 coverage export has only
 aggregate counts and a chart ending September 20; it cannot establish current
@@ -90,8 +102,8 @@ requires `https://www.googleapis.com/auth/webmasters`. The recorded
 20 November 2026 attempt failed for insufficient scope despite property-owner
 permission. Until reauthorized, use the Search Console UI.
 
-Search appearance/indexing remain Google's decision. The `/` → `/portfolio`
-redirect is intentional; if homepage routing changes, recheck site-name
-eligibility because Google's `WebSite` documentation specifies domain-root
-placement. Historical audit evidence is under
+Search appearance/indexing remain Google's decision. Homepage and `WebSite`
+structured data now render at the canonical domain root, matching Google's
+site-name placement guidance. Historical audit evidence (including the former
+`/` → `/portfolio` routing) is under
 [`2026-10-27/dextery.dev-audit/`](2026-10-27/dextery.dev-audit/).

@@ -26,7 +26,7 @@ export default defineConfig({
   ],
   webServer: {
     command: "npx tsx scripts/tests/start-browser-fixture.mts",
-    url: `http://localhost:${port}/portfolio`,
+    url: `http://localhost:${port}/`,
     reuseExistingServer: false,
     timeout: 180_000,
   },

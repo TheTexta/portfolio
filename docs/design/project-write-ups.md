@@ -3,15 +3,15 @@
 Scope: all seven `/write-ups/<project>` articles and the shared
 `app/components/projects/project-write-up.tsx` shell. Visitor mode: Read.
 
-Article prose lives in each route's `write-up.mdx`. The adjacent `page.tsx`
+Article prose lives in each project's `write-up.mdx`. The route entry
 retains metadata and data handling. MDX also owns the title, lead, project links,
 and the position of `ProjectPreview`. Root `mdx-components.tsx` maps these to the
-shared article primitives. The shell only supplies site navigation, the reading
-column, and closing navigation.
+shared article primitives. The article shell supplies the reading column and
+closing navigation; the portfolio layout retains the site navbar.
 
 ## Authoring
 
-Edit `app/write-ups/<project>/write-up.mdx`; its adjacent `page.tsx` owns the
+Edit `app/write-ups/<project>/write-up.mdx`; `app/(portfolio)/write-ups/<project>/page.tsx` owns the
 shared shell, metadata and data passed through `props`. Current routes cover
 Photo Graph, Elliot Mairêt, bur1alrites, Grailed Plus, TVM Discord Bot (displayed
 as Discord Shoot Manager), Bot or Not, and portfolio design.
@@ -270,11 +270,18 @@ No production deployment was performed.
 ## Boundaries
 
 Photo Graph's full experience is separate from its article. The write-up follows
-five engineering decisions with two linked page-local inspectors, server-rendered
-defaults and shared comparison state. The 4 November extraction is separate from
+five engineering decisions with frozen illustrations and server-rendered
+defaults. The comparison inspector retains its own selection state; the fixed
+mathematical animations do not change it. The 4 November extraction is separate from
 both the August benchmark and the live graph. Only the opening graph preview
 requests the public API; the inspectors use frozen local data. See
 [the walkthrough](photo-graph-walkthrough.md) for fixture and layout boundaries.
+The [colour transformation animation](photo-graph-color-animation.md) uses the
+shared animation player in the similarity explanation, with the frozen
+Performance/Harbour pair and a persistent numerical vector readout.
+The [neighbour-selection animation](photo-graph-neighbours-animation.md) replaces
+the adjustable graph-rule inspector with a fixed Manim construction: rank, select,
+weight, merge, cutoff boundary and the complete 100-photo/252-link graph.
 Elliot is a completed, indexable article with project structured data and a sitemap
 entry. Its three figures are screenshots of public views, not private admin data;
 capture provenance is in `public/projects/elliot-mairet/write-up/sources.json`.
@@ -284,6 +291,28 @@ its source manifest is under `public/projects/bur1alrites/write-up/`.
 The inspection was rendered in a disposable local copy with neutral materials,
 wireframe/grid/camera helpers and no bloom. It does not pretend to be Blender or
 an unaltered public-site screenshot. The hosted app and source checkout are unchanged.
+The separate homepage history compares four local Git revisions at the top of
+the page. The video versions share one reel frame. Timestamps are commit times
+in Montréal, not deployment dates. See `public/projects/bur1alrites/homepage-history/sources.json`.
+
+Portfolio design uses the same `HomepageHistory` figure above its live examples.
+Its 14 top-of-page captures span the original Photo Graph canvas, the first project
+cards, the horizontal rail and the framed homepage. See
+`public/projects/portfolio-design/homepage-history/sources.json` for revisions,
+commit timestamps and local rendering substitutions.
+
+The counter between the arrows shows the displayed version and total, excluding
+failed captures. The date stays at the bottom right. A lone capture is a still.
+
+Autoplay holds each version for two seconds, then wipes for two seconds.
+Manual steps take 160 ms. Click or tap either half, use the arrows, or swipe.
+Each new command starts from the last requested version, even mid-snap.
+Horizontal trackpad input commits after 18 CSS pixels. Fresh flicks interrupt
+the snap, while trailing momentum is ignored. Pointer drags commit after 10%
+of the width or 36 pixels, whichever comes first. Dragging during a visible
+automatic wipe compares the two frames already on screen. Vertical scrolling
+and pinch zoom remain native. Autoplay pauses offscreen; reduced motion uses
+instant manual navigation only.
 
 Photo Graph's optional August methodology retains seven local review photographs.
 Historical `Gallery` and `Comparison` assets preserve their saved order in

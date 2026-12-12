@@ -12,7 +12,11 @@ import { ArrowDown, ArrowUpRight, LoaderCircle } from "lucide-react";
 import GrailedPlusLiveDemo from "@/app/components/projects/grailed-plus/grailed-plus-live-demo";
 import { useTheme } from "@/app/components/theme/theme-provider";
 import { PROJECT_ROUTES } from "@/app/components/projects/project-routes";
-import { EditorialContainer, SiteHeader } from "@/app/components/ui/editorial";
+import {
+  EDITORIAL_HEADER_LINK_CLASS,
+  EditorialContainer,
+  SiteHeader,
+} from "@/app/components/ui/editorial";
 import ThemeToggle from "@/app/components/ui/theme-toggle";
 import { cn } from "@/lib/cn";
 import styles from "./grailed-plus-install-page.module.css";
@@ -354,7 +358,10 @@ export default function GrailedPlusInstallPage({
         >
           <a
             href="#features"
-            className="hidden min-h-7 items-center transition-opacity hover:opacity-55 min-[430px]:flex"
+            className={cn(
+              EDITORIAL_HEADER_LINK_CLASS,
+              "hidden min-[430px]:flex",
+            )}
           >
             Index
           </a>
@@ -364,7 +371,7 @@ export default function GrailedPlusInstallPage({
             aria-disabled={isRedirecting}
             onClick={handleInstallClick}
             className={cn(
-              "flex min-h-7 items-center transition-opacity hover:opacity-55",
+              EDITORIAL_HEADER_LINK_CLASS,
               isRedirecting && "pointer-events-none opacity-50",
             )}
           >

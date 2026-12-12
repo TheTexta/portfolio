@@ -1,32 +1,14 @@
 "use client";
 
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { motion, type Transition, useInView } from "framer-motion";
 import { useRouter } from "next/navigation";
 
 import ProjectBrowser from "@/app/components/projects/project-browser";
-import {
-  getProject,
-  type ProjectId,
-} from "@/app/components/projects/project-catalog";
-import { PROJECT_ROUTES } from "@/app/components/projects/project-routes";
-import HeaderDirectory from "@/app/components/ui/header-directory";
 import { useReducedMotion } from "@/app/hooks/use-reduced-motion";
 
 const HOME_MOTION_EASE = [0.22, 1, 0.36, 1] as const;
 const HOME_MOTION_DURATION = 0.65;
-const HomeProjectContext = createContext<{
-  focusedProjectId: ProjectId | null;
-  onFocusChange: (projectId: ProjectId | null) => void;
-} | null>(null);
 
 function getHomeTransition(shouldReduceMotion: boolean | null): Transition {
   return shouldReduceMotion
@@ -114,49 +96,12 @@ export function HomeContactLink({
   );
 }
 
-function useHomeProject() {
-  const value = useContext(HomeProjectContext);
-  if (!value)
-    throw new Error("Home project controls require HomePageInteractions.");
-  return value;
-}
-
-export function HomeProjectDirectory() {
-  const { focusedProjectId } = useHomeProject();
-  if (!focusedProjectId) return <HeaderDirectory />;
-  const project = getProject(focusedProjectId);
-  const projectHref =
-    project.writeUpHref ??
-    project.experienceHref ??
-    project.liveHref ??
-    PROJECT_ROUTES.portfolioProjects;
-
-  return (
-    <HeaderDirectory
-      segments={[
-        { label: "portfolio", href: PROJECT_ROUTES.home },
-        { label: "projects", href: PROJECT_ROUTES.portfolioProjects },
-        { label: project.id, href: projectHref },
-      ]}
-    />
-  );
-}
-
 export function HomeProjectBrowser() {
-  const { onFocusChange } = useHomeProject();
-  return <ProjectBrowser onFocusChange={onFocusChange} />;
+  return <ProjectBrowser />;
 }
 
-/** Server-rendered content stays outside this provider's client module graph. */
-export function HomePageInteractions({ children }: { children: ReactNode }) {
+export function HomeSectionFocus() {
   const router = useRouter();
-  const [focusedProjectId, setFocusedProjectId] = useState<ProjectId | null>(
-    null,
-  );
-  const value = useMemo(
-    () => ({ focusedProjectId, onFocusChange: setFocusedProjectId }),
-    [focusedProjectId],
-  );
 
   useEffect(() => {
     const focusSection = (event?: Event) => {
@@ -181,9 +126,5 @@ export function HomePageInteractions({ children }: { children: ReactNode }) {
     };
   }, [router]);
 
-  return (
-    <HomeProjectContext.Provider value={value}>
-      {children}
-    </HomeProjectContext.Provider>
-  );
+  return null;
 }

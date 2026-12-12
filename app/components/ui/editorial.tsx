@@ -241,6 +241,9 @@ export function EditorialPanel({
 export const EDITORIAL_HEADER_CONTROL_CLASS =
   "flex min-h-7 items-center outline-none transition-opacity hover:underline hover:opacity-55 hover:cursor-pointer focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ink active:opacity-80";
 
+export const EDITORIAL_HEADER_LINK_CLASS =
+  "header-link flex min-h-7 items-center";
+
 type EditorialHeaderBarProps = {
   leading: ReactNode;
   directory?: ReactNode;
@@ -317,10 +320,7 @@ export function SiteHeader({
       leading={
         <a
           href={brandHref}
-          className={cn(
-            EDITORIAL_HEADER_CONTROL_CLASS,
-            "w-fit min-w-0 truncate",
-          )}
+          className={cn(EDITORIAL_HEADER_LINK_CLASS, "w-fit min-w-0 truncate")}
         >
           {brand}
         </a>

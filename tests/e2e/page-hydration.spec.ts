@@ -25,7 +25,7 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
     page.on("pageerror", (error) => errors.push(error.message));
 
     for (const path of [
-      "/portfolio#about",
+      "/#about",
       "/write-ups/photo-graph",
       "/write-ups/elliot-mairet",
       "/write-ups/bur1alrites",
@@ -60,7 +60,7 @@ test("decorative rules follow motion preference changes without reloading", asyn
   await context.route("**/api/photo-graph/graph", (route) =>
     route.fulfill({ json: { nodes: [], links: [] } }),
   );
-  await page.goto("/portfolio");
+  await page.goto("/");
   await expect(page.locator("main > header > span[aria-hidden]")).toHaveCSS(
     "transform",
     /^(none|matrix\(1, 0, 0, 1, 0, 0\))$/,

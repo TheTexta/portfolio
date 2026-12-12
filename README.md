@@ -25,7 +25,11 @@ npm ci
 npm run dev
 ```
 
-Open [localhost:3000/portfolio](http://localhost:3000/portfolio).
+Open [localhost:3000](http://localhost:3000/).
+The homepage renders directly at `/`, which is its canonical and sitemap URL.
+`/portfolio` remains a compatibility alias with the same root canonical, not a
+redirect: reversing the former permanent `/` → `/portfolio` redirect could loop
+in browsers that cached it. All current home and section links use `/`.
 No environment file is needed for the public-site baseline: Photo Graph falls
 back to its checked-in 45-photo snapshot. Its images and externally hosted
 previews still require network access; this is not a fully offline archive.
@@ -52,7 +56,7 @@ are in the [development guide](docs/development.md#tests).
 
 - Next.js 16 App Router, React 19, TypeScript and Tailwind CSS v4.
 - Homepage content/layout stays server-rendered; small client islands own motion,
-  section focus and the shared project-browser/header state.
+  section focus, the project browser and a scroll-aware header directory.
 - `app/` holds routes and UI; `lib/` holds domain/server logic; `public/` holds
   committed assets. Project identity and routes are shared under
   `app/components/projects/`, rather than repeated per view.
@@ -70,6 +74,7 @@ are in the [development guide](docs/development.md#tests).
 - [Write-up authoring and design](docs/design/project-write-ups.md),
   [navigation and previews](docs/design/navigation-and-previews.md),
   [versioned Elliot palette example](docs/design/elliot-palette-animation.md)
+  and [mathematical demonstrations](docs/design/elliot-mathematical-demonstrations.md)
 - [Photo Graph viewer](docs/design/photo-graph-viewer.md),
   [admin and maintenance safety](docs/photo-graph-admin.md),
   [R2 migration and rollback constraints](docs/photo-graph-r2-migration.md)

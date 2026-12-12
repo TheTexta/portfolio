@@ -29,7 +29,6 @@ const REMOVED_PREVIEW =
 const REDIRECTS = [
   ...LEGACY_WRITE_UP_REDIRECTS,
   [PROJECT_ROUTES.writeUps, PROJECT_ROUTES.portfolioWriteUps],
-  ["/", PROJECT_ROUTES.home],
   ["/projects/spotify-nodify", PROJECT_ROUTES.portfolioProjects],
   ["/projects/spotify-nodify/experience", PROJECT_ROUTES.portfolioProjects],
   ["/components/projects/spotify-nodify", PROJECT_ROUTES.portfolioProjects],
@@ -297,6 +296,11 @@ async function main() {
         `${PROJECT_ROUTES.grailedPlus}?view=hero`,
       );
       checkPublicHtml(body, response, absoluteUrl(PROJECT_ROUTES.grailedPlus));
+    });
+    await check(`${profile}: legacy homepage alias canonical`, async () => {
+      const { response, body } = await get("/portfolio");
+      checkPublicHtml(body, response, absoluteUrl(PROJECT_ROUTES.home));
+      assert.equal(response.headers.get("location"), null);
     });
     for (const path of EXPERIENCE_PATHS) {
       await check(`${profile}: ${path} noindex`, async () => {

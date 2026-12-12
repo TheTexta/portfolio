@@ -1,3 +1,7 @@
+import GrainDemo from "./_components/grain-demo";
+import HomepageHistory from "@/app/components/projects/homepage-history";
+import history from "@/public/projects/bur1alrites/homepage-history/sources.json";
+
 <header data-write-up-header>
 
 # {props.project.title}
@@ -37,6 +41,16 @@ the interface, Three.js scenes and media pipeline around that starting point.
   caption="The opening reel behind Allie's chosen typeface."
 />
 
+The homepage started with a concrete texture and the name in one corner. I moved
+the wordmark to the centre of the reel, then brought both into Three.js. The
+video versions below show the same frame. Swipe or drag to compare them, or
+click the left or right side to step through the designs.
+
+<HomepageHistory
+  basePath="/projects/bur1alrites/homepage-history"
+  captures={history.slides}
+/>
+
 ## Building the reactive scene
 
 I used Three.js through React Three Fiber to give the background real depth. The
@@ -59,7 +73,7 @@ background, floating wordmark and foreground objects.
   alt="An off-angle inspection of the actual home scene: a wireframe video plane, floating wordmark, floor artwork, grid, and camera guides."
   width={1600}
   height={1000}
-  caption="The displaced video mesh and separate wordmark from the side. Local inspection with wireframe and camera guides; bloom is disabled."
+  caption="The displaced video mesh with wireframe and camera guides."
 />
 
 ## Presenting video spatially
@@ -89,6 +103,8 @@ The supplied footage was heavily compressed. I used animated grain to make the
 artifacts less conspicuous and give the projection a texture that suited the
 material. The noise changes over time inside the screen's material shader,
 working with the source rather than presenting it as a pristine digital screen.
+
+<GrainDemo />
 
 <Figure
   src="/projects/bur1alrites/write-up/projector.webp"

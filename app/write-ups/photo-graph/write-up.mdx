@@ -1,4 +1,5 @@
 import ComparisonDemo from "./_components/comparison-demo";
+import ColorTransformAnimation from "./_components/color-transform-animation";
 import NeighboursDemo from "./_components/neighbours-demo";
 import ProjectPreview from "@/app/components/projects/project-write-up-preview";
 
@@ -25,10 +26,6 @@ import ProjectPreview from "@/app/components/projects/project-write-up-preview";
 
 </header>
 
-The preview below loads the live archive. The two inspectors use a frozen
-4 November 2026 extraction; the saved model-selection review covers 100 photographs
-and seven queries from August. Neither snapshot is a live catalogue count.
-
 <ProjectPreview projectId="photo-graph" />
 
 ## Browsing by colour
@@ -46,7 +43,8 @@ connections between photographs of different subjects.
   caption="The bedroom photo wall that inspired Photo Graph."
 />
 
-I wanted to explore that arrangement digitally. A graph lets each photograph
+I wanted to explore that physical arrangement process into an automated programmed arrangement process.
+A graph lets each photograph
 connect to several others, so viewers can follow relationships through the
 collection instead of choosing a category first. The implementation currently
 models similar-colour connections; the complementary relationships on the wall
@@ -73,17 +71,42 @@ axis.
 For photograph Iᵢ, the representation and comparison are:
 
 $$
-\begin{aligned}
-\mathbf{v}_i &= \operatorname{Lab}\!\left(\operatorname{meanRGB}(I_i)\right) \\
-d_{ij} &= \Delta E_{00}(\mathbf{v}_i, \mathbf{v}_j)
-\end{aligned}
+{v}_i = \operatorname{Lab}(\overline {\operatorname{RGB}}(I_i))
 $$
 
-**CIEDE2000** adjusts differences in lightness, chroma and hue to account for
-perceptual unevenness in LAB. Chroma describes how far a colour is from neutral;
-hue describes its colour direction. The formula includes a chroma–hue interaction,
-so its result is more involved than the straight-line distance between the three
-coordinates.
+$$
+d_{ij} = \Delta E_{00}(v_i, v_j)
+$$
+
+**CIEDE2000 adjusts the Lab vectors each time I compare a pair of photographs.**
+It uses the pair's average chroma to compute a shared scale factor $G_{ij}$,
+then rescales $a^*$, the green–red coordinate. This adjustment is strongest near
+grey. In the adjusted colour plane, chroma $C'$ is the distance from neutral and
+hue $h'$ is the angle. For either photograph $k$ in the pair, the temporary
+coordinates are
+
+$$
+[L_k^*,a_k^*,b_k^*]\;\longrightarrow\;[L_k^*,C_k',h_k'],
+\qquad a_k'=(1+G_{ij})a_k^*.
+$$
+
+Because $G_{ij}$ comes from both colours, the same photograph can have different
+adjusted coordinates depending on what I compare it with. CIEDE2000 then
+calculates differences in lightness, chroma and hue. The hue difference takes
+both the angle between the colours and their chroma into account, so a change
+in hue matters less near grey.
+
+The formula scales those three differences based on the pair's average
+lightness, chroma and hue. If $x_L$, $x_C$ and $x_H$ are the scaled differences,
+the final score is
+
+$$
+d_{ij}=\sqrt{x_L^2+x_C^2+x_H^2+R_Tx_Cx_H}.
+$$
+
+The last term lets chroma and hue differences interact, especially in the blue
+region. This gives me a single colour-difference score for each pair. The smaller
+the score, the higher the candidate ranks as a neighbour.
 
 The descriptor makes this comparison compact, but also limits what it can
 recognise. Separate blue and magenta regions in a performance photograph collapse
@@ -91,125 +114,18 @@ into one average. Different colour distributions can produce similar vectors,
 and the positions of objects and colours disappear entirely. The graph therefore
 follows overall colour affinity, with no knowledge of what a photograph depicts.
 
-<ComparisonDemo />
+<ColorTransformAnimation />
 
 I compared this baseline with a mean in Oklab, a 64-component Oklab histogram
 and a weighted palette compared using Earth Mover distance. The histogram and
 palette preserve more of an image's colour distribution, but neither outperformed
 mean LAB with CIEDE2000 on the top-four criterion in my small manual review.
-In that August review, CIEDE2000 yielded **25 positive positions out of 28**,
-compared with **24 out of 28** for CIE76. These are counts within judged candidate
-sets, not archive-wide retrieval accuracy. I retained the simpler representation
-for this archive. The seven hand-picked queries informed model selection; a
-stronger assessment would use new queries and separately collected judgments.
-
-### Colour-model comparison and review method
-
-{<div className="my-4">
-
-  <p>
-    The saved 26 August 2026 benchmark covered 100 photographs. For each of
-    seven queries, I selected eight positive and eight negative examples based
-    on colour and tone. I filtered each model's ranking to those 16 judged
-    candidates, then counted positives in the first four positions. This gives
-    28 evaluated positions across the seven queries.
-  </p>
-</div>}
-
-{<div className="my-4 overflow-x-auto">
-
-  <table className="w-full border-collapse text-left text-sm leading-relaxed">
-    <caption className="mb-3 text-left text-muted">
-      Positive results among the first four judged candidates per query.
-    </caption>
-    <thead>
-      <tr className="border-b border-ink">
-        <th scope="col" className="py-3 pr-4 font-semibold">
-          Configuration
-        </th>
-        <th scope="col" className="py-3 font-semibold">
-          Positive positions
-        </th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr className="border-b border-muted/30">
-        <th scope="row" className="py-3 pr-4 font-normal">
-          Mean LAB / CIE76
-        </th>
-        <td className="py-3">24 / 28</td>
-      </tr>
-      <tr className="border-b border-muted/30">
-        <th scope="row" className="py-3 pr-4 font-normal">
-          Mean LAB / CIEDE2000
-        </th>
-        <td className="py-3">25 / 28</td>
-      </tr>
-      <tr className="border-b border-muted/30">
-        <th scope="row" className="py-3 pr-4 font-normal">
-          Mean Oklab
-        </th>
-        <td className="py-3">21 / 28</td>
-      </tr>
-      <tr className="border-b border-muted/30">
-        <th scope="row" className="py-3 pr-4 font-normal">
-          Oklab histogram / Hellinger
-        </th>
-        <td className="py-3">23 / 28</td>
-      </tr>
-      <tr className="border-b border-muted/30">
-        <th scope="row" className="py-3 pr-4 font-normal">
-          Oklab palette / Earth Mover
-        </th>
-        <td className="py-3">20 / 28</td>
-      </tr>
-    </tbody>
-  </table>
-</div>}
-
-{<div className="my-4">
-
-  <p>
-    CIEDE2000 gained one positive position over CIE76 in this review. The same
-    queries informed model selection. Unjudged photographs were excluded from
-    the score rather than counted as incorrect, so the counts do not describe
-    the first four neighbours from the complete archive.
-  </p>
-  <p>
-    Graph cutoffs also differed: CIEDE2000 used 16 and CIE76 used 19.
-    Connectivity depends on these settings as well as the comparison formula.
-    The benchmark describes the saved August extraction, separately from the
-    worked example and live archive.
-  </p>
-</div>}
-
-<Gallery
-  images={props.gallery.reviewImages}
-  label="Seven August review photographs"
-  caption="The photographs used for the saved colour-affinity review."
-/>
-
-{<div className="my-4">
-
-<a href="https://github.com/TheTexta/portfolio/blob/4ef4a2de9e668f896f0a4024518a09f6a8756fdf/public/projects/photo-graph/color-model-benchmark-v1.json">
-  Saved benchmark
-</a>
-{" · "}
-<a href="https://github.com/TheTexta/portfolio/blob/4ef4a2de9e668f896f0a4024518a09f6a8756fdf/scripts/photo-graph/color-benchmark-judgments-v1.json">
-  Judgments
-</a>
-{" · "}
-<a href="https://github.com/TheTexta/portfolio/blob/4ef4a2de9e668f896f0a4024518a09f6a8756fdf/scripts/photo-graph/benchmark-color-models.ts">
-  Evaluation code
-</a>
-
-  </div>}
 
 ## Turning similarity into a useful graph
 
 With 100 photographs, comparing every unique pair requires **4,950 calculations**.
-That is manageable during preprocessing, but drawing every pair would overwhelm
-the images. I select a sparse set of relationships:
+That is manageable during preprocessing, but is so many connections become overwhelming for the user to the point of unusability.
+I therefore had to decuct a method for selecting a sparser set of relationships:
 
 1. Calculate colour differences between photographs.
 2. Exclude candidates beyond the colour-difference cutoff.
@@ -251,10 +167,10 @@ of how the browsing rules affect the graph.
 <NeighboursDemo />
 
 {<p className="text-sm leading-relaxed text-muted">
-Both inspectors use a frozen extraction of 100 photographs dated{" "}
+These demonstrations use a frozen extraction of 100 photographs dated{" "}
 
-  <strong>{props.example.date}</strong>. The neighbour map keeps positions fixed
-  while its links change. This snapshot is separate from the live archive. Its{" "}
+  <strong>{props.example.date}</strong>. The final neighbour map shows relationships,
+  not colour-space coordinates. This snapshot is separate from the live archive. Its{" "}
   <a href="/projects/photo-graph/worked-example/fixture.json">data fixture</a>
   {" and "}
   <a href="/projects/photo-graph/worked-example/README.md">
@@ -314,22 +230,19 @@ batch result are committed together in a database transaction.
 
 ### Recovering interrupted uploads
 
-{<div className="my-4 space-y-4">
+Before sending image bytes, the client records the batch's paths, checksums
+and upload phase in a recovery journal. After an interruption, it can check
+which objects arrived and request any missing originals again. Recovery
+continues the same batch.
 
-<p>
-  Before sending image bytes, the client records the batch's paths, checksums
-  and upload phase in a recovery journal. After an interruption, it can check
-  which objects arrived and request any missing originals again. Recovery
-  continues the same batch.
-</p>
-<p>
-  Object storage sits outside the database transaction. For R2 uploads, the
-  server checks staged size, type and checksum metadata, then publishes and
-  verifies the copy before committing graph registration. Private staging
-  cleanup follows a successful commit. A publication or commit failure retains
-  the recovery source; failed cleanup leaves the journal available for another
-  attempt.
-</p>
+Object storage sits outside the database transaction. For R2 uploads, the
+server checks staged size, type and checksum metadata, then publishes and
+verifies the copy before committing graph registration. Private staging
+cleanup follows a successful commit. A publication or commit failure retains
+the recovery source; failed cleanup leaves the journal available for another
+attempt.
+{<div>
+
 <p>
   The{" "}
   <a href="https://github.com/TheTexta/portfolio/blob/4ef4a2de9e668f896f0a4024518a09f6a8756fdf/tests/unit/upload-route.test.ts#L107">

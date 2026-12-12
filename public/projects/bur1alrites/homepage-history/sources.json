@@ -1,0 +1,39 @@
+{
+  "capturedOn": "2026-12-12",
+  "sourceRepository": "bur1alrites",
+  "credit": "Lighting: Allie / bur1alrites. Website design and development: Dexter Young.",
+  "method": "Chromium screenshots of local Git revisions, not deployment dates. The first renders the complete prototype. The others mount the original opening components with their layout, styles, fonts and artwork, omitting below-fold content. The same published reel was loaded locally and paused at 13.5s instead of streaming. No changes to the camera, typography, shaders or image framing. WebP quality 90.",
+  "reel": "https://media.dextery.dev/bur1alrites/portfolio-images/streams/hero/60fa4fe01f0a/1080p/index.m3u8",
+  "viewport": {
+    "width": 1440,
+    "height": 1000,
+    "deviceScaleFactor": 1,
+    "scrollY": 0
+  },
+  "slides": [
+    {
+      "file": "concrete.webp",
+      "revision": "e6dad8967bab1d736bbde25181407897dd0642d6",
+      "committedAt": "2026-08-27T15:35:21-04:00",
+      "alt": "The name Bur1alrites in small white serif type at the top left of a dark concrete panel."
+    },
+    {
+      "file": "reel.webp",
+      "revision": "d2abb3ad88e1bff96794c5a1be5d19a9d20dee40",
+      "committedAt": "2026-08-27T18:20:45-04:00",
+      "alt": "The distressed wordmark centred over a full-screen black-and-white reel, with the foliage visible through the letters."
+    },
+    {
+      "file": "displacement.webp",
+      "revision": "c8c9ee34e3e3c021495fb8886ad700747f365683",
+      "committedAt": "2026-09-17T18:48:00-04:00",
+      "alt": "The first Three.js scene stretches the bright leaves and stems towards the viewer behind a solid white wordmark."
+    },
+    {
+      "file": "room.webp",
+      "revision": "880c9beb9a588d2dcc24a8b9ca335db4cbf021bb",
+      "committedAt": "2026-09-17T23:55:41-04:00",
+      "alt": "A smaller glowing wordmark in the 3D room, with sharper foliage and brighter highlights across the bottom of the reel."
+    }
+  ]
+}

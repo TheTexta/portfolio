@@ -33,7 +33,7 @@ values are bundled at build time.
 There is no public registration flow. See [Photo Graph administration](photo-graph-admin.md)
 for confirmed-email accounts, required schema, recovery and optional R2 writes.
 R2 credentials are not needed for public media reads. Spotify Nodify's former
-routes and callback redirect to `/portfolio#projects`; no Spotify variables are
+routes and callback redirect to `/#projects`; no Spotify variables are
 required.
 
 ## Repository layout and safety

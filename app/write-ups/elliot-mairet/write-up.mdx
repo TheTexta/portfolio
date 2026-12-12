@@ -1,4 +1,8 @@
 import PaletteExtraction from "@/app/components/projects/elliot-mairet/palette-extraction";
+import {
+  ColourClustering,
+  PaletteVectors,
+} from "./_components/colour-demonstrations";
 
 <header data-write-up-header>
 
@@ -13,48 +17,36 @@ import PaletteExtraction from "@/app/components/projects/elliot-mairet/palette-e
 </ProjectMeta>
 
 <Lead>
-  {
-    "I designed and developed Elliot Mairet's photography archive: a collection to scan, photographs to inspect at scale, and colour relationships to follow. The public archive and a recoverable private publishing workflow share one catalogue; the photographs are Elliot's."
-  }
+  {"A photography portfolio using palette extraction for novel navigation"}
 </Lead>
 
 </header>
-
-The site is live. Screenshots use the [article reference downloaded on 2 November
-2026](/projects/elliot-mairet/write-up/sources.json), before the current MMCQ
-palettes and colour-neighbourhood homepage; the extraction illustration below
-uses the current model.
+Elliot wanted a modern photography portfolio and I wanted to apply the
+principles from my photo-node gallery in a practical application with
+true mobile device parity.
 
 <ProjectPreview projectId="elliotmairet" />
 
-## Giving photographs the space
+## Composing the archive homepage
 
-The archive supports three ways of browsing: scanning the collection, viewing a
-photograph at scale, and following colour relationships. I kept persistent controls
-to a minimum so each view could give most of its space to the photographs. A dense
-index lets you scan the collection before choosing an image.
+The current homepage groups photographs into recurring colour neighbourhood using
+a deterministic [masonry planner](https://github.com/TheTexta/elliotmairet/blob/aef9eb2cc1cde3b9c79e738fd27ed34ddc03c74a/lib/photographs/plan-colour-masonry.ts)
+that balances palette relationships with uncropped image dimensions and patch
+area, rather than placing every warm photograph in one block. Mobile and desktop
+plans are rendered on the server, so hydration does not rearrange the archive.
+This is a generated composition, not a saved curatorial order: adding photographs
+can move existing ones.
 
-<Figure
-  src="/projects/elliot-mairet/write-up/archive-figma.png"
-  alt="Elliot Mairet's archive: a three-column index of colour and black-and-white photographs on a white page."
-  width={1440}
-  height={1000}
-  caption="Earlier index, from the 2 November 2026 article reference: a dense view for scanning photographs before opening one at scale."
-/>
+<ColourClustering />
 
-On an individual page, the photograph takes up most of the screen, with its
-extracted palette below. Controls use the actual number of swatches, rather than
-filling missing colours.
-
-<Figure
-  src="/projects/elliot-mairet/write-up/photograph-figma.png"
-  alt="A photograph of golden leaves against a blue sky, displayed above five colour swatches."
-  width={1440}
-  height={1000}
-  caption="Earlier photograph view, from the 2 November 2026 article reference. The five historical swatches also serve as navigation controls."
-/>
+Pages and palette JSON are cached; admin changes invalidate the relevant cache
+tags. The browser reuses that palette data for colour matching while the homepage
+composition refreshes with catalogue updates. This separates layout and discovery
+from image analysis: selecting a colour does not rerun the extractor.
 
 ## Navigating by colour
+
+<PaletteExtraction />
 
 Each photograph starts with suggestions based on its overall palette. Selecting a
 swatch changes the suggestions to photographs with a nearby colour. This gives
@@ -73,7 +65,19 @@ Its five swatches remain in the
 model's selection order. Population weights are calculated separately by assigning
 every sampled pixel to its nearest selected swatch; they do not determine that order.
 
-<PaletteExtraction />
+The mathematical view follows those same colours into five weighted OKLab
+vectors. Unlike Photo Graph's single mean-colour descriptor, this retains several
+distinct colour regions without preserving their positions in the photograph.
+
+<PaletteVectors />
+
+<Figure
+  src="/projects/elliot-mairet/write-up/photograph-figma.png"
+  alt="A photograph of golden leaves against a blue sky, displayed above five colour swatches."
+  width={1440}
+  height={1000}
+  caption="Earlier photograph view, from the 2 November 2026 article reference. The five historical swatches also serve as navigation controls."
+/>
 
 Matching runs in the browser from cached palette data, so changing the selected
 colour does not need another server request. These are approximate colour
@@ -87,21 +91,6 @@ alone does not establish that visitors find the suggestions useful.
   height={1000}
   caption="Earlier colour navigation, from the 2 November 2026 article reference: selecting a historical ochre swatch brings up related photographs."
 />
-
-## Composing the archive
-
-The current homepage groups photographs into recurring colour neighbourhoods.
-I use a deterministic [masonry planner](https://github.com/TheTexta/elliotmairet/blob/aef9eb2cc1cde3b9c79e738fd27ed34ddc03c74a/lib/photographs/plan-colour-masonry.ts)
-that balances palette relationships with uncropped image dimensions and patch
-area, rather than placing every warm photograph in one block. Mobile and desktop
-plans are rendered on the server, so hydration does not rearrange the archive.
-This is a generated composition, not a saved curatorial order: adding photographs
-can move existing ones.
-
-Pages and palette JSON are cached; admin changes invalidate the relevant cache
-tags. The browser reuses that palette data for colour matching while the homepage
-composition refreshes with catalogue updates. This separates layout and discovery
-from image analysis: selecting a colour does not rerun the extractor.
 
 ## Adding new work
 

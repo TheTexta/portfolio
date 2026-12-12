@@ -19,13 +19,13 @@ export default function ProjectPreviewControls({
         aria-label={`${title} preview controls`}
         className="flex min-h-12 shrink-0 items-center justify-between bg-canvas text-xs leading-4 font-semibold text-ink"
       >
-        <div className="flex min-w-0 items-center">
-          <span className="min-w-0 border-r border-ink px-3">{title}</span>
-          <span className="shrink-0 px-3">{viewLabel}</span>
+        <div className="flex min-w-0 items-center gap-4">
+          <span className="min-w-0 border-ink">{title}</span>|
+          <span className="shrink-0">{viewLabel}</span>
         </div>
         <a
           href={href}
-          className="flex size-12 shrink-0 items-center justify-center"
+          className="flex shrink-0 items-center justify-center"
           aria-label={`Open ${title} directly in a new tab`}
           title={`Open ${title} directly in a new tab`}
           target="_blank"
@@ -34,9 +34,9 @@ export default function ProjectPreviewControls({
           <Image
             src="/projects/write-up/open-preview.svg"
             alt=""
-            width={24}
-            height={24}
-            className="max-w-none dark:invert"
+            width={20}
+            height={20}
+            className="max-w-none hover:w-5 dark:invert"
           />
         </a>
       </div>

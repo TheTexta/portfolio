@@ -1,0 +1,988 @@
+{
+  "snapshot": {
+    "date": "2026-11-26",
+    "sourceRevision": "aef9eb2cc1cde3b9c79e738fd27ed34ddc03c74a",
+    "sourcesSha256": {
+      "lib/palette/mmcq-vibrant.js": "40eb2d22be7b46e8753f26a35910e05c2a943fccf07c295935959d42a533c483",
+      "lib/palette/oklab-k-medoids.js": "b8024fe337d16c68bcde38e6d8fe73067194fd09fb21436e7febb8ed7af02555",
+      "lib/palette/analyse-buffer.ts": "e836b7d779f35b2e1244b428d6c697bb569fa51c5d6184fbe5a13ca8f912eae4",
+      "lib/photographs/plan-colour-masonry.ts": "2ccc1c22aafa85494d4c56c964f5e5a523869865f4b011691c2e580a3bc95dae",
+      "lib/photographs/masonry-geometry.ts": "531772354e1f424b925d0bd6b8559d02ccdf27eca6054e19d48f67d9350ddb9e"
+    },
+    "note": "Offline reproduction from pinned source; cached public catalogue metadata and local display previews. Original-analysis palettes are not recomputed from previews. Initial contact sheet and animated transitions are explanatory; final three-column positions come from running the actual planner on these nine inputs.",
+    "originalSha256": "5b97617812228c5504fca3004f675b84a9c51d652ea6753b484c0223fde37442",
+    "cacheSha256": [
+      "8ca83ab2cdecac191053dc2b1e6afce8517933376a15f5f227762345ed3e104d",
+      "d8ea758f8a3a9c97768b1a24fd92f13a61d4f24c81f14b8ea272763aed3f3649"
+    ],
+    "previewSources": [
+      {
+        "filename": "20261025-DSCF7395.jpg",
+        "previewSha256": "c496d539190e23b36f3174258209a156f8b640e1f622a6eeff1778b5bd95e84c",
+        "pageUrl": "https://elliotmairet.com/gallery/20261025-DSCF7395.jpg"
+      },
+      {
+        "filename": "20260920-DSCF3019.jpg",
+        "previewSha256": "c1485b54cde24813130f586bc2adf0a2cb2986232f28f74c8f12abb13162bb76",
+        "pageUrl": "https://elliotmairet.com/gallery/20260920-DSCF3019.jpg"
+      },
+      {
+        "filename": "20261008-DSCF4195.jpg",
+        "previewSha256": "edf0877c94d08697cd3f121abffebfcd42705bd3bb4d0bb5672a95eb03cc8e7c",
+        "pageUrl": "https://elliotmairet.com/gallery/20261008-DSCF4195.jpg"
+      },
+      {
+        "filename": "20261017-DSCF7103.jpg",
+        "previewSha256": "10835bfdabb914f06805f0b0991e305b3edb8701220ec09809dd0606fb23738f",
+        "pageUrl": "https://elliotmairet.com/gallery/20261017-DSCF7103.jpg"
+      },
+      {
+        "filename": "20261008-DSCF4259.jpg",
+        "previewSha256": "7650153a5960e0fc877e63af8477f5b34f4637c0a250637a692f3b11c26b2ac3",
+        "pageUrl": "https://elliotmairet.com/gallery/20261008-DSCF4259.jpg"
+      },
+      {
+        "filename": "R1-03615-0024.JPG",
+        "previewSha256": "daa1accd978c4a162963c26f72c99037dad7def228f127ff38b0cd1aa5b3b0a6",
+        "pageUrl": "https://elliotmairet.com/gallery/R1-03615-0024.JPG"
+      },
+      {
+        "filename": "20261011-DSCF5813.jpg",
+        "previewSha256": "c89ab09748d15579764d0fc6f90d5c250c14ec03734ca159ea7b4705630bbaaf",
+        "pageUrl": "https://elliotmairet.com/gallery/20261011-DSCF5813.jpg"
+      },
+      {
+        "filename": "20261010-DSCF5714.jpg",
+        "previewSha256": "9750fd3b57689c68100ca782327ff10822c9a158847efc3c9b2c7cba3b466fed",
+        "pageUrl": "https://elliotmairet.com/gallery/20261010-DSCF5714.jpg"
+      },
+      {
+        "filename": "20261010-DSCF5721.jpg",
+        "previewSha256": "e450730cb772f2a7c3a9a768d51356f28e575f7919863f2dfea6b0e3261ec4b2",
+        "pageUrl": "https://elliotmairet.com/gallery/20261010-DSCF5721.jpg"
+      }
+    ]
+  },
+  "extraction": {
+    "candidates": [
+      {
+        "hex": "#9b6a07",
+        "oklab": [0.561634, 0.027375, 0.112525],
+        "count": 1322
+      },
+      {
+        "hex": "#bb922b",
+        "oklab": [0.680998, 0.009269, 0.124527],
+        "count": 1266
+      },
+      {
+        "hex": "#0e0201",
+        "oklab": [0.115078, 0.026142, 0.016943],
+        "count": 1227
+      },
+      {
+        "hex": "#b28f48",
+        "oklab": [0.668103, 0.011656, 0.098334],
+        "count": 1206
+      },
+      {
+        "hex": "#bd9016",
+        "oklab": [0.678035, 0.011079, 0.133444],
+        "count": 1133
+      },
+      {
+        "hex": "#573711",
+        "oklab": [0.367271, 0.027033, 0.063234],
+        "count": 1098
+      },
+      {
+        "hex": "#cea01e",
+        "oklab": [0.728787, 0.008259, 0.141878],
+        "count": 1094
+      },
+      {
+        "hex": "#9a6d19",
+        "oklab": [0.567214, 0.023778, 0.107081],
+        "count": 1036
+      },
+      {
+        "hex": "#ae7f0b",
+        "oklab": [0.626578, 0.017946, 0.125391],
+        "count": 1033
+      },
+      {
+        "hex": "#8c5e0d",
+        "oklab": [0.518918, 0.028652, 0.10143],
+        "count": 1030
+      },
+      {
+        "hex": "#1d0b06",
+        "oklab": [0.175971, 0.026353, 0.020625],
+        "count": 1028
+      },
+      {
+        "hex": "#4b2909",
+        "oklab": [0.319011, 0.034228, 0.057222],
+        "count": 945
+      },
+      {
+        "hex": "#70573f",
+        "oklab": [0.476109, 0.020665, 0.044396],
+        "count": 939
+      },
+      {
+        "hex": "#977948",
+        "oklab": [0.593746, 0.014843, 0.074664],
+        "count": 906
+      },
+      {
+        "hex": "#c19e4c",
+        "oklab": [0.714765, 0.007129, 0.108638],
+        "count": 904
+      },
+      {
+        "hex": "#845811",
+        "oklab": [0.496706, 0.029039, 0.094698],
+        "count": 877
+      },
+      {
+        "hex": "#97702b",
+        "oklab": [0.571221, 0.019516, 0.096288],
+        "count": 872
+      },
+      {
+        "hex": "#a69c8b",
+        "oklab": [0.696533, 0.004164, 0.026531],
+        "count": 868
+      },
+      {
+        "hex": "#74470a",
+        "oklab": [0.44053, 0.036029, 0.085122],
+        "count": 866
+      },
+      {
+        "hex": "#c1aa70",
+        "oklab": [0.744617, 0.001802, 0.080713],
+        "count": 845
+      },
+      {
+        "hex": "#663b07",
+        "oklab": [0.396323, 0.037878, 0.076665],
+        "count": 833
+      },
+      { "hex": "#694511", "oklab": [0.421855, 0.0262, 0.077045], "count": 793 },
+      {
+        "hex": "#85786c",
+        "oklab": [0.581023, 0.010164, 0.021854],
+        "count": 787
+      },
+      {
+        "hex": "#381f0b",
+        "oklab": [0.267937, 0.027192, 0.041818],
+        "count": 781
+      },
+      {
+        "hex": "#896d45",
+        "oklab": [0.552657, 0.016538, 0.064217],
+        "count": 778
+      },
+      {
+        "hex": "#ad8226",
+        "oklab": [0.63277, 0.016292, 0.115592],
+        "count": 778
+      },
+      {
+        "hex": "#81613d",
+        "oklab": [0.516761, 0.023852, 0.061456],
+        "count": 764
+      },
+      {
+        "hex": "#28150d",
+        "oklab": [0.219862, 0.02519, 0.023829],
+        "count": 753
+      },
+      {
+        "hex": "#825d29",
+        "oklab": [0.506605, 0.024353, 0.080023],
+        "count": 752
+      },
+      {
+        "hex": "#ac956c",
+        "oklab": [0.680312, 0.009035, 0.061869],
+        "count": 748
+      },
+      {
+        "hex": "#7d808c",
+        "oklab": [0.601341, 0.001494, -0.018418],
+        "count": 714
+      },
+      {
+        "hex": "#7fa1cc",
+        "oklab": [0.69973, -0.019658, -0.071212],
+        "count": 692
+      },
+      {
+        "hex": "#a0854f",
+        "oklab": [0.629596, 0.008771, 0.078821],
+        "count": 662
+      },
+      {
+        "hex": "#d6b04a",
+        "oklab": [0.772126, 0.003348, 0.126801],
+        "count": 662
+      },
+      {
+        "hex": "#7c4b07",
+        "oklab": [0.459438, 0.039205, 0.090539],
+        "count": 639
+      },
+      {
+        "hex": "#7b5413",
+        "oklab": [0.477054, 0.02444, 0.089116],
+        "count": 630
+      },
+      { "hex": "#a27c2a", "oklab": [0.60846, 0.01328, 0.106934], "count": 620 },
+      {
+        "hex": "#684a2f",
+        "oklab": [0.435148, 0.026634, 0.050937],
+        "count": 586
+      },
+      {
+        "hex": "#85addb",
+        "oklab": [0.735614, -0.024226, -0.076207],
+        "count": 582
+      },
+      {
+        "hex": "#736867",
+        "oklab": [0.527232, 0.012862, 0.005689],
+        "count": 577
+      },
+      {
+        "hex": "#f0c94c",
+        "oklab": [0.847652, -0.003554, 0.145828],
+        "count": 570
+      },
+      {
+        "hex": "#98866e",
+        "oklab": [0.629847, 0.010651, 0.039395],
+        "count": 538
+      },
+      {
+        "hex": "#8897ac",
+        "oklab": [0.671623, -0.008138, -0.034679],
+        "count": 507
+      },
+      {
+        "hex": "#584740",
+        "oklab": [0.413447, 0.018878, 0.017957],
+        "count": 497
+      },
+      {
+        "hex": "#d7ac28",
+        "oklab": [0.762631, 0.002456, 0.145516],
+        "count": 496
+      },
+      {
+        "hex": "#edc129",
+        "oklab": [0.82667, -0.002673, 0.15977],
+        "count": 463
+      },
+      {
+        "hex": "#cca74a",
+        "oklab": [0.743957, 0.005448, 0.118873],
+        "count": 451
+      },
+      {
+        "hex": "#98a7b7",
+        "oklab": [0.721821, -0.009875, -0.027053],
+        "count": 444
+      },
+      {
+        "hex": "#eacc70",
+        "oklab": [0.851818, -0.003547, 0.116832],
+        "count": 425
+      },
+      {
+        "hex": "#392d31",
+        "oklab": [0.312036, 0.018719, -0.001224],
+        "count": 415
+      },
+      {
+        "hex": "#e1bb4d",
+        "oklab": [0.80532, 0.000339, 0.133663],
+        "count": 402
+      },
+      {
+        "hex": "#513a2e",
+        "oklab": [0.37087, 0.025331, 0.028805],
+        "count": 364
+      },
+      {
+        "hex": "#798fb1",
+        "oklab": [0.645334, -0.010909, -0.056057],
+        "count": 364
+      },
+      {
+        "hex": "#a0a3a1",
+        "oklab": [0.71242, -0.004106, 0.001731],
+        "count": 356
+      },
+      {
+        "hex": "#c4b790",
+        "oklab": [0.780397, -0.001727, 0.054662],
+        "count": 353
+      },
+      {
+        "hex": "#dfb326",
+        "oklab": [0.784683, 0.001121, 0.151419],
+        "count": 350
+      },
+      {
+        "hex": "#d5b96e",
+        "oklab": [0.793745, 0.000719, 0.099882],
+        "count": 330
+      },
+      {
+        "hex": "#9fb6cb",
+        "oklab": [0.765717, -0.016101, -0.035985],
+        "count": 324
+      },
+      {
+        "hex": "#dec88c",
+        "oklab": [0.837254, -0.000303, 0.08142],
+        "count": 320
+      },
+      {
+        "hex": "#6d80a1",
+        "oklab": [0.597121, -0.008316, -0.054746],
+        "count": 299
+      },
+      {
+        "hex": "#575662",
+        "oklab": [0.458445, 0.006436, -0.018236],
+        "count": 270
+      },
+      {
+        "hex": "#5b647d",
+        "oklab": [0.505108, -0.000428, -0.041416],
+        "count": 226
+      },
+      {
+        "hex": "#d0c7ad",
+        "oklab": [0.830084, -0.000737, 0.036591],
+        "count": 203
+      },
+      {
+        "hex": "#b7bbb4",
+        "oklab": [0.786862, -0.00707, 0.008023],
+        "count": 183
+      }
+    ],
+    "selections": [
+      {
+        "hex": "#cea01e",
+        "score": 0.7344381767215826,
+        "separation": 0.25,
+        "coverage": 0
+      },
+      {
+        "hex": "#845811",
+        "score": 1.0195850410000944,
+        "separation": 0.23773798888902883,
+        "coverage": 0.3769370420534041
+      },
+      {
+        "hex": "#381f0b",
+        "score": 0.5130049157095724,
+        "separation": 0.23480834987282714,
+        "coverage": 0.10227453084637018
+      },
+      {
+        "hex": "#7fa1cc",
+        "score": 0.5103541900721855,
+        "separation": 0.2168663557078414,
+        "coverage": 0.052770834317202406
+      },
+      {
+        "hex": "#ae7f0b",
+        "score": 0.4731440514668759,
+        "separation": 0.10398239667847631,
+        "coverage": 0.036248446060812345
+      }
+    ],
+    "populations": [9909, 12918, 6582, 4971, 9396],
+    "sampleCount": 43776,
+    "samples": [
+      { "hex": "#ceb177", "oklab": [0.772397, 0.008577, 0.082274], "group": 0 },
+      { "hex": "#f8d884", "oklab": [0.891263, 0.001395, 0.109363], "group": 0 },
+      {
+        "hex": "#5d6989",
+        "oklab": [0.523319, -0.001304, -0.052781],
+        "group": 1
+      },
+      { "hex": "#82694d", "oklab": [0.53803, 0.018125, 0.048593], "group": 1 },
+      { "hex": "#6f4212", "oklab": [0.424006, 0.03993, 0.076693], "group": 1 },
+      { "hex": "#895c1e", "oklab": [0.512117, 0.031734, 0.090501], "group": 1 },
+      { "hex": "#936c29", "oklab": [0.558094, 0.020539, 0.094344], "group": 1 },
+      { "hex": "#876022", "oklab": [0.518205, 0.023408, 0.089222], "group": 1 },
+      { "hex": "#6c4a13", "oklab": [0.436623, 0.021852, 0.079398], "group": 1 },
+      { "hex": "#976c25", "oklab": [0.562448, 0.024475, 0.098474], "group": 1 },
+      { "hex": "#b18b40", "oklab": [0.657887, 0.014145, 0.102709], "group": 4 },
+      { "hex": "#7c4b0f", "oklab": [0.45983, 0.040586, 0.087047], "group": 1 },
+      { "hex": "#bda367", "oklab": [0.724859, 0.004554, 0.084099], "group": 0 },
+      { "hex": "#cd9e30", "oklab": [0.724711, 0.01351, 0.13224], "group": 0 },
+      { "hex": "#664116", "oklab": [0.4098, 0.030775, 0.070177], "group": 1 },
+      { "hex": "#6f4507", "oklab": [0.429406, 0.032284, 0.084068], "group": 1 },
+      { "hex": "#a47416", "oklab": [0.593139, 0.024459, 0.114428], "group": 4 },
+      { "hex": "#6a3d01", "oklab": [0.405805, 0.038475, 0.081973], "group": 1 },
+      { "hex": "#c89c48", "oklab": [0.71753, 0.01729, 0.112804], "group": 0 },
+      { "hex": "#72531f", "oklab": [0.464694, 0.017492, 0.077477], "group": 1 },
+      { "hex": "#a17c25", "oklab": [0.606955, 0.010737, 0.109934], "group": 4 },
+      { "hex": "#ddb036", "oklab": [0.77757, 0.006345, 0.141837], "group": 0 },
+      { "hex": "#b79753", "oklab": [0.691165, 0.008818, 0.094564], "group": 0 },
+      { "hex": "#814800", "oklab": [0.460412, 0.049783, 0.093553], "group": 1 },
+      { "hex": "#867e72", "oklab": [0.596672, 0.004163, 0.019855], "group": 4 },
+      { "hex": "#996f30", "oklab": [0.572006, 0.025293, 0.0922], "group": 4 },
+      { "hex": "#aa8c49", "oklab": [0.653707, 0.007191, 0.093029], "group": 4 },
+      {
+        "hex": "#4b4047",
+        "oklab": [0.385339, 0.017679, -0.006576],
+        "group": 2
+      },
+      {
+        "hex": "#79a4d6",
+        "oklab": [0.706882, -0.025916, -0.083374],
+        "group": 3
+      },
+      { "hex": "#a9893d", "oklab": [0.644932, 0.006618, 0.101793], "group": 4 },
+      { "hex": "#8e8679", "oklab": [0.623291, 0.003684, 0.021028], "group": 4 },
+      { "hex": "#795e29", "oklab": [0.498115, 0.010913, 0.07784], "group": 1 },
+      { "hex": "#8f6f33", "oklab": [0.560896, 0.013685, 0.086497], "group": 1 },
+      { "hex": "#a67d39", "oklab": [0.616458, 0.021165, 0.09691], "group": 4 },
+      { "hex": "#aa946e", "oklab": [0.676696, 0.009143, 0.057927], "group": 4 },
+      { "hex": "#7c6451", "oklab": [0.521692, 0.021077, 0.036575], "group": 1 },
+      { "hex": "#372616", "oklab": [0.284692, 0.016392, 0.033182], "group": 2 },
+      { "hex": "#79521e", "oklab": [0.471225, 0.028221, 0.079896], "group": 1 },
+      { "hex": "#c09d43", "oklab": [0.710717, 0.004587, 0.115336], "group": 0 },
+      { "hex": "#3d240f", "oklab": [0.287431, 0.026053, 0.042991], "group": 2 },
+      { "hex": "#877e69", "oklab": [0.595227, 0.001383, 0.032558], "group": 4 },
+      { "hex": "#f9d86f", "oklab": [0.889367, -0.004923, 0.1295], "group": 0 },
+      { "hex": "#a79462", "oklab": [0.671497, 0.000597, 0.071279], "group": 4 },
+      { "hex": "#6d4623", "oklab": [0.431223, 0.035607, 0.063684], "group": 1 },
+      { "hex": "#8d5a02", "oklab": [0.511797, 0.035243, 0.103533], "group": 1 },
+      { "hex": "#836e59", "oklab": [0.552542, 0.016114, 0.037612], "group": 1 },
+      { "hex": "#5e3612", "oklab": [0.375328, 0.03886, 0.064308], "group": 2 },
+      { "hex": "#9b8159", "oklab": [0.617769, 0.013429, 0.062625], "group": 4 },
+      { "hex": "#9f8348", "oklab": [0.623281, 0.008093, 0.084463], "group": 4 },
+      { "hex": "#936502", "oklab": [0.541509, 0.024699, 0.109794], "group": 1 },
+      { "hex": "#7e6045", "oklab": [0.512711, 0.025255, 0.04971], "group": 1 },
+      {
+        "hex": "#e9cc7b",
+        "oklab": [0.852439, -0.000665, 0.105802],
+        "group": 0
+      },
+      { "hex": "#baac83", "oklab": [0.745981, -0.001456, 0.0579], "group": 0 },
+      { "hex": "#7e5b25", "oklab": [0.497089, 0.021273, 0.081054], "group": 1 },
+      { "hex": "#583820", "oklab": [0.372831, 0.032241, 0.04895], "group": 2 },
+      {
+        "hex": "#d2b562",
+        "oklab": [0.781096, -0.001012, 0.108136],
+        "group": 0
+      },
+      { "hex": "#d5b044", "oklab": [0.770573, 0.000441, 0.130985], "group": 0 },
+      { "hex": "#857052", "oklab": [0.557364, 0.012071, 0.04933], "group": 1 },
+      { "hex": "#593f1d", "oklab": [0.389036, 0.019164, 0.05781], "group": 1 },
+      { "hex": "#85aad7", "oklab": [0.7275, -0.021741, -0.074191], "group": 3 },
+      { "hex": "#9b6714", "oklab": [0.556152, 0.034084, 0.106802], "group": 1 },
+      {
+        "hex": "#12050c",
+        "oklab": [0.141979, 0.028575, -0.007065],
+        "group": 2
+      },
+      { "hex": "#8e6c23", "oklab": [0.551767, 0.012414, 0.09736], "group": 1 },
+      { "hex": "#aa8c46", "oklab": [0.653316, 0.006105, 0.095905], "group": 4 },
+      {
+        "hex": "#c9be9a",
+        "oklab": [0.801336, -0.002677, 0.050051],
+        "group": 0
+      },
+      { "hex": "#755615", "oklab": [0.473992, 0.013421, 0.087349], "group": 1 },
+      {
+        "hex": "#4f4a5b",
+        "oklab": [0.420464, 0.013673, -0.025058],
+        "group": 1
+      },
+      { "hex": "#cfa837", "oklab": [0.74733, 0.002144, 0.13378], "group": 0 },
+      { "hex": "#c9a03d", "oklab": [0.725508, 0.008896, 0.123952], "group": 0 },
+      { "hex": "#a87b1b", "oklab": [0.612198, 0.01902, 0.116596], "group": 4 },
+      { "hex": "#b58600", "oklab": [0.648412, 0.014711, 0.132351], "group": 4 },
+      { "hex": "#90621f", "oklab": [0.53312, 0.030781, 0.095135], "group": 1 },
+      {
+        "hex": "#b5b89d",
+        "oklab": [0.772869, -0.014259, 0.034557],
+        "group": 0
+      },
+      {
+        "hex": "#7083a6",
+        "oklab": [0.608032, -0.007578, -0.057447],
+        "group": 3
+      },
+      { "hex": "#a27104", "oklab": [0.584113, 0.02459, 0.11807], "group": 4 },
+      { "hex": "#492c09", "oklab": [0.322427, 0.025616, 0.058204], "group": 2 },
+      { "hex": "#251210", "oklab": [0.208794, 0.028793, 0.014419], "group": 2 },
+      { "hex": "#5a3e15", "oklab": [0.387115, 0.019478, 0.06518], "group": 1 },
+      {
+        "hex": "#e1b510",
+        "oklab": [0.789991, -0.002051, 0.159075],
+        "group": 0
+      },
+      { "hex": "#2e1912", "oklab": [0.239916, 0.028197, 0.022981], "group": 2 },
+      {
+        "hex": "#8087a0",
+        "oklab": [0.626378, 0.001971, -0.038479],
+        "group": 3
+      },
+      { "hex": "#1e0b01", "oklab": [0.176294, 0.023604, 0.032952], "group": 2 },
+      { "hex": "#6f420b", "oklab": [0.423536, 0.038337, 0.080768], "group": 1 },
+      { "hex": "#d1be8f", "oklab": [0.805999, 0.001643, 0.065901], "group": 0 },
+      { "hex": "#d0a930", "oklab": [0.749891, 0.000206, 0.138564], "group": 0 },
+      { "hex": "#a67a20", "oklab": [0.608156, 0.019128, 0.113072], "group": 4 },
+      { "hex": "#a87a07", "oklab": [0.609437, 0.01799, 0.122694], "group": 4 },
+      { "hex": "#190807", "oklab": [0.161743, 0.027932, 0.013125], "group": 2 },
+      { "hex": "#817f83", "oklab": [0.599505, 0.00398, -0.005033], "group": 3 },
+      { "hex": "#382006", "oklab": [0.269532, 0.023144, 0.047793], "group": 2 },
+      { "hex": "#100100", "oklab": [0.114159, 0.032444, 0.022974], "group": 2 },
+      { "hex": "#996a05", "oklab": [0.559118, 0.024574, 0.112586], "group": 1 },
+      { "hex": "#71533d", "oklab": [0.468218, 0.028245, 0.044003], "group": 1 },
+      { "hex": "#d5a31c", "oklab": [0.742125, 0.011856, 0.145502], "group": 0 },
+      { "hex": "#a8811c", "oklab": [0.624533, 0.009551, 0.119094], "group": 4 },
+      {
+        "hex": "#858d9f",
+        "oklab": [0.642927, -0.001747, -0.028436],
+        "group": 3
+      },
+      { "hex": "#8f5f15", "oklab": [0.525137, 0.032258, 0.099214], "group": 1 },
+      { "hex": "#b17d00", "oklab": [0.625812, 0.023936, 0.127633], "group": 4 },
+      { "hex": "#a47209", "oklab": [0.588664, 0.026023, 0.117734], "group": 4 },
+      { "hex": "#9a7731", "oklab": [0.589796, 0.013521, 0.09652], "group": 4 },
+      { "hex": "#b38200", "oklab": [0.6381, 0.018511, 0.130203], "group": 4 },
+      { "hex": "#080000", "oklab": [0.084403, 0.030224, 0.016915], "group": 2 },
+      { "hex": "#5e3e11", "oklab": [0.392061, 0.023793, 0.069675], "group": 1 },
+      { "hex": "#643a00", "oklab": [0.390956, 0.035382, 0.079515], "group": 1 },
+      { "hex": "#af870e", "oklab": [0.644079, 0.006822, 0.128506], "group": 4 },
+      { "hex": "#1d0b05", "oklab": [0.175661, 0.025608, 0.022768], "group": 2 },
+      {
+        "hex": "#747e94",
+        "oklab": [0.592636, -0.002513, -0.035626],
+        "group": 3
+      },
+      {
+        "hex": "#b1a379",
+        "oklab": [0.716956, -0.001885, 0.059521],
+        "group": 0
+      },
+      {
+        "hex": "#a6aca6",
+        "oklab": [0.737833, -0.008938, 0.006151],
+        "group": 3
+      },
+      { "hex": "#200c08", "oklab": [0.184329, 0.030053, 0.019383], "group": 2 }
+    ]
+  },
+  "clustering": {
+    "photos": [
+      {
+        "filename": "20261025-DSCF7395.jpg",
+        "src": "/projects/elliot-mairet/mathematical-examples/v1/8255b19e-fa44-4eb3-bc20-33fa85ada9ee.webp",
+        "width": 6551,
+        "height": 4367,
+        "alt": "Dark trunks and interlacing branches rise through dense yellow foliage, framing irregular patches of blue sky.",
+        "palette": [
+          {
+            "hex": "#cea01e",
+            "oklab": [0.728787, 0.008259, 0.141878],
+            "weight": 0.22635722635722638
+          },
+          {
+            "hex": "#845811",
+            "oklab": [0.496706, 0.029039, 0.094698],
+            "weight": 0.2950932950932951
+          },
+          {
+            "hex": "#381f0b",
+            "oklab": [0.267937, 0.027192, 0.041818],
+            "weight": 0.15035615035615035
+          },
+          {
+            "hex": "#7fa1cc",
+            "oklab": [0.69973, -0.019658, -0.071212],
+            "weight": 0.11355511355511358
+          },
+          {
+            "hex": "#ae7f0b",
+            "oklab": [0.626578, 0.017946, 0.125391],
+            "weight": 0.21463821463821467
+          }
+        ],
+        "group": 1
+      },
+      {
+        "filename": "20260920-DSCF3019.jpg",
+        "src": "/projects/elliot-mairet/mathematical-examples/v1/3aaceb44-df24-4cb9-8f69-d2a627edf5fa.webp",
+        "width": 6943,
+        "height": 4629,
+        "alt": "A pink and pale blue handbag fills the center, with printed pages leaning against it, ringed hands at left, and orange blur obscuring the lower right.",
+        "palette": [
+          {
+            "hex": "#d4892a",
+            "oklab": [0.692228, 0.05363, 0.127185],
+            "weight": 0.227933
+          },
+          {
+            "hex": "#0c0c12",
+            "oklab": [0.157386, 0.00325, -0.012257],
+            "weight": 0.252376
+          },
+          {
+            "hex": "#a4611e",
+            "oklab": [0.557033, 0.057464, 0.101323],
+            "weight": 0.16838
+          },
+          {
+            "hex": "#633f3d",
+            "oklab": [0.408885, 0.046893, 0.019929],
+            "weight": 0.18268
+          },
+          {
+            "hex": "#c3741c",
+            "oklab": [0.63219, 0.063896, 0.120128],
+            "weight": 0.168631
+          }
+        ],
+        "group": 1
+      },
+      {
+        "filename": "20261008-DSCF4195.jpg",
+        "src": "/projects/elliot-mairet/mathematical-examples/v1/513b1107-4fa7-43ee-85ce-fbd8d5098053.webp",
+        "width": 4624,
+        "height": 6936,
+        "alt": "Dark rooftops fill the foreground beneath a golden sky, with a steep-roofed building at left, a narrow central tower, and a tall spired skyscraper at right.",
+        "palette": [
+          {
+            "hex": "#e5974b",
+            "oklab": [0.740787, 0.060363, 0.116071],
+            "weight": 0.187317
+          },
+          { "hex": "#000000", "oklab": [0, 0, 0], "weight": 0.233553 },
+          {
+            "hex": "#8f542c",
+            "oklab": [0.505914, 0.057646, 0.076255],
+            "weight": 0.234718
+          },
+          {
+            "hex": "#ffd49a",
+            "oklab": [0.893601, 0.023486, 0.085148],
+            "weight": 0.211006
+          },
+          {
+            "hex": "#341b0c",
+            "oklab": [0.252805, 0.029931, 0.036049],
+            "weight": 0.133406
+          }
+        ],
+        "group": 1
+      },
+      {
+        "filename": "20261017-DSCF7103.jpg",
+        "src": "/projects/elliot-mairet/mathematical-examples/v1/ee94da00-90ce-41e8-b7b2-d9a90dd556c8.webp",
+        "width": 4055,
+        "height": 6082,
+        "alt": "Low-angle close-up of a person with arms bent above their face, holding a wired microphone, silhouetted against amber light.",
+        "palette": [
+          {
+            "hex": "#bd5128",
+            "oklab": [0.567958, 0.114602, 0.096144],
+            "weight": 0.06918706918706918
+          },
+          {
+            "hex": "#0a0a0c",
+            "oklab": [0.145735, 0.001169, -0.004115],
+            "weight": 0.47768847768847766
+          },
+          {
+            "hex": "#febd80",
+            "oklab": [0.844974, 0.047753, 0.096655],
+            "weight": 0.18805118805118803
+          },
+          {
+            "hex": "#58321d",
+            "oklab": [0.359811, 0.042375, 0.048228],
+            "weight": 0.2028032028032028
+          },
+          {
+            "hex": "#cd8244",
+            "oklab": [0.673304, 0.063754, 0.102598],
+            "weight": 0.062270062270062265
+          }
+        ],
+        "group": 0
+      },
+      {
+        "filename": "20261008-DSCF4259.jpg",
+        "src": "/projects/elliot-mairet/mathematical-examples/v1/5dfa9e98-12f8-4ce6-b54d-87496716ced2.webp",
+        "width": 7728,
+        "height": 5152,
+        "alt": "Parallel dark diagonals cut across red and cream shapes, creating a geometric pattern that fades into shadow on the left.",
+        "palette": [
+          {
+            "hex": "#cc0c28",
+            "oklab": [0.536096, 0.194156, 0.086035],
+            "weight": 0.069878
+          },
+          {
+            "hex": "#0b0102",
+            "oklab": [0.102961, 0.029941, 0.00688],
+            "weight": 0.574196
+          },
+          {
+            "hex": "#66010d",
+            "oklab": [0.32236, 0.118001, 0.053252],
+            "weight": 0.119152
+          },
+          {
+            "hex": "#e4b784",
+            "oklab": [0.807908, 0.029364, 0.079279],
+            "weight": 0.106314
+          },
+          {
+            "hex": "#9b0217",
+            "oklab": [0.43517, 0.158965, 0.073841],
+            "weight": 0.13046
+          }
+        ],
+        "group": 0
+      },
+      {
+        "filename": "R1-03615-0024.JPG",
+        "src": "/projects/elliot-mairet/mathematical-examples/v1/0bd98575-6793-4b92-bfb5-6d5255f3bb91.webp",
+        "width": 3242,
+        "height": 2173,
+        "alt": "Vertical red-orange light streaks descend across blurred figures, contrasting with dark teal shadows at the edges.",
+        "palette": [
+          {
+            "hex": "#e42f26",
+            "oklab": [0.597381, 0.190275, 0.104019],
+            "weight": 0.120934
+          },
+          {
+            "hex": "#042b34",
+            "oklab": [0.267725, -0.035532, -0.026881],
+            "weight": 0.457968
+          },
+          {
+            "hex": "#99342b",
+            "oklab": [0.470698, 0.120348, 0.065235],
+            "weight": 0.229601
+          },
+          {
+            "hex": "#c4311a",
+            "oklab": [0.541072, 0.159093, 0.098364],
+            "weight": 0.155633
+          },
+          {
+            "hex": "#e66c3b",
+            "oklab": [0.669833, 0.123625, 0.108345],
+            "weight": 0.035864
+          }
+        ],
+        "group": 0
+      },
+      {
+        "filename": "20261011-DSCF5813.jpg",
+        "src": "/projects/elliot-mairet/mathematical-examples/v1/55368cd2-9463-460f-b92e-7b7b6823940b.webp",
+        "width": 7728,
+        "height": 5152,
+        "alt": "A dark, round fruit dotted with water hangs near the center, crossed by thin lines amid leafy branches and a blurred background in black and white.",
+        "palette": [
+          { "hex": "#232323", "oklab": [0.256153, 0, 0], "weight": 0.444262 },
+          { "hex": "#737373", "oklab": [0.555527, 0, 0], "weight": 0.101174 },
+          { "hex": "#010101", "oklab": [0.067205, 0, 0], "weight": 0.177243 },
+          { "hex": "#434343", "oklab": [0.382879, 0, 0], "weight": 0.210321 },
+          { "hex": "#c3c3c3", "oklab": [0.817193, 0, 0], "weight": 0.067 }
+        ],
+        "group": -1
+      },
+      {
+        "filename": "20261010-DSCF5714.jpg",
+        "src": "/projects/elliot-mairet/mathematical-examples/v1/a3254ce5-1785-443e-920a-60b373cbb855.webp",
+        "width": 4820,
+        "height": 7230,
+        "alt": "A distant lighthouse stands between a pedestal-mounted viewing device on the left and a cropped device on the right, above a low wall and vegetation.",
+        "palette": [
+          { "hex": "#010101", "oklab": [0.067205, 0, 0], "weight": 0.207374 },
+          { "hex": "#bcbcbc", "oklab": [0.795225, 0, 0], "weight": 0.249543 },
+          { "hex": "#434343", "oklab": [0.382879, 0, 0], "weight": 0.163217 },
+          { "hex": "#131313", "oklab": [0.186741, 0, 0], "weight": 0.243033 },
+          { "hex": "#949494", "oklab": [0.666548, 0, 0], "weight": 0.136833 }
+        ],
+        "group": -1
+      },
+      {
+        "filename": "20261010-DSCF5721.jpg",
+        "src": "/projects/elliot-mairet/mathematical-examples/v1/5655ae26-6b69-40a5-912f-66f40a048bfa.webp",
+        "width": 7300,
+        "height": 4867,
+        "alt": "Four viewing scopes line a low wall beneath a cloudy sky; log-shaped seats fill the left foreground, with flowers and pumpkins piled on straw bales at right.",
+        "palette": [
+          { "hex": "#c4c4c4", "oklab": [0.820319, 0, 0], "weight": 0.465072 },
+          { "hex": "#4c4c4c", "oklab": [0.41654, 0, 0], "weight": 0.141699 },
+          { "hex": "#0b0b0b", "oklab": [0.149577, 0, 0], "weight": 0.149488 },
+          { "hex": "#848484", "oklab": [0.613349, 0, 0], "weight": 0.136536 },
+          { "hex": "#636363", "oklab": [0.499696, 0, 0], "weight": 0.107205 }
+        ],
+        "group": -1
+      }
+    ],
+    "columns": [
+      [5, 4, 3],
+      [0, 1, 8],
+      [2, 7, 6]
+    ],
+    "positions": [
+      {
+        "x": 158.27464788732394,
+        "y": 12,
+        "width": 83.45070422535211,
+        "height": 55.62955661000041
+      },
+      {
+        "x": 158.27464788732394,
+        "y": 72.63659886352154,
+        "width": 83.45070422535211,
+        "height": 55.63780928404939
+      },
+      {
+        "x": 246.73239436619718,
+        "y": 12,
+        "width": 83.45070422535211,
+        "height": 125.17605633802816
+      },
+      {
+        "x": 69.81690140845069,
+        "y": 133.58199598578514,
+        "width": 83.45070422535211,
+        "height": 125.16576648547263
+      },
+      {
+        "x": 69.81690140845069,
+        "y": 72.94115091536261,
+        "width": 83.45070422535211,
+        "height": 55.63380281690141
+      },
+      {
+        "x": 69.81690140845069,
+        "y": 12,
+        "width": 83.45070422535211,
+        "height": 55.9341086618415
+      },
+      {
+        "x": 246.73239436619718,
+        "y": 272.3661971830986,
+        "width": 83.45070422535211,
+        "height": 55.63380281690141
+      },
+      {
+        "x": 246.73239436619718,
+        "y": 142.1830985915493,
+        "width": 83.45070422535211,
+        "height": 125.17605633802816
+      },
+      {
+        "x": 158.27464788732394,
+        "y": 133.28145040109206,
+        "width": 83.45070422535211,
+        "height": 55.63761335134092
+      }
+    ],
+    "groups": [
+      [4, 3, 5],
+      [1, 2, 0]
+    ],
+    "seed": 4,
+    "accepted": 3,
+    "rejected": 0,
+    "comparisons": [
+      {
+        "candidate": 0,
+        "distance": 0.10052383826746235,
+        "hueDistance": 0.3430726069489888,
+        "score": 0.141692551101341,
+        "eligible": false
+      },
+      {
+        "candidate": 1,
+        "distance": 0.07323015391395762,
+        "hueDistance": 0.23456086095095663,
+        "score": 0.10137745722807243,
+        "eligible": true
+      },
+      {
+        "candidate": 2,
+        "distance": 0.0686338999592705,
+        "hueDistance": 0.2089323141746077,
+        "score": 0.09370577766022342,
+        "eligible": true
+      },
+      {
+        "candidate": 3,
+        "distance": 0.04895060301251854,
+        "hueDistance": 0.2155147294124453,
+        "score": 0.07481237054201197,
+        "eligible": true
+      },
+      {
+        "candidate": 4,
+        "distance": 0,
+        "hueDistance": 0,
+        "score": 0,
+        "eligible": true
+      },
+      {
+        "candidate": 5,
+        "distance": 0.07963194248348393,
+        "hueDistance": 0.019692513631227503,
+        "score": 0.08199504411923123,
+        "eligible": true
+      },
+      {
+        "candidate": 6,
+        "distance": 0.08477017462476413,
+        "hueDistance": 0.13841883014637418,
+        "score": 0.10138043424232904,
+        "eligible": false
+      },
+      {
+        "candidate": 7,
+        "distance": 0.07947387570169435,
+        "hueDistance": 0.13841883014637418,
+        "score": 0.09608413531925926,
+        "eligible": false
+      },
+      {
+        "candidate": 8,
+        "distance": 0.09078186920960185,
+        "hueDistance": 0.13841883014637418,
+        "score": 0.10739212882716676,
+        "eligible": false
+      }
+    ],
+    "area": 2.8368086304572664,
+    "areaCandidate": 1,
+    "extendedArea": 3.5035233071100103,
+    "diagnostics": {
+      "disconnectedBlobs": 0,
+      "columnSpread": 1.6666238773970057,
+      "blobCount": 2
+    }
+  }
+}

@@ -5,7 +5,7 @@ test("portfolio keeps its résumé link and serves the current PDF downloads", a
   page,
   request,
 }) => {
-  await page.goto("/portfolio");
+  await page.goto("/");
   await expect(
     page.locator('#contact a[href="/Dexter_Young_CV.pdf"]'),
   ).toHaveCount(1);

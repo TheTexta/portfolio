@@ -65,6 +65,13 @@ function radiansToDegrees(value: number) {
 }
 
 export type DeltaE2000Trace = {
+  g: number;
+  adjustedA1: number;
+  adjustedA2: number;
+  adjustedChroma1: number;
+  adjustedChroma2: number;
+  hue1: number;
+  hue2: number;
   deltaL: number;
   deltaChroma: number;
   deltaHue: number;
@@ -158,6 +165,13 @@ export function traceDeltaE2000(
   const sum = lightnessSquared + chromaSquared + hueSquared + interaction;
 
   return {
+    g,
+    adjustedA1,
+    adjustedA2,
+    adjustedChroma1,
+    adjustedChroma2,
+    hue1,
+    hue2,
     deltaL,
     deltaChroma,
     deltaHue,

@@ -115,10 +115,10 @@ for (const project of [
       project === "grailed-plus" && info.project.name === "mobile",
       "Narrow Grailed Plus previews use a static launch panel, not an iframe",
     );
-    await page.goto(`/portfolio#project-${project}`);
+    await page.goto(`/#project-${project}`);
     const iframe = page.locator(".project-focus-preview--current iframe");
     await expectClippedScrollbars(iframe);
     await scrollPreview(page, iframe, info.project.name === "mobile");
-    await expect(page).toHaveURL(`/portfolio#project-${project}`);
+    await expect(page).toHaveURL(`/#project-${project}`);
   });
 }

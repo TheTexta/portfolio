@@ -2,6 +2,8 @@ import {
   PortfolioFrameExample,
   PortfolioBrowserExample,
 } from "@/app/components/projects/portfolio-design-examples";
+import HomepageHistory from "@/app/components/projects/homepage-history";
+import history from "@/public/projects/portfolio-design/homepage-history/sources.json";
 
 <header data-write-up-header>
 
@@ -10,22 +12,33 @@ import {
 <ProjectMeta>
   <ProjectDetails project={props.project} />
   <nav aria-label="Portfolio design project links">
-    <a href="/portfolio">Browse the portfolio</a>
+    <a href="/">Browse the portfolio</a>
     <a href={props.project.sourceHref}>Source and tests</a>
   </nav>
 </ProjectMeta>
 
 <Lead>
-  {"A common frame for projects that need different ways of being explored."}
+  {
+    "A common dynamic frame for projects that shows skillfull composition and cross aspect ratio and mobile support."
+  }
 </Lead>
 
 </header>
+I built my portfolio around a shared minimalist dynamic framework to
+aesthetically present information about myself and my projects.
 
-My work brings together browser tools, photography archives, backend workflows
+My work brings together browser tools, photography, backend workflows
 and interactive 3D scenes. A screenshot can introduce an archive, but cannot show
-how a graph responds to dragging or how a browser tool changes a listing. I built
-the portfolio around three paths: scan the work, open a focused preview, or read
-the decisions behind it. Some projects need an article rather than another card.
+how a graph responds to dragging or how a browser tool changes a listing.
+
+Photo Graph used to take up the entire homepage. As I added projects, I gave
+each one a card, then moved the cards into a horizontal rail. Swipe through
+the versions below to see how much of the first screen I left for the work.
+
+<HomepageHistory
+  basePath="/projects/portfolio-design/homepage-history"
+  captures={history.slides}
+/>
 
 ## Giving the projects a common frame
 

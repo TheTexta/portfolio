@@ -99,14 +99,16 @@ export function checkPublicHtml(
   assert.ok(html.titles[0], "Title is empty");
   assert.equal(html.descriptions.length, 1, "Expected one meta description");
   assert.ok(html.descriptions[0], "Description is empty");
+  // Next.js omits the slash on domain-root canonicals; both forms name /.
+  const canonicalUrl = new URL(canonical).href;
   assert.deepEqual(
-    html.headCanonicals,
-    [canonical],
+    html.headCanonicals.map((url) => new URL(url).href),
+    [canonicalUrl],
     "Expected exactly one canonical URL inside <head>",
   );
   assert.deepEqual(
-    html.canonicals,
-    [canonical],
+    html.canonicals.map((url) => new URL(url).href),
+    [canonicalUrl],
     "Expected exactly one canonical URL in the document",
   );
   for (const directive of [

@@ -112,11 +112,52 @@ html.dark {
 }
 
 @layer components {
+  .header-link {
+    position: relative;
+    text-decoration: none;
+  }
+
+  .header-link::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    /* Follow the centred line of text inside the taller click target. */
+    top: calc(50% + 0.5lh);
+    height: 1px;
+    background: currentColor;
+    pointer-events: none;
+    clip-path: inset(0 100% 0 0);
+    opacity: 0;
+    transition:
+      clip-path 80ms ease-out,
+      opacity 80ms ease-out;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .header-link::after {
+      transition: none;
+    }
+  }
+
+  .header-link:is(:hover, :focus-visible)::after {
+    clip-path: inset(0);
+    opacity: 1;
+  }
+
   ::view-transition-group(*),
   ::view-transition-old(*),
   ::view-transition-new(*) {
     animation-duration: var(--motion-layout);
     animation-timing-function: var(--ease-out-quint);
+  }
+
+  ::view-transition-group(portfolio-header),
+  ::view-transition-new(portfolio-header) {
+    animation: none;
+  }
+
+  ::view-transition-old(portfolio-header) {
+    display: none;
   }
 
   @media (prefers-reduced-motion: reduce) {

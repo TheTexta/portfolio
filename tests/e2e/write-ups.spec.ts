@@ -111,7 +111,7 @@ for (const { path, title, figures } of writeUps) {
       "no-referrer",
     );
     const staticFigures = article.locator(
-      "figure:not(:has([data-animation-player]))",
+      'figure:not(:has([data-animation-player]), [data-grain-demo], [aria-label="Homepage evolution"])',
     );
     await expect(staticFigures).toHaveCount(figures);
     await expect(article.locator("figcaption p")).toHaveCount(0);
@@ -330,7 +330,7 @@ test("Elliot's completed write-up is linked, illustrated, and indexable", async 
   page,
   request,
 }) => {
-  await page.goto("/portfolio#project-elliotmairet");
+  await page.goto("/#project-elliotmairet");
   const focus = page.getByRole("region", { name: "Elliot Mairet focus view" });
   await focus.getByRole("link", { name: "write up", exact: true }).click();
   await expect(page).toHaveURL(/\/write-ups\/elliot-mairet$/);

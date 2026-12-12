@@ -123,7 +123,7 @@ export default function AnimationPlayer({
     <div ref={root} data-animation-player aria-label={label}>
       {children}
       <div
-        className="group/playback relative flex min-h-11 items-center gap-2 p-1.5 pb-4"
+        className="group/playback relative flex min-h-11 items-center px-0 py-2 pr-8 pb-4"
         role="group"
         aria-label={`${label} playback`}
       >
@@ -138,7 +138,7 @@ export default function AnimationPlayer({
                 ? "Pause animation"
                 : "Play animation"
           }
-          className="flex size-11 shrink-0 items-center justify-center text-muted opacity-0 transition-opacity group-focus-within/playback:opacity-100 group-hover/playback:opacity-100 hover:text-ink focus-visible:opacity-100 focus-visible:outline-1 focus-visible:outline-ink disabled:cursor-default disabled:opacity-0 motion-reduce:transition-none [@media(hover:none)]:opacity-100"
+          className="flex size-8 shrink-0 items-center justify-center text-muted opacity-0 transition-opacity group-focus-within/playback:opacity-100 group-hover/playback:opacity-100 hover:cursor-pointer hover:text-ink focus-visible:opacity-100 focus-visible:outline-1 focus-visible:outline-ink disabled:cursor-default disabled:opacity-0 motion-reduce:transition-none [@media(hover:none)]:opacity-100"
         >
           {playing ? (
             <Pause aria-hidden className="size-3" strokeWidth={1.5} />

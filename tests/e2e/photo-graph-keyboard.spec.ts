@@ -475,7 +475,7 @@ test("real 2D clicks restore graph focus and modal keys do not escape into the h
   await context.route("**/api/photo-graph/graph*", (route) =>
     route.fulfill({ json: graphPayload(["first"]) }),
   );
-  await page.goto("/portfolio#project-photo-graph");
+  await page.goto("/#project-photo-graph");
   const host = page.getByRole("region", {
     name: "Photo Node-Gallery focus view",
     exact: true,

@@ -6,7 +6,9 @@ import { imageSize } from "image-size";
 import { describe, expect, it } from "vitest";
 import fixture from "@/public/projects/photo-graph/worked-example/fixture.json";
 import ComparisonDemo from "@/app/write-ups/photo-graph/_components/comparison-demo";
-import NeighboursDemo from "@/app/write-ups/photo-graph/_components/neighbours-demo";
+import NeighboursAnimation from "@/app/write-ups/photo-graph/_components/neighbours-animation";
+import { createNeighboursExample } from "@/app/write-ups/photo-graph/_components/neighbours-model";
+import { createNeighboursMath } from "@/app/write-ups/photo-graph/_components/neighbours-math";
 import { ExampleProvider } from "@/app/write-ups/photo-graph/_components/example-context";
 import {
   buildExampleGraph,
@@ -47,14 +49,18 @@ describe("decision-led Photo Graph inspectors", () => {
     expect(relation.distance).toBeCloseTo(15.466751538016895, 12);
   });
 
-  it("server-renders two complete inspectors with arithmetic optional and all 100 nodes/252 links", () => {
+  it("server-renders the comparison and fixed mathematical animation with all 100 nodes/252 links", () => {
     const positions = settleExampleLayout(data.nodes, data.defaultGraph.edges);
+    const model = createNeighboursExample(data, positions);
     const markup = renderToStaticMarkup(
       createElement(
         ExampleProvider,
         { data, positions },
         createElement(ComparisonDemo),
-        createElement(NeighboursDemo),
+        createElement(NeighboursAnimation, {
+          model,
+          math: createNeighboursMath(model),
+        }),
       ),
     );
     expect(markup.match(/data-demo=/g)).toHaveLength(2);
@@ -66,7 +72,10 @@ describe("decision-led Photo Graph inspectors", () => {
     expect(markup.match(/data-node-id=/g)).toHaveLength(100);
     expect(markup.match(/data-edge-source=/g)).toHaveLength(252);
     expect(markup).toContain("Inspect the arithmetic");
-    expect(markup).not.toMatch(/data-playback|Pause|Replay|NaN/);
+    expect(markup).toContain("Neighbour selection timeline");
+    expect(markup).not.toContain("Neighbours per photograph");
+    expect(markup).not.toContain("Colour-difference cutoff");
+    expect(markup).not.toMatch(/NaN/);
   });
 
   it("keeps five engineering sections, the real graph and two supporting demos", async () => {
