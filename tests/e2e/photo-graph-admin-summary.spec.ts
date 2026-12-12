@@ -113,8 +113,11 @@ test("source, visibility and relationships use loaded metadata, not preview sett
   await page.goto("/admin");
   await page.getByRole("link", { name: "Graph preview" }).click();
   await expect(
-    page.getByRole("heading", { name: "Graph preview", exact: true }),
+    page.getByRole("region", { name: "Graph preview", exact: true }),
   ).toBeInViewport();
+  await expect(
+    page.getByRole("heading", { name: "Graph preview", exact: true }),
+  ).not.toBeInViewport();
   await page.locator("#photo-graph-model").selectOption("mean-oklab");
   await page.getByRole("link", { name: "Photos", exact: true }).click();
   const manage = page.getByRole("region", { name: "Manage Photos" });

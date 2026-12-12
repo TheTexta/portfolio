@@ -1082,11 +1082,7 @@ export default function PhotoGraphAdminClient({
       }
     >
       <main className="cms-body pg-admin">
-        <h1
-          className={activeSection === "photos" ? "sr-only" : "cms-heading"}
-          ref={heading}
-          tabIndex={-1}
-        >
+        <h1 className="sr-only" ref={heading} tabIndex={-1}>
           {activeSection === "uploads"
             ? "Uploads"
             : activeSection === "photos"
@@ -1158,7 +1154,7 @@ export default function PhotoGraphAdminClient({
           <div className="pg-graph-layout">
             <div className="pg-preview">
               <div className="pg-section-label">
-                <h2>Graph preview</h2>
+                <h2 className="sr-only">Graph preview</h2>
                 <span className="pg-caption">
                   {graphSource
                     ? `${graphNodes.length} photos`

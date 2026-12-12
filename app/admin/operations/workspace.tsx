@@ -157,7 +157,7 @@ export default function Operations({ graph }: { graph: boolean }) {
       }
     >
       <main className="cms-body ops-body">
-        <h1 className="cms-heading">{section}</h1>
+        <h1 className="sr-only">{section}</h1>
         {(section !== "Operations" || !data) && (
           <div className="cms-row ops-tools">
             <p className="cms-note">

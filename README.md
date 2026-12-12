@@ -49,7 +49,7 @@ for the database prerequisites, grant semantics and rollback.
 Open **Account** for appearance, site and sign-out controls. In Photo Graph,
 use **Graph preview** to test settings, **Uploads** to add or recover a batch,
 and **Photos** to filter the catalogue and inspect a photo before deletion.
-The active Photos tab replaces the visible page title. The editor and
+The active tab labels each Photo Graph and Operations view. The editor and
 Operations footer opens the portfolio homepage in a new tab.
 
 Operations lists the five projects in a fixed order, with missing or stale reports called out
