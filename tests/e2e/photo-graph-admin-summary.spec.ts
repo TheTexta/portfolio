@@ -50,6 +50,14 @@ function summaryFor(page: Page, id: string) {
   });
 }
 
+async function openPhoto(page: Page, id: string) {
+  await page
+    .getByRole("region", { name: "Manage Photos" })
+    .getByRole("button", { name: `View photo ${id}`, exact: true })
+    .click();
+  return page.getByRole("dialog", { name: `Node ${id}`, exact: true });
+}
+
 test.beforeEach(async ({ context }) => {
   // All backend calls use the isolated local Auth fixture; no remote requests.
   await context.route(
@@ -79,16 +87,20 @@ test("delete review identifies retained neighbours and cancels without a write",
     writes++;
     return route.abort();
   });
-  await page.goto("/admin");
-  const trigger = page
-    .getByRole("button", { name: "Delete", exact: true })
-    .first();
+  await page.goto("/admin#photos");
+  const detail = await openPhoto(page, "10");
+  const trigger = detail.getByRole("button", { name: "Delete", exact: true });
   await trigger.click();
   const dialog = page.getByRole("dialog", { name: "Delete photo 10?" });
   await expect(dialog).toContainText("Connected photos: 30.");
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(trigger).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await expect(detail).toHaveCount(0);
+  await expect(
+    page.locator("#photos").getByRole("button", { name: "View photo 10" }),
+  ).toBeFocused();
   expect(writes).toBe(0);
 });
 
@@ -100,8 +112,13 @@ test("source, visibility and relationships use loaded metadata, not preview sett
   );
   await page.goto("/admin");
   await page.getByRole("link", { name: "Graph preview" }).click();
-  await expect(page.getByText("Server Preview Graph")).toBeInViewport();
+  await expect(
+    page.getByRole("heading", { name: "Graph preview", exact: true }),
+  ).toBeInViewport();
+  await page.locator("#photo-graph-model").selectOption("mean-oklab");
+  await page.getByRole("link", { name: "Photos", exact: true }).click();
   const manage = page.getByRole("region", { name: "Manage Photos" });
+  let dialog = await openPhoto(page, "10");
   const first = summaryFor(page, "10");
   await first.locator("summary").focus();
   await page.keyboard.press("Enter");
@@ -111,41 +128,40 @@ test("source, visibility and relationships use loaded metadata, not preview sett
   await expect(first).toContainText("1 connection · node IDs 30");
   await expect(first).toContainText("Mean colour recorded. Oklab v1 recorded.");
   await expect(first).toContainText("1600 × 1200 px");
-  await page.locator("#photo-graph-model").selectOption("mean-oklab");
   await expect(first).toContainText("1 connection · node IDs 30");
   await expect(manage).toContainText("not the unsaved preview");
   await expect(manage).toContainText(
     "usage outside Photo Graph are not checked",
   );
-  await manage.scrollIntoViewIfNeeded();
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(
     page.viewportSize()!.width,
   );
-  await manage.screenshot({ path: info.outputPath("admin-photo-summary.png") });
+  await dialog.screenshot({ path: info.outputPath("admin-photo-summary.png") });
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
 
   for (const [id, source] of [
     ["20", "Supabase original (legacy provider default)"],
     ["30", "External URL"],
     ["40", "No source recorded"],
   ]) {
+    dialog = await openPhoto(page, id);
     const details = summaryFor(page, id);
     await details.locator("summary").click();
     await expect(details).toContainText(source);
     await expect(details).toContainText("Mean colour not recorded.");
     await expect(details).toContainText("Oklab v1 not recorded.");
     await expect(details).toContainText("Dimensions not recorded.");
+    if (id === "20") {
+      await expect(details).toContainText("No connections in this snapshot.");
+    }
+    if (id === "30") {
+      await expect(details).toContainText("https://example.test/photos/30.png");
+    }
+    await dialog.getByRole("button", { name: "Close", exact: true }).click();
   }
-  await expect(summaryFor(page, "20")).toContainText(
-    "No connections in this snapshot.",
-  );
-  await expect(summaryFor(page, "30")).toContainText(
-    "https://example.test/photos/30.png",
-  );
+  await page.getByRole("link", { name: "Uploads", exact: true }).click();
   await expect(
-    page.getByText("No pending upload recorded in this browser."),
-  ).toBeVisible();
-  await expect(
-    page.getByText("Server recovery journals are not queried here."),
+    page.getByText("No pending upload on this device."),
   ).toBeVisible();
 });
 
@@ -157,19 +173,18 @@ test("static fallback membership does not claim live catalogue visibility", asyn
       json: { ...graph, source: "static", writesEnabled: false },
     }),
   );
-  await page.goto("/admin");
+  await page.goto("/admin#photos");
+  const manage = page.getByRole("region", { name: "Manage Photos" });
+  await expect(manage).toContainText(
+    "Static fallback, not the full live catalogue.",
+  );
+  const dialog = await openPhoto(page, "10");
   const details = summaryFor(page, "10");
   await details.locator("summary").click();
   await expect(details).toContainText(
     "Included in the static fallback; live catalogue membership unconfirmed.",
   );
-  const manage = page.getByRole("region", { name: "Manage Photos" });
-  await expect(manage).toContainText(
-    "Static fallback, not the full live catalogue.",
-  );
-  await expect(
-    manage.getByRole("button", { name: "Delete" }).first(),
-  ).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Delete" })).toBeDisabled();
 });
 
 test("failed refreshes show a contextual error, retain previous metadata and block writes", async ({
@@ -183,9 +198,10 @@ test("failed refreshes show a contextual error, retain previous metadata and blo
         : { json: graph },
     );
   });
-  await page.goto("/admin");
+  await page.goto("/admin#photos");
   const manage = page.getByRole("region", { name: "Manage Photos" });
-  await expect(manage.getByRole("alert")).toContainText(
+  const alert = page.locator("main > [role='alert']");
+  await expect(alert).toContainText(
     "Graph refresh failed: Fixture metadata unavailable.",
   );
   await expect(manage).toContainText("Photo metadata is unavailable.");
@@ -194,19 +210,18 @@ test("failed refreshes show a contextual error, retain previous metadata and blo
   ).toBeDisabled();
   fail = false;
   await manage.getByRole("button", { name: "Refresh", exact: true }).click();
-  await expect(manage.getByRole("alert")).toHaveCount(0);
-  await expect(
-    manage.getByRole("button", { name: "Delete" }).first(),
-  ).toBeEnabled();
+  await expect(alert).toHaveCount(0);
+  let dialog = await openPhoto(page, "10");
+  await expect(dialog.getByRole("button", { name: "Delete" })).toBeEnabled();
+  await dialog.getByRole("button", { name: "Close" }).click();
   fail = true;
   await manage.getByRole("button", { name: "Refresh", exact: true }).click();
-  await expect(manage.getByRole("alert")).toContainText(
+  await expect(alert).toContainText(
     "Previous metadata is still shown. Writes are disabled. Refresh to retry.",
   );
-  await expect(summaryFor(page, "10")).toBeVisible();
-  await expect(
-    manage.getByRole("button", { name: "Delete" }).first(),
-  ).toBeDisabled();
+  dialog = await openPhoto(page, "10");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Delete" })).toBeDisabled();
 });
 
 for (const phase of ["uploading", "registering"] as const) {
@@ -230,7 +245,7 @@ for (const phase of ["uploading", "registering"] as const) {
         ),
       { key: PHOTO_GRAPH_UPLOAD_RECOVERY_KEY, phase },
     );
-    await page.goto("/admin");
+    await page.goto("/admin#uploads");
     await expect(
       page.getByText(
         phase === "registering"
@@ -241,6 +256,12 @@ for (const phase of ["uploading", "registering"] as const) {
     await expect(
       page.getByRole("button", { name: "Retry registration" }),
     ).toBeEnabled();
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.evaluate(() => document.fonts.ready);
+    await expect(
+      page.getByRole("link", { name: /Uploads.*Recovery/ }),
+    ).toBeVisible();
+    await expect(page.locator(".cms-bar")).toHaveCSS("height", "60px");
   });
 }
 
@@ -254,14 +275,14 @@ test("unreadable recovery stays intact and reports its error beside uploads", as
     (key) => localStorage.setItem(key, "{invalid"),
     PHOTO_GRAPH_UPLOAD_RECOVERY_KEY,
   );
-  await page.goto("/admin");
+  await page.goto("/admin#uploads");
   await expect(page.locator("main").getByRole("alert")).toContainText(
     "Upload recovery could not be read.",
   );
   await expect(page.locator('input[type="file"]')).toBeDisabled();
-  await expect(
-    page.getByText("No pending upload recorded in this browser."),
-  ).toHaveCount(0);
+  await expect(page.getByText("No pending upload on this device.")).toHaveCount(
+    0,
+  );
   expect(
     await page.evaluate(
       (key) => localStorage.getItem(key),
@@ -275,7 +296,7 @@ test("signed-out visitors do not receive the node summaries", async ({
   context,
 }) => {
   await context.clearCookies();
-  await page.goto("/admin");
+  await page.goto("/admin#photos");
   await expect(page.getByRole("button", { name: "Sign In" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Manage Photos" })).toHaveCount(
     0,
@@ -295,10 +316,10 @@ test("refresh activity rows remain unique when timestamps and random values coin
   await page.route("**/api/admin/photo-graph/graph", (route) =>
     route.fulfill({ json: graph }),
   );
-  await page.goto("/admin");
+  await page.goto("/admin#photos");
   const manage = page.getByRole("region", { name: "Manage Photos" });
   const refreshedLogs = page
-    .getByRole("listitem")
+    .locator("#photo-graph-activity li")
     .filter({ hasText: "Admin panel refreshed (" });
   await expect(manage).toHaveAttribute("aria-busy", "false");
   const initialCount = await refreshedLogs.count();
@@ -313,4 +334,202 @@ test("refresh activity rows remain unique when timestamps and random values coin
     await expect(refreshedLogs).toHaveCount(initialCount + extraCount);
   }
   expect(duplicateKeyErrors).toEqual([]);
+});
+
+test("view navigation, runtime settings and enlarged preview remain functional", async ({
+  page,
+}, info) => {
+  await page.route("**/api/admin/photo-graph/graph", (route) =>
+    route.fulfill({ json: graph }),
+  );
+  let writes = 0;
+  await page.route("**/api/admin/photo-graph/*defaults", (route) => {
+    writes++;
+    return route.abort();
+  });
+  await page.goto("/admin");
+  const graphTab = page.getByRole("link", { name: "Graph preview" });
+  await expect(graphTab).toHaveAttribute("aria-current", "page");
+  await page.screenshot({
+    path: info.outputPath("photo-graph-admin-initial.png"),
+    fullPage: true,
+  });
+  await page.locator("#photo-graph-model").selectOption("mean-oklab");
+  await expect(
+    page.getByText("Unsaved preview", { exact: true }),
+  ).toBeVisible();
+  const defaults = page.locator(".pg-defaults");
+  await defaults.locator("summary").click();
+  await defaults
+    .getByRole("checkbox", { name: "Show connecting lines" })
+    .uncheck();
+  await expect(
+    defaults.getByRole("button", { name: "Save as Default" }),
+  ).toBeEnabled();
+  await page.getByRole("button", { name: "Add photos" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Uploads");
+  await expect(
+    page.getByRole("link", { name: "Uploads", exact: true }),
+  ).toHaveAttribute("aria-current", "page");
+  await page.screenshot({
+    path: info.outputPath("photo-graph-admin-uploads.png"),
+    fullPage: true,
+  });
+  await page.getByRole("link", { name: "Manage photos" }).click();
+  await page
+    .getByRole("textbox", { name: "Filter photos by node ID or storage path" })
+    .fill("20.png");
+  await expect(page.locator(".pg-photo-grid > li")).toHaveCount(1);
+  await expect(
+    page.locator("#photos").getByRole("button", { name: "View photo 20" }),
+  ).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("photo-graph-admin-photos.png"),
+    fullPage: true,
+  });
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Uploads");
+  await graphTab.click();
+  await expect(page.locator("#photo-graph-model")).toHaveValue("mean-oklab");
+  await expect(
+    defaults.getByRole("checkbox", { name: "Show connecting lines" }),
+  ).not.toBeChecked();
+  await defaults.getByRole("button", { name: "Reset", exact: true }).click();
+  await expect(
+    defaults.getByRole("checkbox", { name: "Show connecting lines" }),
+  ).toBeChecked();
+  await defaults.locator("summary").click();
+  await page.getByRole("button", { name: "Enlarge", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Photo Graph", exact: true });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Close" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Enlarge" })).toBeFocused();
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBe(
+    page.viewportSize()!.width,
+  );
+  await page.screenshot({
+    path: info.outputPath("photo-graph-admin-layout.png"),
+    fullPage: true,
+  });
+  expect(writes).toBe(0);
+});
+
+test("model and runtime defaults save independently through their existing endpoints", async ({
+  page,
+}) => {
+  const saved = structuredClone(graph);
+  const writes: { path: string; data: Record<string, unknown> }[] = [];
+  await page.route("**/api/admin/photo-graph/graph", (route) =>
+    route.fulfill({ json: saved }),
+  );
+  await page.route("**/api/admin/photo-graph/edge-defaults", (route) => {
+    const data = route.request().postDataJSON();
+    writes.push({ path: "edge-defaults", data });
+    saved.defaultEdgeGeneration = data.config;
+    return route.fulfill({
+      json: {
+        ok: true,
+        source: "database",
+        config: data.config,
+        edgeCount: 1,
+      },
+    });
+  });
+  await page.route("**/api/admin/photo-graph/graph-defaults", (route) => {
+    const data = route.request().postDataJSON();
+    writes.push({ path: "graph-defaults", data });
+    return route.fulfill({ json: { ok: true, controls: data.controls } });
+  });
+  await page.goto("/admin");
+  await page.locator("#photo-graph-model").selectOption("mean-oklab");
+  const modelSave = page
+    .locator(".pg-model")
+    .getByRole("button", { name: "Save as Default" });
+  await modelSave.click();
+  await expect.poll(() => writes.length).toBe(1);
+  await expect(modelSave).toBeDisabled();
+  expect(writes).toEqual([
+    {
+      path: "edge-defaults",
+      data: {
+        config: expect.objectContaining({
+          model: "mean-oklab",
+          neighborsPerNode: 4,
+        }),
+      },
+    },
+  ]);
+  const defaults = page.locator(".pg-defaults");
+  await defaults.locator("summary").click();
+  await defaults
+    .getByRole("checkbox", { name: "Show connecting lines" })
+    .uncheck();
+  const runtimeSave = defaults.getByRole("button", { name: "Save as Default" });
+  await runtimeSave.click();
+  await expect.poll(() => writes.length).toBe(2);
+  await expect(runtimeSave).toBeDisabled();
+  expect(writes[1]).toEqual({
+    path: "graph-defaults",
+    data: {
+      controls: {
+        ...DEFAULT_PHOTO_GRAPH_RUNTIME_CONTROLS,
+        hideConnections: true,
+      },
+    },
+  });
+  await expect(
+    page.getByText("Saved default view", { exact: true }),
+  ).toBeVisible();
+});
+
+test("real provider-aware thumbnails and queued files survive view changes", async ({
+  page,
+}) => {
+  const image = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXioAAAAASUVORK5CYII=",
+    "base64",
+  );
+  // The image bytes are fulfilled locally; this never reads a remote original.
+  await page.route("https://images.dextery.dev/photo-graph/**", (route) =>
+    route.fulfill({ contentType: "image/png", body: image }),
+  );
+  await page.route("**/api/admin/photo-graph/graph", (route) =>
+    route.fulfill({ json: graph }),
+  );
+  await page.goto("/admin#photos");
+  const thumbnail = page
+    .locator("#photos")
+    .getByRole("img", { name: "Photo 10", exact: true });
+  await expect(thumbnail).toHaveAttribute(
+    "src",
+    "https://images.dextery.dev/photo-graph/photography-images/10.png?width=640&quality=75&format=auto",
+  );
+  const dialog = await openPhoto(page, "10");
+  await expect(
+    dialog.getByRole("img", { name: "Photo 10", exact: true }),
+  ).toHaveAttribute("src", /width=1280&quality=75/);
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Add photos" }).click();
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "queued-photo.png",
+    mimeType: "image/png",
+    buffer: image,
+  });
+  await expect(
+    page.getByText("1 file(s) selected", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Photos", exact: true }).click();
+  await page.getByRole("link", { name: "Uploads", exact: true }).click();
+  await expect(
+    page.getByText("1 file(s) selected", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Upload + Update Graph" }),
+  ).toBeEnabled();
+  await page.getByRole("button", { name: "Deselect queued-photo.png" }).click();
+  await expect(
+    page.getByRole("button", { name: "Upload + Update Graph" }),
+  ).toHaveCount(0);
 });

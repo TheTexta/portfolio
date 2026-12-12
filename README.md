@@ -46,6 +46,16 @@ allowlist by default. `CMS_ACCESS_MODE` controls the staged membership check;
 Both are server-only. See [operations setup](docs/photo-graph-admin.md#owner-operations)
 for the database prerequisites, grant semantics and rollback.
 
+Open **Account** for appearance, site and sign-out controls. In Photo Graph,
+use **Graph preview** to test settings, **Uploads** to add or recover a batch,
+and **Photos** to filter the catalogue and inspect a photo before deletion.
+
+Operations lists the five projects in a fixed order, with missing or stale reports called out
+above the directory. Open one row at a time; while a row has focus, keys 1–5
+select a project and Escape collapses it. The displayed website response is
+separate from deployment and storage readings. Access changes require a review
+of the project and full account ID before submission.
+
 ## Checks
 
 ```bash

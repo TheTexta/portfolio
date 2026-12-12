@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { AnimatedHorizontalRule } from "@/app/components/ui/editorial";
 import { Workspace } from "@/lib/shared-cms/react";
 
 export default function AdminWorkspace({
@@ -16,12 +15,7 @@ export default function AdminWorkspace({
       title="Dexter Young"
       className="dy-admin"
       navigation={navigation}
-      account={
-        <>
-          {account}
-          <AnimatedHorizontalRule edge="bottom" gutterTicks />
-        </>
-      }
+      account={account}
     >
       {children}
     </Workspace>

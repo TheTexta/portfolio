@@ -63,6 +63,7 @@ test("a missing original can be reselected and resumed only with matching bytes"
     ).ok(),
   ).toBeTruthy();
   await page.goto("/admin");
+  await page.getByRole("button", { name: "Add photos" }).click();
   await expect(page.locator('input[type="file"]')).toBeEnabled();
   await page.locator('input[type="file"]').setInputFiles({
     name: "test.png",
@@ -175,7 +176,7 @@ test("failed registration survives reload and retries the same batch without reu
     data: { email: "admin@example.test", password: "test-password" },
   });
   expect(login.ok()).toBeTruthy();
-  await page.goto("/admin");
+  await page.goto("/admin#uploads");
   await expect(page.locator('input[type="file"]')).toBeEnabled();
   await page.locator('input[type="file"]').setInputFiles({
     name: "test.png",
@@ -310,7 +311,7 @@ test("R2 staging upload preserves its provider and immutable batch across regist
     data: { email: "admin@example.test", password: "test-password" },
   });
   expect(login.ok()).toBeTruthy();
-  await page.goto("/admin");
+  await page.goto("/admin#uploads");
   await expect(page.locator('input[type="file"]')).toBeEnabled();
   await page.locator('input[type="file"]').setInputFiles({
     name: "test.png",
@@ -418,8 +419,8 @@ test("a lost Storage response retains intent and another tab cannot seal an acti
     ).ok(),
   ).toBeTruthy();
   const second = await context.newPage();
-  await page.goto("/admin");
-  await second.goto("/admin");
+  await page.goto("/admin#uploads");
+  await second.goto("/admin#uploads");
   await expect(page.locator('input[type="file"]')).toBeEnabled();
   await page.locator('input[type="file"]').setInputFiles({
     name: "test.png",
@@ -467,6 +468,11 @@ test("a lost Storage response retains intent and another tab cannot seal an acti
   expect(uploads).toBe(1);
   expect(registrations).toBe(1);
   await expect(
-    second.getByRole("button", { name: "Upload + Update Graph" }),
-  ).toBeDisabled();
+    second.getByText("No pending upload on this device."),
+  ).toBeVisible();
+  await expect(
+    second.getByRole("button", {
+      name: /Upload \+ Update Graph|Retry registration/,
+    }),
+  ).toHaveCount(0);
 });

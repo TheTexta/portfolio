@@ -3,13 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Action, Field, Notice, Review } from "@/lib/shared-cms/react";
 import AdminWorkspace from "../admin-workspace";
+import { Directory } from "./directory";
 import {
   projects,
   projectKeys,
-  reportStatus,
   uuid,
   type Change,
-  type Report,
   type Summary,
 } from "@/lib/operations";
 
@@ -22,79 +21,11 @@ const labels = {
   revoke: "Revoke access",
 };
 
-function size(bytes?: number) {
-  if (bytes === undefined) return "Unknown";
-  return `${(bytes / 1024 ** 3).toFixed(2)} GiB`;
-}
-
 function time(iso: string) {
   return new Date(iso).toLocaleString(undefined, {
     dateStyle: "medium",
     timeStyle: "medium",
   });
-}
-
-function Observation({ report, now }: { report?: Report; now: number }) {
-  if (!report) return <p className="cms-note">Waiting for the first report.</p>;
-  const status = reportStatus(report, now);
-  const processing =
-    report.project === "anya" || report.project === "bur1alrites";
-  return (
-    <>
-      <p className="cms-note">
-        {status === "stale" && "Last known values only. "}
-        Observed <time dateTime={report.observed}>{time(report.observed)}</time>
-      </p>
-      <dl className="ops-readings">
-        <div>
-          <dt>Website</dt>
-          <dd>{report.siteStatus ? `HTTP ${report.siteStatus}` : "Unknown"}</dd>
-        </div>
-        <div>
-          <dt>Deployment</dt>
-          <dd>
-            {report.deploy ?? "Unknown"} {report.revision}
-          </dd>
-        </div>
-        <div>
-          <dt>Stored media</dt>
-          <dd>{size(report.storageBytes)}</dd>
-        </div>
-        {processing && (
-          <>
-            <div>
-              <dt>Encoder</dt>
-              <dd>{report.worker ?? "Unknown"}</dd>
-            </div>
-            <div>
-              <dt>Jobs / leased</dt>
-              <dd>
-                {report.queueDepth ?? "?"} / {report.leased ?? "?"}
-              </dd>
-            </div>
-            <div>
-              <dt>Free / reserve</dt>
-              <dd>
-                {size(report.freeBytes)} / {size(report.reserveBytes)}
-              </dd>
-            </div>
-          </>
-        )}
-        {report.project === "anya" && (
-          <>
-            <div>
-              <dt>Film cleanup</dt>
-              <dd>{report.cleanup ?? "Unknown"}</dd>
-            </div>
-            <div>
-              <dt>Stream failures</dt>
-              <dd>{report.streamFailures ?? "Unknown"}</dd>
-            </div>
-          </>
-        )}
-      </dl>
-    </>
-  );
 }
 
 export default function Operations({ graph }: { graph: boolean }) {
@@ -199,9 +130,12 @@ export default function Operations({ graph }: { graph: boolean }) {
   return (
     <AdminWorkspace
       account={
-        <button type="button" disabled={busy} onClick={() => void logout()}>
-          Log out
-        </button>
+        <>
+          {graph && <a href="/admin">Photo Graph</a>}
+          <button type="button" disabled={busy} onClick={() => void logout()}>
+            Log out
+          </button>
+        </>
       }
       navigation={
         <>
@@ -219,28 +153,29 @@ export default function Operations({ graph }: { graph: boolean }) {
               {tab}
             </button>
           ))}
-          {graph && (
-            <a href="/admin" className="ml-auto">
-              Photo Graph
-            </a>
-          )}
         </>
       }
     >
       <main className="cms-body ops-body">
-        <div className="cms-row admin-heading">
-          <h1 className="cms-title">{section}</h1>
-          <Action disabled={locked} onClick={() => void refresh()}>
-            {loading ? "Refreshing…" : "Refresh"}
-          </Action>
-        </div>
-        <p className="cms-note my-5">
-          {section === "Operations"
-            ? "Reports refresh every minute. A report older than five minutes is marked stale."
-            : section === "Projects"
-              ? "Connect existing sites to monitoring and access management. Registration creates no accounts or hosting resources."
-              : "Memberships apply to sites using shared access. Sites in legacy or comparison mode still use their own permissions. Project access never grants operations access."}
-        </p>
+        <h1 className="cms-heading">{section}</h1>
+        {(section !== "Operations" || !data) && (
+          <div className="cms-row ops-tools">
+            <p className="cms-note">
+              {section === "Operations"
+                ? "Website and service reports"
+                : section === "Projects"
+                  ? "Register an existing site for monitoring and access management. This creates no accounts or hosting resources."
+                  : "Editor access applies only to the selected site where shared permissions are enabled. It never grants access to Operations."}
+            </p>
+            <button
+              className="cms-link"
+              disabled={locked}
+              onClick={() => void refresh()}
+            >
+              {loading ? "Refreshing…" : "Refresh"}
+            </button>
+          </div>
+        )}
         {message && <Notice>{message}</Notice>}
         {error && <Notice error>{error}</Notice>}
         {data &&
@@ -250,11 +185,17 @@ export default function Operations({ graph }: { graph: boolean }) {
               (item) => item.project === project,
             );
             return (
-              <section className="cms-entry" key={project}>
+              <section className="ops-project" key={project}>
                 <div className="cms-row">
                   <h2>{projects[project]}</h2>
                   {existing ? (
-                    <span>Registered {time(existing.registered)}</span>
+                    <time className="cms-note" dateTime={existing.registered}>
+                      Registered{" "}
+                      {new Date(existing.registered).toLocaleDateString(
+                        undefined,
+                        { dateStyle: "medium" },
+                      )}
+                    </time>
                   ) : (
                     <Action
                       disabled={locked}
@@ -270,25 +211,9 @@ export default function Operations({ graph }: { graph: boolean }) {
         {data && section !== "Projects" && !data.projects.length && (
           <Notice>Register an existing site in Projects to get started.</Notice>
         )}
-        {data &&
-          section === "Operations" &&
-          data.projects.map(({ project }) => {
-            const report = data.reports.find(
-              (item) => item.project === project,
-            );
-            const status = reportStatus(report, now);
-            return (
-              <section key={project} className="cms-entry">
-                <div className="cms-row">
-                  <h2>{projects[project]}</h2>
-                  <strong className="ops-status" data-state={status}>
-                    {status}
-                  </strong>
-                </div>
-                <Observation report={report} now={now} />
-              </section>
-            );
-          })}
+        {data && section === "Operations" && (
+          <Directory data={data} now={now} loading={locked} refresh={refresh} />
+        )}
         {data && section === "Access" && (
           <>
             {data.members.length >= 1000 && (
@@ -297,7 +222,9 @@ export default function Operations({ graph }: { graph: boolean }) {
                 account directly before changing access.
               </Notice>
             )}
-            {data.projects.map(({ project }) => {
+            {projectKeys.map((project) => {
+              if (!data.projects.some((item) => item.project === project))
+                return null;
               const members = data.members.filter(
                 (item) => item.project === project,
               );
@@ -313,7 +240,7 @@ export default function Operations({ graph }: { graph: boolean }) {
                   )}
                   {members.map(({ user }) => (
                     <div key={user} className="cms-row">
-                      <span>{user}</span>
+                      <span className="ops-id">{user}</span>
                       <Action
                         tone="danger"
                         disabled={locked}
@@ -367,7 +294,9 @@ export default function Operations({ graph }: { graph: boolean }) {
                   <span>
                     {projects[item.project]} · {item.action} {item.user}
                   </span>
-                  <time dateTime={item.created}>{time(item.created)}</time>
+                  <time className="cms-note" dateTime={item.created}>
+                    {time(item.created)}
+                  </time>
                 </div>
               </div>
             ))}
@@ -385,13 +314,15 @@ export default function Operations({ graph }: { graph: boolean }) {
             {review.action === "register" ? (
               <p>Register this site without assigning any editors.</p>
             ) : (
-              <p>
-                {review.action === "grant"
-                  ? "Give site administration rights to"
-                  : "Remove shared administration rights from"}{" "}
-                {review.user} for this project only. This change is recorded and
-                takes effect where shared permissions are enabled.
-              </p>
+              <>
+                <p className="ops-id">{review.user}</p>
+                <p>
+                  This account will{" "}
+                  {review.action === "grant" ? "gain" : "lose"} editor access to{" "}
+                  {projects[review.project]} only. This change is recorded and
+                  takes effect where shared permissions are enabled.
+                </p>
+              </>
             )}
           </Review>
         )}

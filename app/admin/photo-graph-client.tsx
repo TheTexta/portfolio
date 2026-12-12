@@ -2,6 +2,7 @@
 
 import {
   ChangeEvent,
+  type CSSProperties,
   DragEvent,
   useCallback,
   useEffect,
@@ -17,9 +18,15 @@ import {
   GRAPH_COLLISION_SLIDERS,
   GRAPH_CONTROL_SLIDERS,
 } from "@/app/components/projects/photo-graph/config";
-import { ControlButton, ControlLabel } from "@/app/components/ui/control";
-import { Action, Review, Transfer } from "@/lib/shared-cms/react";
+import { ControlLabel } from "@/app/components/ui/control";
+import { Action, Field, Review, Transfer } from "@/lib/shared-cms/react";
 import AdminWorkspace from "./admin-workspace";
+import {
+  PhotoGraphAdminDialog,
+  PhotoGraphAdminImage,
+  PhotoGraphAdminPhotoDetail,
+} from "./photo-graph-admin-media";
+import "./photo-graph-admin.css";
 import type {
   AdminPhotoGraphNode,
   AdminPhotoGraphResponse,
@@ -273,6 +280,32 @@ export default function PhotoGraphAdminClient({
   const [reviewNode, setReviewNode] = useState<AdminPhotoGraphNode | null>(
     null,
   );
+  const [activeSection, setActiveSection] = useState("graph");
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [enlargedPreview, setEnlargedPreview] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    const syncSection = () => {
+      const section = window.location.hash.slice(1);
+      setActiveSection(
+        section === "uploads" || section === "photos" ? section : "graph",
+      );
+    };
+    syncSection();
+    window.addEventListener("hashchange", syncSection);
+    window.addEventListener("popstate", syncSection);
+    return () => {
+      window.removeEventListener("hashchange", syncSection);
+      window.removeEventListener("popstate", syncSection);
+    };
+  }, []);
+  const navigateTo = (section: "graph" | "uploads" | "photos") => {
+    setActiveSection(section);
+    if (window.location.hash !== `#${section}`)
+      window.history.pushState(null, "", `#${section}`);
+    heading.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: "instant" });
+  };
   const router = useRouter();
   const previewRoot = useRef<HTMLDivElement>(null);
   const [previewDark, setPreviewDark] = useState<boolean>();
@@ -329,7 +362,7 @@ export default function PhotoGraphAdminClient({
     null,
   );
   const [manageQuery, setManageQuery] = useState("");
-  const [verbosePanelOpen, setVerbosePanelOpen] = useState(true);
+  const [verbosePanelOpen, setVerbosePanelOpen] = useState(false);
   const [verboseLogs, setVerboseLogs] = useState<VerboseLogEntry[]>([]);
   const nextVerboseLogId = useRef(0);
   const [savedEdgeGeneration, setSavedEdgeGeneration] =
@@ -539,6 +572,7 @@ export default function PhotoGraphAdminClient({
         setWritesEnabled(false);
         appendVerboseLog(`Admin panel refresh failed: ${message}`, "error");
       } finally {
+        if (!silent) setStatusMessage(null);
         setLoadingGraphNodes(false);
       }
     },
@@ -573,7 +607,7 @@ export default function PhotoGraphAdminClient({
         return Array.from(map.values());
       });
     },
-    [isProcessing, recoveryReady],
+    [isProcessing, recoveryReady, setFiles],
   );
 
   const handleInputChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -719,6 +753,7 @@ export default function PhotoGraphAdminClient({
         error instanceof Error
           ? error.message
           : "Saving model defaults failed unexpectedly.";
+      setStatusMessage(null);
       setErrorMessage(message);
       appendVerboseLog(`Saving model defaults failed: ${message}`, "error");
     } finally {
@@ -774,6 +809,7 @@ export default function PhotoGraphAdminClient({
         error instanceof Error
           ? error.message
           : "Saving graph defaults failed unexpectedly.";
+      setStatusMessage(null);
       setErrorMessage(message);
       appendVerboseLog(`Saving graph defaults failed: ${message}`, "error");
     } finally {
@@ -820,6 +856,7 @@ export default function PhotoGraphAdminClient({
         if (body.warning) appendVerboseLog(body.warning, "warn");
 
         setCreatedIds((current) => current.filter((id) => id !== node.id));
+        setSelectedNodeId(null);
         await fetchGraphNodes({
           silent: true,
         });
@@ -832,6 +869,7 @@ export default function PhotoGraphAdminClient({
           error instanceof Error
             ? error.message
             : "Delete failed unexpectedly.";
+        setStatusMessage(null);
         setErrorMessage(message);
         appendVerboseLog(
           `Delete failed for node ${node.id}: ${message}`,
@@ -1007,19 +1045,30 @@ export default function PhotoGraphAdminClient({
     <AdminWorkspace
       navigation={
         <>
-          <a href="#graph">Graph preview</a>
-          <a href="#uploads">Uploads{pendingUpload ? " · Recovery" : ""}</a>
-          <a href="#photos">Photos</a>
-          {operator && (
+          {(["graph", "uploads", "photos"] as const).map((section) => (
             <a
-              href="/admin/operations"
-              className="ml-auto"
-              target="_blank"
-              rel="noopener noreferrer"
+              key={section}
+              href={`#${section}`}
+              aria-current={activeSection === section ? "page" : undefined}
+              onClick={(event) => {
+                event.preventDefault();
+                navigateTo(section);
+              }}
             >
-              Operations
+              {section === "graph" ? (
+                "Graph preview"
+              ) : section === "uploads" && pendingUpload ? (
+                <>
+                  <span className="max-[22rem]:sr-only">Uploads ·&nbsp;</span>
+                  Recovery
+                </>
+              ) : section === "uploads" ? (
+                "Uploads"
+              ) : (
+                "Photos"
+              )}
             </a>
-          )}
+          ))}
         </>
       }
       account={
@@ -1032,42 +1081,89 @@ export default function PhotoGraphAdminClient({
         </button>
       }
     >
-      <main className="cms-body">
-        <div className="cms-row admin-heading mb-6">
-          <h1 className="cms-title">Photo Graph</h1>
-          <a href="#uploads" className="cms-action" data-tone="primary">
-            Add photos
-          </a>
+      <main className="cms-body pg-admin">
+        <h1 className="cms-heading" ref={heading} tabIndex={-1}>
+          {activeSection === "uploads"
+            ? "Uploads"
+            : activeSection === "photos"
+              ? "Manage photos"
+              : "Photo Graph"}
+        </h1>
+        <div className="pg-tools">
+          {operator ? (
+            <a
+              href="/admin/operations"
+              className="cms-link"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Operations
+            </a>
+          ) : (
+            <span />
+          )}
+          {activeSection === "uploads" ? (
+            <a
+              href="#photos"
+              className="cms-link"
+              onClick={(event) => {
+                event.preventDefault();
+                navigateTo("photos");
+              }}
+            >
+              Manage photos
+            </a>
+          ) : (
+            <Action tone="primary" onClick={() => navigateTo("uploads")}>
+              Add photos
+            </Action>
+          )}
         </div>
+        {statusMessage && !isProcessing && (
+          <p role="status" className="pg-message">
+            {statusMessage}
+          </p>
+        )}
+        {errorMessage && (
+          <p role="alert" className="pg-message text-danger">
+            {errorMessage}
+          </p>
+        )}
+        {persistenceUnavailable && !loadingGraphNodes && (
+          <div role="alert" className="pg-message">
+            <p>
+              {graphLoadError
+                ? `Graph refresh failed: ${graphLoadError} ${graphSource ? "Previous metadata is still shown. " : ""}Writes are disabled. Refresh to retry.`
+                : "Supabase photo graph persistence is currently unavailable. Preview still works, but saving defaults, uploading, and deleting are disabled until the database connection is restored."}
+            </p>
+            <button
+              type="button"
+              className="cms-link"
+              disabled={adminBusy}
+              onClick={() => void fetchGraphNodes()}
+            >
+              {loadingGraphNodes ? "Refreshing..." : "Refresh graph"}
+            </button>
+          </div>
+        )}
         <section
           id="graph"
           aria-label="Graph preview"
-          className="overflow-clip border-y border-ink py-5"
+          hidden={activeSection !== "graph"}
         >
-          <div className="grid gap-5 xl:grid-cols-[minmax(18rem,24rem)_minmax(0,1fr)]">
-            <div className="self-start overflow-hidden border border-ink bg-canvas xl:sticky xl:top-4 xl:col-start-2 xl:row-start-1">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink px-4 py-3 text-xs">
-                <div>
-                  <p className="font-medium">Server Preview Graph</p>
-                  <p className="mt-1 opacity-65">
-                    Generated from the selected model without touching the
-                    persisted public snapshot until you save.
-                  </p>
-                </div>
-                <div className="admin-label border border-ink px-3 py-1">
-                  {previewIsUpdating
-                    ? "Updating"
-                    : previewMatchesSavedDefaults &&
-                        graphControlsMatchSavedDefaults
-                      ? "Saved Default View"
-                      : "Preview Only"}
-                </div>
+          <div className="pg-graph-layout">
+            <div className="pg-preview">
+              <div className="pg-section-label">
+                <h2>Graph preview</h2>
+                <span className="pg-caption">
+                  {graphSource
+                    ? `${graphNodes.length} photos`
+                    : loadingGraphNodes
+                      ? "Loading…"
+                      : "Unavailable"}
+                </span>
               </div>
-
-              <div
-                ref={previewRoot}
-                className="h-[clamp(16rem,50svh,32rem)] xl:h-[min(42rem,70vh)] xl:min-h-[22rem]"
-              >
+              <div ref={previewRoot} className="pg-preview-canvas">
                 <PhotoGraphCanvas
                   forcedDarkMode={previewDark}
                   controls={previewGraphControls}
@@ -1077,37 +1173,35 @@ export default function PhotoGraphAdminClient({
                   showNavigation={false}
                 />
               </div>
+              <div className="pg-preview-footer">
+                <p className="pg-caption" role="status">
+                  {previewIsUpdating
+                    ? "Updating preview…"
+                    : previewMatchesSavedDefaults &&
+                        graphControlsMatchSavedDefaults
+                      ? "Saved default view"
+                      : "Unsaved preview"}
+                </p>
+                <button
+                  type="button"
+                  className="cms-link"
+                  onClick={() => setEnlargedPreview(true)}
+                >
+                  Enlarge
+                </button>
+              </div>
             </div>
-
-            <div className="flex flex-col gap-4">
-              <div className="border border-ink bg-canvas p-4">
-                <div className="admin-label flex items-center justify-between gap-3">
-                  <span>Similarity Model</span>
-                  <span>
+            <div className="pg-controls">
+              <div className="pg-model">
+                <div className="pg-section-label">
+                  <h2>Similarity model</h2>
+                  <span className="pg-caption pg-source">
                     {graphSource ??
                       (loadingGraphNodes ? "Loading" : "Unavailable")}
                   </span>
                 </div>
-                <p className="mt-3 text-sm leading-6 opacity-75">
-                  Compare versioned color models using direct graph semantics,
-                  then save the selected model and sparse neighborhood policy.
-                </p>
-                {persistenceUnavailable && !loadingGraphNodes && (
-                  <p className="mt-3 border border-warning bg-canvas px-3 py-2 text-xs leading-5 text-warning">
-                    {graphLoadError
-                      ? "Graph metadata could not be refreshed. Writes are disabled until a successful refresh."
-                      : "Supabase photo graph persistence is currently unavailable. Preview still works, but saving defaults, uploading, and deleting are disabled until the database connection is restored."}
-                  </p>
-                )}
-
-                <div className="mt-5 space-y-4">
-                  <div className="space-y-2">
-                    <label
-                      htmlFor="photo-graph-model"
-                      className="text-sm font-medium"
-                    >
-                      Color model
-                    </label>
+                <div className="pg-model-fields">
+                  <Field label="Color model">
                     <select
                       id="photo-graph-model"
                       value={previewConfig.model}
@@ -1116,7 +1210,6 @@ export default function PhotoGraphAdminClient({
                           event.target.value as PhotoGraphSimilarityModelId,
                         )
                       }
-                      className="min-h-11 w-full border border-ink bg-surface px-3 text-sm"
                     >
                       {PHOTO_GRAPH_SIMILARITY_MODELS.map((model) => (
                         <option key={model.id} value={model.id}>
@@ -1124,13 +1217,9 @@ export default function PhotoGraphAdminClient({
                         </option>
                       ))}
                     </select>
-                    <p className="text-xs leading-5 opacity-60">
-                      Mean models are baselines; distribution and palette models
-                      use the versioned Oklab feature.
-                    </p>
-                  </div>
+                  </Field>
 
-                  <div className="space-y-2">
+                  <div className="pg-range-field">
                     <div className="flex items-end justify-between gap-3">
                       <label
                         htmlFor="photo-graph-neighbors"
@@ -1152,17 +1241,19 @@ export default function PhotoGraphAdminClient({
                       max={12}
                       step={1}
                       value={Math.min(12, previewConfig.neighborsPerNode)}
+                      style={
+                        {
+                          "--pg-range-progress": `${((Math.min(12, previewConfig.neighborsPerNode) - 1) / 11) * 100}%`,
+                        } as CSSProperties
+                      }
                       onChange={(event) =>
                         handleNeighborsChange(Number(event.target.value))
                       }
                       className="range-sm h-2 w-full border-none bg-surface accent-ink"
                     />
-                    <p className="text-xs leading-5 opacity-60">
-                      Caps each directed neighborhood before links are merged.
-                    </p>
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="pg-range-field">
                     <div className="flex items-end justify-between gap-3">
                       <label
                         htmlFor="photo-graph-max-distance"
@@ -1188,60 +1279,48 @@ export default function PhotoGraphAdminClient({
                       }
                       step={previewConfig.maxDistance >= 2 ? 0.5 : 0.005}
                       value={previewConfig.maxDistance}
+                      style={
+                        {
+                          "--pg-range-progress": `${(previewConfig.maxDistance / (PHOTO_GRAPH_SIMILARITY_MODELS.find((model) => model.id === previewConfig.model)?.maxDistanceLimit ?? 1)) * 100}%`,
+                        } as CSSProperties
+                      }
                       onChange={(event) =>
                         handleMaxDistanceChange(Number(event.target.value))
                       }
                       className="range-sm h-2 w-full border-none bg-surface accent-ink"
                     />
-                    <p className="text-xs leading-5 opacity-60">
-                      Rejects visually distant candidates even when fewer than
-                      the requested neighbors remain.
-                    </p>
                   </div>
                 </div>
-
-                <div className="mt-5 flex flex-wrap gap-2">
-                  <ControlButton
+                <p className="pg-note">
+                  Preview changes here before saving them to the public graph.
+                </p>
+                <div className="pg-actions">
+                  <Action
+                    tone="primary"
                     onClick={() => void handleSaveEdgeDefaults()}
                     disabled={
                       adminBusy ||
                       previewMatchesSavedDefaults ||
                       persistenceUnavailable
                     }
-                    layout="action"
-                    size="sm"
                   >
                     {isSavingEdgeDefaults ? "Saving..." : "Save as Default"}
-                  </ControlButton>
-                  <ControlButton
+                  </Action>
+                  <Action
                     onClick={handleResetPreview}
                     disabled={adminBusy || previewMatchesSavedDefaults}
-                    layout="action"
-                    size="sm"
                   >
-                    Reset to Saved Defaults
-                  </ControlButton>
-                  <ControlButton
-                    onClick={() =>
-                      void fetchGraphNodes({
-                        syncPreviewParams: false,
-                      })
-                    }
-                    disabled={adminBusy}
-                    layout="action"
-                    size="sm"
-                  >
-                    {loadingGraphNodes ? "Refreshing..." : "Refresh Graph"}
-                  </ControlButton>
+                    Reset
+                  </Action>
                 </div>
               </div>
 
-              <div className="border border-ink bg-canvas p-4">
-                <div className="admin-label flex items-center justify-between gap-3">
-                  <span>Graph Defaults</span>
-                  <span>Runtime + Collision</span>
-                </div>
-                <p className="mt-3 text-sm leading-6 opacity-75">
+              <details className="pg-defaults">
+                <summary>
+                  <span>Graph defaults</span>
+                  <span className="pg-caption">Layout &amp; collision</span>
+                </summary>
+                <p className="pg-note">
                   These values seed the public graph controls at load time.
                   Visitors can still change the visible controls locally after
                   the graph loads. Collision tuning stays admin-only.
@@ -1296,96 +1375,134 @@ export default function PhotoGraphAdminClient({
                   ))}
                 </div>
 
-                <div className="mt-5 flex flex-wrap gap-2">
-                  <ControlButton
+                <div className="pg-actions">
+                  <Action
+                    tone="primary"
                     onClick={() => void handleSaveGraphDefaults()}
                     disabled={
                       adminBusy ||
                       graphControlsMatchSavedDefaults ||
                       persistenceUnavailable
                     }
-                    layout="action"
-                    size="sm"
                   >
                     {isSavingGraphDefaults ? "Saving..." : "Save as Default"}
-                  </ControlButton>
-                  <ControlButton
+                  </Action>
+                  <Action
                     onClick={handleResetGraphControls}
                     disabled={adminBusy || graphControlsMatchSavedDefaults}
-                    layout="action"
-                    size="sm"
                   >
-                    Reset to Saved Defaults
-                  </ControlButton>
+                    Reset
+                  </Action>
                 </div>
-              </div>
+                <div className="pg-saved-defaults">
+                  <div className="p-3">
+                    <p className="admin-label">Loaded Graph</p>
+                    <p className="mt-2 text-2xl font-semibold">
+                      {graphSource ? persistedEdgeCount : "—"}
+                    </p>
+                    <p className="mt-1 text-xs opacity-65">
+                      {graphSource
+                        ? `${graphSource === "database" ? "saved" : "snapshot"} edge(s) across ${graphNodes.length} node(s)`
+                        : "Graph metadata not loaded"}
+                    </p>
+                  </div>
 
-              <div className="divide-y divide-ink border border-ink">
-                <div className="p-3">
-                  <p className="admin-label">Loaded Graph</p>
-                  <p className="mt-2 text-2xl font-semibold">
-                    {graphSource ? persistedEdgeCount : "—"}
-                  </p>
-                  <p className="mt-1 text-xs opacity-65">
-                    {graphSource
-                      ? `${graphSource === "database" ? "saved" : "snapshot"} edge(s) across ${graphNodes.length} node(s)`
-                      : "Graph metadata not loaded"}
-                  </p>
-                </div>
+                  <div className="p-3">
+                    <p className="admin-label">Saved Model Defaults</p>
+                    <p className="mt-2 text-sm font-medium">
+                      {savedEdgeGeneration.model}
+                    </p>
+                    <p className="mt-1 text-xs opacity-65">
+                      {savedEdgeGeneration.neighborsPerNode} neighbors, max{" "}
+                      {formatModelDistance(savedEdgeGeneration.maxDistance)}
+                    </p>
+                  </div>
 
-                <div className="p-3">
-                  <p className="admin-label">Saved Model Defaults</p>
-                  <p className="mt-2 text-sm font-medium">
-                    {savedEdgeGeneration.model}
-                  </p>
-                  <p className="mt-1 text-xs opacity-65">
-                    {savedEdgeGeneration.neighborsPerNode} neighbors, max{" "}
-                    {formatModelDistance(savedEdgeGeneration.maxDistance)}
-                  </p>
-                </div>
+                  <div className="p-3">
+                    <p className="admin-label">Saved Graph Defaults</p>
+                    <p className="mt-2 text-sm font-medium">
+                      {savedGraphControls.hideConnections
+                        ? "Lines hidden"
+                        : "Lines shown"}
+                    </p>
+                    <p className="mt-1 text-xs opacity-65">
+                      repel {savedGraphControls.chargeMult.toFixed(1)}x, min{" "}
+                      {savedGraphControls.distMinMult.toFixed(1)}x, max{" "}
+                      {savedGraphControls.distMaxMult.toFixed(1)}x
+                    </p>
+                    <p className="mt-1 text-xs opacity-65">
+                      collision {savedGraphControls.collideStrength.toFixed(1)}
+                      x, box {savedGraphControls.collideBoxScale.toFixed(2)}x,
+                      pad {savedGraphControls.collidePad.toFixed(0)} px, passes{" "}
+                      {savedGraphControls.collideIterations.toFixed(0)}
+                    </p>
+                  </div>
 
-                <div className="p-3">
-                  <p className="admin-label">Saved Graph Defaults</p>
-                  <p className="mt-2 text-sm font-medium">
-                    {savedGraphControls.hideConnections
-                      ? "Lines hidden"
-                      : "Lines shown"}
-                  </p>
-                  <p className="mt-1 text-xs opacity-65">
-                    repel {savedGraphControls.chargeMult.toFixed(1)}x, min{" "}
-                    {savedGraphControls.distMinMult.toFixed(1)}x, max{" "}
-                    {savedGraphControls.distMaxMult.toFixed(1)}x
-                  </p>
-                  <p className="mt-1 text-xs opacity-65">
-                    collision {savedGraphControls.collideStrength.toFixed(1)}x,
-                    box {savedGraphControls.collideBoxScale.toFixed(2)}x, pad{" "}
-                    {savedGraphControls.collidePad.toFixed(0)} px, passes{" "}
-                    {savedGraphControls.collideIterations.toFixed(0)}
-                  </p>
+                  <div className="p-3">
+                    <p className="admin-label">Preview Status</p>
+                    <p className="mt-2 text-sm font-medium">
+                      {previewStatusLabel}
+                    </p>
+                    <p className="mt-1 text-xs opacity-65">
+                      Model preview refresh is debounced by{" "}
+                      {PREVIEW_UPDATE_DEBOUNCE_MS} ms. Graph and collision
+                      controls apply live.
+                    </p>
+                  </div>
                 </div>
-
-                <div className="p-3">
-                  <p className="admin-label">Preview Status</p>
-                  <p className="mt-2 text-sm font-medium">
-                    {previewStatusLabel}
-                  </p>
-                  <p className="mt-1 text-xs opacity-65">
-                    Model preview refresh is debounced by{" "}
-                    {PREVIEW_UPDATE_DEBOUNCE_MS} ms. Graph and collision
-                    controls apply live.
-                  </p>
-                </div>
-              </div>
+              </details>
             </div>
           </div>
+          <div className="pg-photo-strip-heading pg-section-label">
+            <h2>Photos</h2>
+            <a
+              href="#photos"
+              className="cms-link"
+              onClick={(event) => {
+                event.preventDefault();
+                navigateTo("photos");
+              }}
+            >
+              Manage photos
+            </a>
+          </div>
+          {graphNodes.length > 0 ? (
+            <ul className="pg-photo-strip">
+              {graphNodes.slice(0, 6).map((node) => (
+                <li key={node.id}>
+                  <button
+                    type="button"
+                    aria-label={`View photo ${node.id}`}
+                    onClick={() => {
+                      navigateTo("photos");
+                      setSelectedNodeId(node.id);
+                    }}
+                  >
+                    <PhotoGraphAdminImage node={node} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="pg-note">
+              {loadingGraphNodes
+                ? "Loading photos…"
+                : graphLoadError
+                  ? "Photo metadata is unavailable. Refresh to retry."
+                  : "No photos in the loaded graph."}
+            </p>
+          )}
         </section>
 
-        <section id="uploads" className="mt-8 border-b border-ink pb-6">
-          <h2 className="text-2xl font-semibold">Uploads</h2>
-          <p className="cms-note my-3">
-            PNG, JPEG or WebP. Registering adds photos to the public graph and
-            recalculates connections. Keep this page open until registration
-            finishes.
+        <section
+          id="uploads"
+          aria-label="Uploads"
+          className="pg-uploads"
+          hidden={activeSection !== "uploads"}
+        >
+          <p>
+            Choose PNG, JPEG or WebP images. Registering adds them to the public
+            graph and recalculates connections.
           </p>
           {isProcessing && (
             <Transfer
@@ -1401,12 +1518,15 @@ export default function PhotoGraphAdminClient({
           <div
             onDrop={handleDrop}
             onDragOver={(event) => event.preventDefault()}
-            className="cms-drop text-center focus-within:outline-2"
+            className="cms-drop pg-drop"
           >
-            <p className="text-sm">Drag and drop images here</p>
-            <p className="my-2 text-xs opacity-70">or</p>
-            <ControlLabel layout="action">
-              Select Files
+            <p>Drag photos here or choose them from your device.</p>
+            <ControlLabel
+              layout="action"
+              className="cms-action"
+              aria-disabled={isProcessing || !recoveryReady}
+            >
+              Choose files
               <input
                 type="file"
                 accept="image/png,image/jpeg,image/webp"
@@ -1423,11 +1543,11 @@ export default function PhotoGraphAdminClient({
               {recoveryError}
             </p>
           ) : recoveryReady ? (
-            <div role="status" className="mt-4 space-y-2 text-sm leading-6">
+            <div role="status" className="pg-recovery">
               <p>
                 {pendingUpload
                   ? `Recovery metadata for ${pendingUpload.uploads.length} image(s) retained in this browser. ${pendingUpload.phase === "registering" ? "Registration was started." : pendingUpload.phase === "uploading" ? "Upload was in progress when saved." : "Upload phase was not recorded."} Saved intent does not confirm publication.`
-                  : "No pending upload recorded in this browser."}
+                  : "No pending upload on this device."}
               </p>
               {pendingUpload && (
                 <p>
@@ -1437,9 +1557,11 @@ export default function PhotoGraphAdminClient({
                   register a batch while it is being uploaded.
                 </p>
               )}
-              <p className="text-xs text-muted">
-                Server recovery journals are not queried here.
-              </p>
+              {pendingUpload && (
+                <p className="pg-note">
+                  Server recovery journals are not queried here.
+                </p>
+              )}
             </div>
           ) : (
             <p role="status" className="mt-4 text-sm">
@@ -1447,86 +1569,64 @@ export default function PhotoGraphAdminClient({
             </p>
           )}
 
-          <div className="mt-4 flex items-center justify-between text-sm">
-            <p>{files.length} file(s) selected</p>
-            <p>{bytesToMb(totalBytes)}</p>
-          </div>
+          {(files.length > 0 || pendingUpload) && (
+            <div className="pg-upload-selection">
+              <p className="pg-note">
+                Keep this page open until registration finishes.
+              </p>
+              <div className="cms-row">
+                <p>{files.length} file(s) selected</p>
+                <p>{bytesToMb(totalBytes)}</p>
+              </div>
 
-          {files.length > 0 && (
-            <ul className="mt-3 max-h-56 overflow-y-auto border border-ink p-3 text-sm">
-              {files.map((file, index) => (
-                <li
-                  key={`${file.name}-${file.size}-${file.lastModified}`}
-                  className="cms-row py-1"
+              {files.length > 0 && (
+                <ul className="mt-3 max-h-56 overflow-y-auto border border-ink p-3 text-sm">
+                  {files.map((file, index) => (
+                    <li
+                      key={`${file.name}-${file.size}-${file.lastModified}`}
+                      className="cms-row py-1"
+                    >
+                      <span>
+                        {file.name} ({bytesToMb(file.size)})
+                      </span>
+                      <Action
+                        tone="quiet"
+                        disabled={isProcessing}
+                        aria-label={`Deselect ${file.name}`}
+                        onClick={() =>
+                          setFiles((current) =>
+                            current.filter((_, i) => i !== index),
+                          )
+                        }
+                      >
+                        Deselect
+                      </Action>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              <div className="mt-5 flex flex-wrap items-center gap-3">
+                <Action
+                  tone="primary"
+                  onClick={handleUpload}
+                  disabled={uploadDisabled}
                 >
-                  <span>
-                    {file.name} ({bytesToMb(file.size)})
-                  </span>
-                  <Action
-                    tone="quiet"
-                    disabled={isProcessing}
-                    aria-label={`Deselect ${file.name}`}
-                    onClick={() =>
-                      setFiles((current) =>
-                        current.filter((_, i) => i !== index),
-                      )
-                    }
-                  >
-                    Deselect
+                  {isProcessing
+                    ? "Processing..."
+                    : pendingUpload
+                      ? "Retry registration"
+                      : "Upload + Update Graph"}
+                </Action>
+
+                {files.length > 0 && (
+                  <Action onClick={() => setFiles([])} disabled={isProcessing}>
+                    Clear
                   </Action>
-                </li>
-              ))}
-            </ul>
+                )}
+              </div>
+            </div>
           )}
-
-          <div className="mt-5 flex flex-wrap items-center gap-3">
-            <ControlButton
-              onClick={handleUpload}
-              disabled={uploadDisabled}
-              layout="action"
-              size="lg"
-              className="font-medium"
-            >
-              {isProcessing
-                ? "Processing..."
-                : pendingUpload
-                  ? "Retry registration"
-                  : "Upload + Update Graph"}
-            </ControlButton>
-
-            {files.length > 0 && (
-              <ControlButton
-                onClick={() => setFiles([])}
-                disabled={isProcessing}
-                layout="action"
-              >
-                Clear
-              </ControlButton>
-            )}
-
-            <ControlButton
-              onClick={() => setVerbosePanelOpen((current) => !current)}
-              layout="action"
-            >
-              {verbosePanelOpen ? "Hide Verbose Panel" : "Show Verbose Panel"}
-            </ControlButton>
-
-            <ControlButton onClick={clearVerboseLogs} layout="action">
-              Clear Logs
-            </ControlButton>
-          </div>
-
-          {statusMessage && !isProcessing && (
-            <p role="status" className="mt-4 text-sm text-ink">
-              {statusMessage}
-            </p>
-          )}
-          {errorMessage && (
-            <p role="alert" className="mt-2 text-sm text-danger">
-              {errorMessage}
-            </p>
-          )}
-
           {createdIds.length > 0 && (
             <p className="mt-2 text-xs opacity-70">
               Created node IDs: {createdIds.join(", ")}
@@ -1538,82 +1638,23 @@ export default function PhotoGraphAdminClient({
           id="photos"
           aria-labelledby="manage-photos-heading"
           aria-busy={loadingGraphNodes}
-          className="mt-8"
+          className="pg-photos"
+          hidden={activeSection !== "photos"}
         >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="manage-photos-heading" className="text-2xl font-semibold">
-              Manage Photos
-            </h2>
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="opacity-70">
-                {graphNodes.length} total node(s)
-              </span>
-              <ControlButton
-                onClick={() =>
-                  void fetchGraphNodes({
-                    syncPreviewParams: false,
-                  })
-                }
-                disabled={adminBusy}
-                layout="action"
-                size="sm"
-              >
-                {loadingGraphNodes ? "Refreshing..." : "Refresh"}
-              </ControlButton>
-              <ControlButton
-                onClick={() => void handleRetryR2Cleanup()}
-                disabled={adminBusy || persistenceUnavailable}
-                layout="action"
-                size="sm"
-              >
-                {isCleaningR2 ? "Cleaning..." : "Retry R2 Cleanup"}
-              </ControlButton>
-              <ControlButton
-                onClick={() => void handleCheckR2Access()}
-                disabled={adminBusy || persistenceUnavailable}
-                layout="action"
-                size="sm"
-              >
-                {isCheckingR2 ? "Checking..." : "Check R2 Access"}
-              </ControlButton>
-            </div>
-          </div>
-
-          <p className="mt-3 text-xs leading-5 text-muted">
-            {graphSource === "database"
-              ? "Last loaded database graph."
-              : graphSource === "static"
-                ? "Static fallback, not the full live catalogue."
-                : "Graph metadata has not loaded."}{" "}
-            Connections below describe this snapshot, not the unsaved preview.
-            Original availability and usage outside Photo Graph are not checked.
-          </p>
-          {graphLoadError && (
-            <p role="alert" className="mt-3 text-sm text-danger">
-              Graph refresh failed: {graphLoadError}{" "}
-              {graphSource ? "Previous metadata is still shown. " : ""}
-              Writes are disabled. Refresh to retry.
-            </p>
-          )}
-
-          {r2DiagnosticMessage && (
-            <p role="status" className="mt-3 text-xs">
-              {r2DiagnosticMessage}
-            </p>
-          )}
-
-          <div className="mt-3">
+          <h2 id="manage-photos-heading" className="sr-only">
+            Manage Photos
+          </h2>
+          <Field label="Find a photo">
             <input
               type="text"
               aria-label="Filter photos by node ID or storage path"
               value={manageQuery}
               onChange={(event) => setManageQuery(event.target.value)}
-              placeholder="Filter by node ID or storage path..."
-              className="w-full border border-ink bg-transparent px-3 py-2 text-sm outline-none focus-visible:outline-2 focus-visible:outline-ink"
+              placeholder="Filter by node ID or storage path"
             />
-          </div>
+          </Field>
 
-          <div className="mt-3 max-h-[32rem] overflow-y-auto border border-ink p-2 text-xs sm:max-h-96">
+          <div className="pg-photo-library">
             {filteredGraphNodes.length === 0 ? (
               <p className="p-2 text-muted">
                 {loadingGraphNodes
@@ -1625,187 +1666,158 @@ export default function PhotoGraphAdminClient({
                       : "No nodes match your filter."}
               </p>
             ) : (
-              <ul className="space-y-1">
+              <ul className="pg-photo-grid">
                 {filteredGraphNodes.map((node) => {
-                  const isDeleting = deletingNodeId === node.id;
-                  const connectionIds = nodeConnectionIds(node);
-                  const connectionLabel =
-                    connectionIds.length === 1 ? "connection" : "connections";
                   return (
-                    <li
-                      key={node.id}
-                      className="flex flex-col gap-2 border border-ink p-2"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex min-w-0 items-start gap-2">
-                          {node.previewUrl ? (
-                            // eslint-disable-next-line @next/next/no-img-element -- This preview intentionally uses the Supabase render URL directly to bypass Vercel image transforms.
-                            <img
-                              src={node.previewUrl}
-                              alt={`Node ${node.id}`}
-                              width={44}
-                              height={44}
-                              className="size-11 object-cover"
-                            />
-                          ) : (
-                            <div className="size-11 border border-ink" />
-                          )}
-
-                          <div className="min-w-0 font-mono text-[11px]">
-                            <div>
-                              <span className="font-semibold">
-                                ID {node.id}
-                              </span>{" "}
-                              <span className="opacity-70">
-                                ({connectionIds.length} {connectionLabel})
-                              </span>
-                            </div>
-                            {node.storagePath && (
-                              <p className="mt-1 font-mono text-[10px] break-all opacity-70">
-                                {node.storagePath}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                        <ControlButton
-                          onClick={() => setReviewNode(node)}
-                          disabled={
-                            persistenceUnavailable ||
-                            isProcessing ||
-                            isSavingEdgeDefaults ||
-                            loadingGraphNodes ||
-                            deletingNodeId !== null
-                          }
-                          layout="action"
-                          size="sm"
-                          tone="danger"
-                        >
-                          {isDeleting ? "Deleting..." : "Delete"}
-                        </ControlButton>
-                      </div>
-                      <details className="border-t border-ink">
-                        <summary className="min-h-9 cursor-pointer py-2 font-medium focus-visible:outline-2 focus-visible:outline-ink">
-                          Usage &amp; source for node {node.id}
-                        </summary>
-                        <dl className="grid gap-3 py-2 text-xs leading-5 sm:grid-cols-2">
-                          <div>
-                            <dt className="font-medium">Source reference</dt>
-                            <dd className="text-muted">
-                              {node.storagePath
-                                ? node.storageProvider === "r2"
-                                  ? "R2 original"
-                                  : "Supabase original (legacy provider default)"
-                                : node.url
-                                  ? "External URL"
-                                  : "No source recorded"}
-                            </dd>
-                            {!node.storagePath && node.url && (
-                              <dd className="font-mono break-all text-muted">
-                                {node.url}
-                              </dd>
-                            )}
-                          </div>
-                          <div>
-                            <dt className="font-medium">Graph visibility</dt>
-                            <dd className="text-muted">
-                              {graphSource === "database"
-                                ? "Included in the public database graph."
-                                : "Included in the static fallback; live catalogue membership unconfirmed."}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className="font-medium">Graph relationships</dt>
-                            <dd className="break-words text-muted">
-                              {connectionIds.length
-                                ? `${connectionIds.length} ${connectionLabel} · node IDs ${connectionIds.join(", ")}`
-                                : "No connections in this snapshot."}
-                              <div className="mt-2 flex flex-wrap gap-2">
-                                {connectionIds.map((id) => {
-                                  const neighbor = nodesById.get(id);
-                                  return neighbor?.previewUrl ? (
-                                    // eslint-disable-next-line @next/next/no-img-element -- Worker thumbnails are already transformed.
-                                    <img
-                                      key={id}
-                                      src={neighbor.previewUrl}
-                                      alt={`Connected photo ${id}`}
-                                      loading="lazy"
-                                      width={64}
-                                      height={64}
-                                      className="size-16 object-cover"
-                                    />
-                                  ) : null;
-                                })}
-                              </div>
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className="font-medium">Processing metadata</dt>
-                            <dd className="text-muted">
-                              {node.feature
-                                ? "Mean colour recorded."
-                                : "Mean colour not recorded."}{" "}
-                              {node.feature?.colorV1
-                                ? `Oklab v${node.feature.colorV1.version} recorded.`
-                                : "Oklab v1 not recorded."}
-                            </dd>
-                            <dd className="text-muted">
-                              {node.dimensions
-                                ? `${node.dimensions.width} × ${node.dimensions.height} px`
-                                : "Dimensions not recorded."}
-                            </dd>
-                          </div>
-                        </dl>
-                      </details>
+                    <li key={node.id}>
+                      <button
+                        type="button"
+                        className="pg-photo-card"
+                        aria-label={`View photo ${node.id}`}
+                        onClick={() => setSelectedNodeId(node.id)}
+                      >
+                        <PhotoGraphAdminImage node={node} />
+                        <span>ID {node.id}</span>
+                      </button>
                     </li>
                   );
                 })}
               </ul>
             )}
           </div>
+          <div className="pg-photo-maintenance">
+            <p className="pg-note">
+              {graphSource === "database"
+                ? "Last loaded database graph."
+                : graphSource === "static"
+                  ? "Static fallback, not the full live catalogue."
+                  : "Graph metadata has not loaded."}{" "}
+              {graphNodes.length} total node(s). Connections describe this
+              snapshot, not the unsaved preview. Original availability and usage
+              outside Photo Graph are not checked.
+            </p>
+            <div className="pg-actions">
+              <Action
+                onClick={() => void fetchGraphNodes()}
+                disabled={adminBusy}
+              >
+                {loadingGraphNodes ? "Refreshing..." : "Refresh"}
+              </Action>
+              <Action
+                onClick={() => void handleRetryR2Cleanup()}
+                disabled={adminBusy || persistenceUnavailable}
+              >
+                {isCleaningR2 ? "Cleaning..." : "Retry R2 Cleanup"}
+              </Action>
+              <Action
+                onClick={() => void handleCheckR2Access()}
+                disabled={adminBusy || persistenceUnavailable}
+              >
+                {isCheckingR2 ? "Checking..." : "Check R2 Access"}
+              </Action>
+            </div>
+            {r2DiagnosticMessage && (
+              <p role="status" className="pg-note">
+                {r2DiagnosticMessage}
+              </p>
+            )}
+          </div>
         </section>
 
-        <section className="mt-6 border border-ink p-4">
+        <section
+          className="pg-activity"
+          hidden={
+            activeSection !== "uploads" ||
+            (!files.length && !pendingUpload && !errorMessage && !statusMessage)
+          }
+        >
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-sm font-semibold">Verbose Activity</h2>
+            <button
+              type="button"
+              className="cms-link"
+              aria-expanded={verbosePanelOpen}
+              aria-controls="photo-graph-activity"
+              onClick={() => setVerbosePanelOpen((current) => !current)}
+            >
+              {verbosePanelOpen ? "Hide activity" : "Show activity"}
+            </button>
             <p className="text-xs opacity-70">
               {verboseLogs.length} log entries
             </p>
           </div>
 
-          {verbosePanelOpen ? (
-            <div className="mt-3 max-h-64 overflow-y-auto border border-ink bg-surface p-3 text-xs">
-              {verboseLogs.length === 0 ? (
-                <p className="opacity-70">No activity yet.</p>
-              ) : (
-                <ul className="space-y-1">
-                  {verboseLogs.map((entry) => (
-                    <li key={entry.id} className="font-mono leading-relaxed">
-                      <span className="opacity-70">
-                        [{formatLogTimestamp(entry.createdAt)}]
-                      </span>{" "}
-                      <span
-                        className={
-                          entry.level === "error"
-                            ? "text-danger"
-                            : entry.level === "warn"
-                              ? "text-warning"
-                              : entry.level === "success"
-                                ? "text-success"
-                                : "text-ink"
-                        }
-                      >
-                        {entry.level.toUpperCase()}
-                      </span>{" "}
-                      {entry.message}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          ) : (
-            <p className="mt-2 text-xs opacity-70">Panel hidden.</p>
-          )}
+          <div
+            id="photo-graph-activity"
+            hidden={!verbosePanelOpen}
+            className="pg-activity-log"
+          >
+            {verboseLogs.length === 0 ? (
+              <p className="opacity-70">No activity yet.</p>
+            ) : (
+              <ul className="space-y-1">
+                {verboseLogs.map((entry) => (
+                  <li key={entry.id} className="font-mono leading-relaxed">
+                    <span className="opacity-70">
+                      [{formatLogTimestamp(entry.createdAt)}]
+                    </span>{" "}
+                    <span
+                      className={
+                        entry.level === "error"
+                          ? "text-danger"
+                          : entry.level === "warn"
+                            ? "text-warning"
+                            : entry.level === "success"
+                              ? "text-success"
+                              : "text-ink"
+                      }
+                    >
+                      {entry.level.toUpperCase()}
+                    </span>{" "}
+                    {entry.message}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <button
+              type="button"
+              className="cms-link"
+              onClick={clearVerboseLogs}
+            >
+              Clear logs
+            </button>
+          </div>
         </section>
+        {selectedNodeId && nodesById.has(selectedNodeId) && (
+          <PhotoGraphAdminPhotoDetail
+            node={nodesById.get(selectedNodeId)!}
+            graphSource={graphSource}
+            nodesById={nodesById}
+            connectionIds={nodeConnectionIds(nodesById.get(selectedNodeId)!)}
+            onClose={() => setSelectedNodeId(null)}
+            onDelete={() => setReviewNode(nodesById.get(selectedNodeId)!)}
+            deleteDisabled={persistenceUnavailable || adminBusy}
+            error={errorMessage}
+          />
+        )}
+        {enlargedPreview && (
+          <PhotoGraphAdminDialog
+            title="Photo Graph"
+            wide
+            onClose={() => setEnlargedPreview(false)}
+          >
+            <div className="pg-enlarged-canvas">
+              <PhotoGraphCanvas
+                forcedDarkMode={previewDark}
+                controls={previewGraphControls}
+                graphUrl={previewGraphUrl}
+                fitToCanvas
+                showControls={false}
+                showNavigation={false}
+              />
+            </div>
+            <p className="pg-note">{previewStatusLabel}</p>
+          </PhotoGraphAdminDialog>
+        )}
         {reviewNode && (
           <Review
             title={`Delete photo ${reviewNode.id}?`}

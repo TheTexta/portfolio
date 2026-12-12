@@ -44,11 +44,23 @@ to the portfolio header, rules and typography for sign-in, Photo Graph and
 Operations. The System, Light and Dark appearance setting applies to the
 workspace and graph preview independently of the public portfolio.
 
-Use Graph preview, Uploads and Photos to jump within the same editor. The
-preview sits above the model controls on narrow screens and stays beside them
-on wide screens. Check
-pending recovery before choosing another batch. Delete review lists connected
-photos and does not remove them. Escape cancels before submission.
+Graph preview, Uploads and Photos switch between focused editor views; the
+current view is underlined in the navigation and recorded in the URL fragment.
+Unsaved model/runtime settings, selected files and browser recovery survive view
+changes. The live preview sits above the model controls on narrow screens and
+beside them on wide screens. **Enlarge** opens the same current preview in a
+keyboard-accessible dialog; Close or Escape returns to the editor.
+
+**Graph defaults** expands the existing runtime and collision controls. Model
+and runtime defaults still save separately, only through the authenticated server
+endpoints; changing a control or opening a preview does not publish anything.
+**Add photos** opens Uploads. Check pending recovery before choosing another batch.
+**Photos** filters the loaded catalogue by node ID or storage path. Select a
+thumbnail for its image and expandable **Usage & source** metadata, then choose
+Delete to review removal. Delete review lists connected photos and does not
+remove them. Escape cancels before submission. Missing/failed thumbnails are
+labelled, never replaced with sample photographs. Storage-backed thumbnails
+use a 640px transform and the detail dialog requests 1280px on demand.
 
 `CMS_ACCESS_MODE` is server-only. Unset or `legacy` uses `SUPABASE_ADMIN_USER_IDS`;
 `shadow` compares the verified user's `cms_has_access('portfolio')` decision
@@ -151,7 +163,7 @@ outside the explicitly migrated static snapshot.
 
 ## Inspection and command safety
 
-In **Manage Photos**, expand **Usage & source** for a node's provider/source
+In **Manage photos**, select a photo and expand **Usage & source** for its provider/source
 reference, graph visibility, connected node IDs, recorded colour features and
 dimensions. These describe the last loaded graph, not unsaved model previews or
 verified original availability. The static fallback is labelled separately; it
