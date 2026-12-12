@@ -6,6 +6,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { useRouter } from "next/navigation";
@@ -172,6 +173,16 @@ function sortNodesById(nodes: AdminPhotoGraphNode[]) {
   return [...nodes].sort((left, right) => compareNodeIds(left.id, right.id));
 }
 
+function nodeConnectionIds(node: AdminPhotoGraphNode) {
+  return Object.entries(node.correlations ?? {})
+    .filter(
+      ([targetId, value]) =>
+        targetId !== node.id && Number.isFinite(value) && value > 0,
+    )
+    .map(([targetId]) => targetId)
+    .sort(compareNodeIds);
+}
+
 async function loadImage(file: File) {
   const objectUrl = URL.createObjectURL(file);
 
@@ -264,6 +275,7 @@ export default function PhotoGraphAdminClient() {
   const [pendingUpload, setPendingUpload] =
     useState<PhotoGraphUploadRecovery | null>(null);
   const [recoveryReady, setRecoveryReady] = useState(false);
+  const [recoveryError, setRecoveryError] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [isSavingEdgeDefaults, setIsSavingEdgeDefaults] = useState(false);
@@ -272,11 +284,12 @@ export default function PhotoGraphAdminClient() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [createdIds, setCreatedIds] = useState<string[]>([]);
   const [graphNodes, setGraphNodes] = useState<AdminPhotoGraphNode[]>([]);
-  const [graphSource, setGraphSource] = useState<"database" | "static">(
-    "database",
+  const [graphSource, setGraphSource] = useState<"database" | "static" | null>(
+    null,
   );
-  const [writesEnabled, setWritesEnabled] = useState(true);
-  const [loadingGraphNodes, setLoadingGraphNodes] = useState(false);
+  const [writesEnabled, setWritesEnabled] = useState(false);
+  const [loadingGraphNodes, setLoadingGraphNodes] = useState(true);
+  const [graphLoadError, setGraphLoadError] = useState<string | null>(null);
   const [deletingNodeId, setDeletingNodeId] = useState<string | null>(null);
   const [isCleaningR2, setIsCleaningR2] = useState(false);
   const [isCheckingR2, setIsCheckingR2] = useState(false);
@@ -286,6 +299,7 @@ export default function PhotoGraphAdminClient() {
   const [manageQuery, setManageQuery] = useState("");
   const [verbosePanelOpen, setVerbosePanelOpen] = useState(true);
   const [verboseLogs, setVerboseLogs] = useState<VerboseLogEntry[]>([]);
+  const nextVerboseLogId = useRef(0);
   const [savedEdgeGeneration, setSavedEdgeGeneration] =
     useState<PhotoGraphEdgeGenerationConfig>(
       DEFAULT_SPARSE_EDGE_GENERATION_CONFIG,
@@ -310,9 +324,11 @@ export default function PhotoGraphAdminClient() {
         if (!navigator.locks) throw new Error("Web Locks unavailable");
         setPendingUpload(readPhotoGraphUploadRecovery(localStorage));
         setRecoveryReady(true);
+        setRecoveryError(null);
       } catch {
-        setErrorMessage(
-          "Safe upload recovery needs browser storage and Web Locks. Use a supported browser and preserve saved recovery data before clearing it.",
+        setRecoveryReady(false);
+        setRecoveryError(
+          "Upload recovery could not be read. Check browser storage and Web Locks support, and preserve saved recovery data before clearing it.",
         );
       }
     };
@@ -395,14 +411,14 @@ export default function PhotoGraphAdminClient() {
 
   const appendVerboseLog = useCallback(
     (message: string, level: VerboseLogLevel = "info") => {
-      setVerboseLogs((current) => {
-        const nextEntry: VerboseLogEntry = {
-          id: Date.now() + Math.floor(Math.random() * 1000),
-          createdAt: Date.now(),
-          level,
-          message,
-        };
+      const nextEntry: VerboseLogEntry = {
+        id: ++nextVerboseLogId.current,
+        createdAt: Date.now(),
+        level,
+        message,
+      };
 
+      setVerboseLogs((current) => {
         const next = [...current, nextEntry];
         return next.length > 500 ? next.slice(next.length - 500) : next;
       });
@@ -459,6 +475,7 @@ export default function PhotoGraphAdminClient() {
         setGraphNodes(body.nodes);
         setGraphSource(body.source);
         setWritesEnabled(body.writesEnabled);
+        setGraphLoadError(null);
         setSavedEdgeGeneration(body.defaultEdgeGeneration);
         setSavedGraphControls(body.defaultGraphControls);
 
@@ -486,6 +503,8 @@ export default function PhotoGraphAdminClient() {
           error instanceof Error
             ? error.message
             : "Failed to load graph nodes.";
+        setGraphLoadError(message);
+        setWritesEnabled(false);
         appendVerboseLog(`Admin panel refresh failed: ${message}`, "error");
       } finally {
         setLoadingGraphNodes(false);
@@ -993,18 +1012,20 @@ export default function PhotoGraphAdminClient() {
               <div className="border border-ink bg-canvas p-4">
                 <div className="flex items-center justify-between gap-3 text-[11px] tracking-[0.22em] uppercase opacity-60">
                   <span>Similarity Model</span>
-                  <span>{graphSource}</span>
+                  <span>
+                    {graphSource ??
+                      (loadingGraphNodes ? "Loading" : "Unavailable")}
+                  </span>
                 </div>
                 <p className="mt-3 text-sm leading-6 opacity-75">
                   Compare versioned color models using direct graph semantics,
                   then save the selected model and sparse neighborhood policy.
                 </p>
-                {persistenceUnavailable && (
+                {persistenceUnavailable && !loadingGraphNodes && (
                   <p className="mt-3 border border-warning bg-canvas px-3 py-2 text-xs leading-5 text-warning">
-                    Supabase photo graph persistence is currently unavailable.
-                    Preview still works, but saving defaults, uploading, and
-                    deleting are disabled until the database connection is
-                    restored.
+                    {graphLoadError
+                      ? "Graph metadata could not be refreshed. Writes are disabled until a successful refresh."
+                      : "Supabase photo graph persistence is currently unavailable. Preview still works, but saving defaults, uploading, and deleting are disabled until the database connection is restored."}
                   </p>
                 )}
 
@@ -1235,13 +1256,15 @@ export default function PhotoGraphAdminClient() {
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
                 <div className="border border-ink bg-canvas p-3">
                   <p className="text-[11px] tracking-[0.18em] uppercase opacity-55">
-                    Stored Graph
+                    Loaded Graph
                   </p>
                   <p className="mt-2 text-2xl font-semibold">
-                    {persistedEdgeCount}
+                    {graphSource ? persistedEdgeCount : "—"}
                   </p>
                   <p className="mt-1 text-xs opacity-65">
-                    persisted edge(s) across {graphNodes.length} node(s)
+                    {graphSource
+                      ? `${graphSource === "database" ? "saved" : "snapshot"} edge(s) across ${graphNodes.length} node(s)`
+                      : "Graph metadata not loaded"}
                   </p>
                 </div>
 
@@ -1349,13 +1372,32 @@ export default function PhotoGraphAdminClient() {
             </ControlLabel>
           </div>
 
-          {pendingUpload && (
+          {recoveryError ? (
+            <p role="alert" className="mt-4 text-sm text-danger">
+              {recoveryError}
+            </p>
+          ) : recoveryReady ? (
+            <div role="status" className="mt-4 space-y-2 text-sm leading-6">
+              <p>
+                {pendingUpload
+                  ? `Recovery metadata for ${pendingUpload.uploads.length} image(s) retained in this browser. ${pendingUpload.phase === "registering" ? "Registration was started." : pendingUpload.phase === "uploading" ? "Upload was in progress when saved." : "Upload phase was not recorded."} Saved intent does not confirm publication.`
+                  : "No pending upload recorded in this browser."}
+              </p>
+              {pendingUpload && (
+                <p>
+                  Retry registration after a reload or lost response. Files
+                  already received will not be uploaded again. If prompted,
+                  reselect the original missing files. Other tabs cannot
+                  register a batch while it is being uploaded.
+                </p>
+              )}
+              <p className="text-xs text-muted">
+                Server recovery journals are not queried here.
+              </p>
+            </div>
+          ) : (
             <p role="status" className="mt-4 text-sm">
-              Recovery metadata for {pendingUpload.uploads.length} image(s)
-              retained. Retry registration after a reload or lost response.
-              Files already received will not be uploaded again. If prompted,
-              reselect the original missing files. Other tabs cannot register a
-              batch while it is being uploaded.
+              Reading this browser&apos;s upload recovery metadata…
             </p>
           )}
 
@@ -1428,10 +1470,16 @@ export default function PhotoGraphAdminClient() {
           )}
         </section>
 
-        <section className="mt-6 border border-ink p-4">
+        <section
+          aria-labelledby="manage-photos-heading"
+          aria-busy={loadingGraphNodes}
+          className="mt-6 border border-ink p-4"
+        >
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-sm font-semibold">Manage Photos</h2>
-            <div className="flex items-center gap-2 text-xs">
+            <h2 id="manage-photos-heading" className="text-sm font-semibold">
+              Manage Photos
+            </h2>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="opacity-70">
                 {graphNodes.length} total node(s)
               </span>
@@ -1466,6 +1514,23 @@ export default function PhotoGraphAdminClient() {
             </div>
           </div>
 
+          <p className="mt-3 text-xs leading-5 text-muted">
+            {graphSource === "database"
+              ? "Last loaded database graph."
+              : graphSource === "static"
+                ? "Static fallback, not the full live catalogue."
+                : "Graph metadata has not loaded."}{" "}
+            Connections below describe this snapshot, not the unsaved preview.
+            Original availability and usage outside Photo Graph are not checked.
+          </p>
+          {graphLoadError && (
+            <p role="alert" className="mt-3 text-sm text-danger">
+              Graph refresh failed: {graphLoadError}{" "}
+              {graphSource ? "Previous metadata is still shown. " : ""}
+              Writes are disabled. Refresh to retry.
+            </p>
+          )}
+
           {r2DiagnosticMessage && (
             <p role="status" className="mt-3 text-xs">
               {r2DiagnosticMessage}
@@ -1475,6 +1540,7 @@ export default function PhotoGraphAdminClient() {
           <div className="mt-3">
             <input
               type="text"
+              aria-label="Filter photos by node ID or storage path"
               value={manageQuery}
               onChange={(event) => setManageQuery(event.target.value)}
               placeholder="Filter by node ID or storage path..."
@@ -1482,13 +1548,24 @@ export default function PhotoGraphAdminClient() {
             />
           </div>
 
-          <div className="mt-3 max-h-64 overflow-y-auto border border-ink p-2 text-xs">
+          <div className="mt-3 max-h-[32rem] overflow-y-auto border border-ink p-2 text-xs sm:max-h-96">
             {filteredGraphNodes.length === 0 ? (
-              <p className="p-2 opacity-70">No nodes match your filter.</p>
+              <p className="p-2 text-muted">
+                {loadingGraphNodes
+                  ? "Loading graph metadata…"
+                  : graphLoadError && !graphSource
+                    ? "Photo metadata is unavailable. Refresh to retry."
+                    : graphNodes.length === 0
+                      ? "No photos in the loaded graph."
+                      : "No nodes match your filter."}
+              </p>
             ) : (
               <ul className="space-y-1">
                 {filteredGraphNodes.map((node) => {
                   const isDeleting = deletingNodeId === node.id;
+                  const connectionIds = nodeConnectionIds(node);
+                  const connectionLabel =
+                    connectionIds.length === 1 ? "connection" : "connections";
                   return (
                     <li
                       key={node.id}
@@ -1515,8 +1592,7 @@ export default function PhotoGraphAdminClient() {
                                 ID {node.id}
                               </span>{" "}
                               <span className="opacity-70">
-                                ({Object.keys(node.correlations ?? {}).length}{" "}
-                                edges)
+                                ({connectionIds.length} {connectionLabel})
                               </span>
                             </div>
                             {node.storagePath && (
@@ -1542,6 +1618,62 @@ export default function PhotoGraphAdminClient() {
                           {isDeleting ? "Deleting..." : "Delete"}
                         </ControlButton>
                       </div>
+                      <details className="border-t border-ink">
+                        <summary className="min-h-9 cursor-pointer py-2 font-medium focus-visible:outline-2 focus-visible:outline-ink">
+                          Usage &amp; source for node {node.id}
+                        </summary>
+                        <dl className="grid gap-3 py-2 text-xs leading-5 sm:grid-cols-2">
+                          <div>
+                            <dt className="font-medium">Source reference</dt>
+                            <dd className="text-muted">
+                              {node.storagePath
+                                ? node.storageProvider === "r2"
+                                  ? "R2 original"
+                                  : "Supabase original (legacy provider default)"
+                                : node.url
+                                  ? "External URL"
+                                  : "No source recorded"}
+                            </dd>
+                            {!node.storagePath && node.url && (
+                              <dd className="font-mono break-all text-muted">
+                                {node.url}
+                              </dd>
+                            )}
+                          </div>
+                          <div>
+                            <dt className="font-medium">Graph visibility</dt>
+                            <dd className="text-muted">
+                              {graphSource === "database"
+                                ? "Included in the public database graph."
+                                : "Included in the static fallback; live catalogue membership unconfirmed."}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="font-medium">Graph relationships</dt>
+                            <dd className="break-words text-muted">
+                              {connectionIds.length
+                                ? `${connectionIds.length} ${connectionLabel} · node IDs ${connectionIds.join(", ")}`
+                                : "No connections in this snapshot."}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="font-medium">Processing metadata</dt>
+                            <dd className="text-muted">
+                              {node.feature
+                                ? "Mean colour recorded."
+                                : "Mean colour not recorded."}{" "}
+                              {node.feature?.colorV1
+                                ? `Oklab v${node.feature.colorV1.version} recorded.`
+                                : "Oklab v1 not recorded."}
+                            </dd>
+                            <dd className="text-muted">
+                              {node.dimensions
+                                ? `${node.dimensions.width} × ${node.dimensions.height} px`
+                                : "Dimensions not recorded."}
+                            </dd>
+                          </div>
+                        </dl>
+                      </details>
                     </li>
                   );
                 })}

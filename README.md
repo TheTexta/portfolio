@@ -9,7 +9,8 @@ photography, design and creative-technology projects.
 - Seven MDX engineering write-ups, with version-scoped evidence and local
   interactive examples.
 - Photo Graph: colour-based photograph browsing in 2D, an optional standalone 3D
-  view, keyboard browsing, and authenticated administration with recoverable uploads.
+  view, keyboard browsing, and authenticated administration with recoverable uploads
+  and per-photo source, visibility and graph-relationship summaries.
 - Grailed Plus product page and recorded comparison demo; downloadable CV variants.
 
 ## Run locally

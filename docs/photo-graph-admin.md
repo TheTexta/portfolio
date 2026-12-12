@@ -111,6 +111,18 @@ outside the explicitly migrated static snapshot.
 
 ## Inspection and command safety
 
+In **Manage Photos**, expand **Usage & source** for a node's provider/source
+reference, graph visibility, connected node IDs, recorded colour features and
+dimensions. These describe the last loaded graph, not unsaved model previews or
+verified original availability. The static fallback is labelled separately; it
+does not confirm membership in the live catalogue. Usage outside Photo Graph is
+not tracked by this view. Failed refreshes retain previous metadata with an
+inline error and disable writes until a successful refresh.
+
+The upload area also distinguishes this browser's saved upload/registration
+phase from confirmed publication. It does not query server recovery journals,
+and absence of a local recovery record does not prove server work has finished.
+
 Start infrastructure investigation with `npm run photo-graph:doctor`. It contacts
 the configured services via HTTP GET/HEAD plus a database TCP reachability probe.
 It samples provider-qualified original/WebP delivery and discovers RPCs through
