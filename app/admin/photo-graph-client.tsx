@@ -1082,7 +1082,11 @@ export default function PhotoGraphAdminClient({
       }
     >
       <main className="cms-body pg-admin">
-        <h1 className="cms-heading" ref={heading} tabIndex={-1}>
+        <h1
+          className={activeSection === "photos" ? "sr-only" : "cms-heading"}
+          ref={heading}
+          tabIndex={-1}
+        >
           {activeSection === "uploads"
             ? "Uploads"
             : activeSection === "photos"
