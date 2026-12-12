@@ -42,7 +42,7 @@ export function useProjectBrowserNavigation({
   );
   const [touchInfoKey, setTouchInfoKey] = useState<string | null>(null);
   const [mobileExpandedKey, setMobileExpandedKey] = useState<string | null>(
-    `mobile-table-${projectCatalog[0].id}-0`,
+    null,
   );
   const galleryRef = useRef<HTMLDivElement>(null);
   const activeViewTransitionRef = useRef<ViewTransition | null>(null);

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { projectCatalog } from "../../app/components/projects/project-catalog";
 
 test.beforeEach(async ({ context }) => {
@@ -241,12 +241,7 @@ test("framed write-up titles stay readable on mobile and share larger-screen sca
       lineHeight: getComputedStyle(title).lineHeight,
     }));
     homepageSizes.set(width, homeType.fontSize);
-    expect(
-      Math.abs(
-        parseFloat(homeType.lineHeight) -
-          parseFloat(homeType.fontSize) * 0.7705,
-      ),
-    ).toBeLessThan(0.02);
+    expect(homeType.lineHeight).toBe(homeType.fontSize);
   }
   for (const project of projectCatalog.filter(
     (project) => project.writeUpHref,
@@ -277,23 +272,21 @@ test("framed write-up titles stay readable on mobile and share larger-screen sca
           };
         });
       expect(dimensions, `${project.title} at ${width}px`).toMatchObject({
-        fontSize: width < 640 ? "36px" : homepageSizes.get(width),
+        fontSize: homepageSizes.get(width),
         fitsText: true,
         fitsFrame: true,
         pageOverflows: false,
       });
       expect(dimensions.centreOffset).toBeLessThan(1);
-      expect(parseFloat(dimensions.lineHeight)).toBeCloseTo(
-        parseFloat(dimensions.fontSize) * 0.7705,
-        1,
-      );
+      expect(dimensions.lineHeight).toBe(dimensions.fontSize);
       if (project.id === "portfolio-design") {
         const example = page.getByRole("figure", {
           name: "Portfolio frame example",
         });
-        await expect(
-          example.getByText("Dexter Young", { exact: true }),
-        ).toHaveCSS("font-size", width < 1024 ? "72px" : "96px");
+        await expect(example.locator(".framed-title")).toHaveCSS(
+          "font-size",
+          homepageSizes.get(width)!,
+        );
       }
     }
   }
@@ -304,17 +297,54 @@ for (const colorScheme of ["light", "dark"] as const) {
     page,
   }, info) => {
     await page.emulateMedia({ colorScheme });
+    const expectRing = async (target: Locator) => {
+      await expect(target).toHaveCSS("outline-style", "solid");
+      await expect(target).toHaveCSS("outline-width", "1px");
+      await expect(target).toHaveCSS("outline-offset", "3px");
+      await expect(target).toHaveCSS(
+        "outline-color",
+        colorScheme === "dark" ? "rgb(235, 235, 235)" : "rgb(0, 0, 0)",
+      );
+      const bounds = (await target.boundingBox())!;
+      expect(bounds.y - 4).toBeGreaterThanOrEqual(0);
+      expect(bounds.y + bounds.height + 4).toBeLessThan(31);
+    };
     for (const path of ["/", "/write-ups/photo-graph"]) {
       await page.goto(path);
-      const brand = page.locator("header nav a").first();
-      await brand.focus();
-      await expect(brand).toHaveCSS("outline-style", "solid");
-      await expect(brand).toHaveCSS("outline-width", "2px");
+      const nav = page.locator("main > header > nav");
+      await page.keyboard.press("Tab");
+      const brand = nav.getByRole("link").first();
+      await expect(brand).toBeFocused();
+      await expectRing(brand);
       if (info.project.name === "desktop") {
-        const breadcrumb = page.locator('[aria-label="Directory"] a').first();
-        await breadcrumb.focus();
-        await expect(breadcrumb).toHaveCSS("outline-style", "solid");
-        await expect(breadcrumb).toHaveCSS("outline-width", "2px");
+        if (path === "/") {
+          await page.locator("#about").scrollIntoViewIfNeeded();
+        }
+        const directory = nav.locator('[aria-label="Directory"]');
+        await expect(directory.getByRole("link").first()).toBeVisible();
+        for (const segment of await directory.getByRole("link").all()) {
+          await page.keyboard.press("Tab");
+          await expect(segment).toBeFocused();
+          await expectRing(directory);
+          await expect
+            .poll(() =>
+              segment.evaluate((el) => getComputedStyle(el, "::after").opacity),
+            )
+            .toBe("1");
+        }
+      }
+      await page.keyboard.press("Tab");
+      const section = nav.getByRole("link", {
+        name: path === "/" ? "About" : "Index",
+        exact: true,
+      });
+      await expect(section).toBeFocused();
+      await expectRing(section);
+      if (info.project.name === "desktop" || path !== "/") {
+        await page.keyboard.press("Tab");
+        const theme = nav.getByRole("checkbox");
+        await expect(theme).toBeFocused();
+        await expectRing(theme.locator(".."));
       }
     }
   });

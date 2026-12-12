@@ -99,6 +99,8 @@ test("source, visibility and relationships use loaded metadata, not preview sett
     route.fulfill({ json: graph }),
   );
   await page.goto("/admin");
+  await page.getByRole("link", { name: "Graph preview" }).click();
+  await expect(page.getByText("Server Preview Graph")).toBeInViewport();
   const manage = page.getByRole("region", { name: "Manage Photos" });
   const first = summaryFor(page, "10");
   await first.locator("summary").focus();

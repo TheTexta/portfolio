@@ -1,4 +1,7 @@
 .cms.dy-admin {
+  --cms-gutter: 1.25rem;
+  --cms-rule: var(--cms-ink);
+  --cms-muted: light-dark(#656565, #ababab);
   --color-canvas: var(--cms-canvas);
   --color-surface: var(--cms-surface);
   --color-ink: var(--cms-ink);
@@ -9,7 +12,7 @@
   --canvas-rgb: 255 255 255;
   --ink-rgb: 0 0 0;
   --surface-rgb: 233 233 233;
-  --muted-rgb: 88 88 88;
+  --muted-rgb: 101 101 101;
   --danger-rgb: 169 19 19;
   --action-hover-rgb: 66 66 66;
   --success-rgb: 18 97 49;
@@ -19,7 +22,7 @@
   --canvas-rgb: 0 0 0;
   --ink-rgb: 235 235 235;
   --surface-rgb: 38 38 38;
-  --muted-rgb: 186 186 186;
+  --muted-rgb: 171 171 171;
   --danger-rgb: 255 150 150;
   --action-hover-rgb: 194 194 194;
   --success-rgb: 129 227 162;
@@ -30,17 +33,141 @@
     --canvas-rgb: 0 0 0;
     --ink-rgb: 235 235 235;
     --surface-rgb: 38 38 38;
-    --muted-rgb: 186 186 186;
+    --muted-rgb: 171 171 171;
     --danger-rgb: 255 150 150;
     --action-hover-rgb: 194 194 194;
     --success-rgb: 129 227 162;
     --warning-rgb: 255 212 132;
   }
 }
-.dy-admin .cms-entry h2,
-.dy-admin .cms-body > h2 {
-  font: 600 clamp(1.375rem, 2vw, 2rem)/1.25 var(--cms-display);
-  letter-spacing: -0.025em;
+@media (width >= 40rem) {
+  .cms.dy-admin {
+    --cms-gutter: 2rem;
+  }
+}
+@media (width >= 64rem) {
+  .cms.dy-admin {
+    --cms-gutter: 3rem;
+  }
+}
+
+/* The full-width rule and ticks in the account slot anchor to this row. */
+.dy-admin .cms-masthead {
+  width: 100%;
+  padding: 0;
+}
+.dy-admin .cms-masthead > .cms-row {
+  position: relative;
+  min-height: 2rem;
+  padding-inline: var(--cms-gutter);
+  gap: 0 0.5rem;
+}
+.dy-admin .cms-masthead .cms-actions {
+  gap: 0 0.5rem;
+  margin-left: auto;
+}
+.dy-admin .cms-masthead :is(.cms-brand, a, button, select) {
+  font: 600 0.6875rem/1 var(--cms-text);
+  text-transform: uppercase;
+  letter-spacing: normal;
+  min-height: 1.75rem;
+  display: inline-flex;
+  align-items: center;
+}
+.dy-admin .cms-masthead select {
+  display: block;
+}
+.dy-admin .cms-masthead :is(button, a):hover {
+  text-decoration: none;
+}
+.dy-admin .cms-masthead .cms-actions :is(a, button, select) {
+  min-height: 18px;
+}
+.dy-admin .cms-masthead .cms-actions select {
+  min-height: 22px;
+}
+.dy-admin .cms-masthead .cms-actions :is(a, button)::before {
+  content: "";
+  position: absolute;
+  inset: -5px 0;
+}
+.dy-admin .cms-masthead :focus-visible {
+  outline: 1px solid var(--cms-ink);
+  outline-offset: 3px;
+}
+.dy-admin .cms-masthead .cms-nav {
+  margin: 1.5rem auto 0;
+  padding-inline: var(--cms-gutter);
+  width: min(100%, 96rem);
+  border: none;
+  gap: 0 0.75rem;
+}
+.dy-admin .cms-masthead .cms-nav :is(button, a) {
+  min-height: 3rem;
+}
+.dy-admin .cms-masthead [aria-current="page"] {
+  box-shadow: none;
+}
+.dy-admin .cms-masthead [aria-current="page"]::after {
+  clip-path: inset(0);
+  opacity: 1;
+}
+@media (width < 22rem) {
+  .dy-admin .cms-masthead :is(.cms-row, .cms-actions, .cms-nav) {
+    column-gap: 0.375rem;
+  }
+}
+@media (width >= 40rem) {
+  .dy-admin .cms-masthead :is(.cms-actions, .cms-nav) {
+    column-gap: 1.25rem;
+  }
+}
+.dy-admin .cms-body {
+  padding-block: 1.5rem 5rem;
+}
+.dy-admin .ops-body,
+.dy-admin .cms-masthead:has(+ .ops-body) .cms-nav {
+  max-width: calc(57rem + 2 * var(--cms-gutter));
+}
+.dy-admin .cms-title {
+  font: 300 var(--medium-text-size)/1 var(--cms-display);
+  letter-spacing: normal;
+}
+.dy-admin .admin-heading::before {
+  content: "";
+  height: 1px;
+  flex: 1;
+  order: 1;
+  background: var(--cms-ink);
+}
+.dy-admin .admin-heading .cms-action {
+  order: 2;
+}
+.dy-admin .cms-body h2 {
+  font: 600 1.5rem/1.25 var(--cms-text);
+  letter-spacing: normal;
+}
+.dy-admin .cms-note {
+  line-height: 1.5rem;
+  text-wrap: pretty;
+}
+.dy-admin .cms-action,
+.dy-admin .cms-body button,
+.dy-admin .cms-body label {
+  letter-spacing: normal;
+}
+.dy-admin .cms-action {
+  min-height: 3rem;
+  font-weight: 600;
+}
+.dy-admin .admin-label,
+.dy-admin .cms-field > span {
+  font: 600 0.75rem/1.333 var(--cms-text);
+  text-transform: uppercase;
+  color: var(--cms-ink);
+}
+.dy-admin .ops-body .cms-note + .cms-entry {
+  border-top: 1px solid var(--cms-ink);
 }
 .dy-admin .ops-readings {
   display: grid;
@@ -48,11 +175,14 @@
   gap: 1rem;
   padding-block: 0.75rem;
 }
+@media (width < 40rem) {
+  .dy-admin .ops-readings {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  }
+}
 .dy-admin .ops-readings dt,
 .dy-admin .ops-status {
-  font-size: 0.75rem;
-  font-weight: 650;
-  letter-spacing: 0.08em;
+  font: 500 0.625rem/1 var(--cms-text);
   text-transform: uppercase;
 }
 .dy-admin .ops-readings dt {
@@ -70,6 +200,9 @@
 }
 .dy-admin .ops-form label {
   width: min(100%, 25rem);
+}
+.dy-admin .ops-form .cms-field input {
+  min-height: 3rem;
 }
 .dy-admin .cms-body > section {
   scroll-margin-top: 1rem;

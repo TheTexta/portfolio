@@ -17,7 +17,7 @@ import {
 
 function Lead({ children }: { children: ReactNode }) {
   return (
-    <p data-write-up-lead className="mt-4 mb-0 text-muted">
+    <p data-write-up-lead className="mt-4 mb-0">
       {children}
     </p>
   );

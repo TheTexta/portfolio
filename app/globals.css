@@ -16,18 +16,24 @@
   --success-rgb: 21 128 61;
   --small-text-size: 14px;
   --medium-text-size: 40px;
-  --large-text-size: 96px;
+  --large-text-size: 6rem;
   --motion-fast: 140ms;
   --motion-state: 240ms;
   --motion-layout: 450ms;
   --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-@media (max-width: 639px) {
+@media (width < 64rem) {
   :root {
-    --small-text-size: 8px;
+    --large-text-size: 4.5rem;
+  }
+}
+
+@media (width < 40rem) {
+  :root {
+    --small-text-size: 11px;
     --medium-text-size: 24px;
-    --large-text-size: 36px;
+    --large-text-size: min(14.36vw, 3.5rem);
   }
 }
 
@@ -112,12 +118,65 @@ html.dark {
 }
 
 @layer components {
-  .header-link {
+  .framed-title {
+    @apply grid min-h-20.5 place-items-center px-2 text-center font-display leading-none font-bold text-balance sm:min-h-28.5;
+    font-size: var(--large-text-size);
+  }
+
+  .framed-title > span {
+    min-width: 0;
+    text-box: trim-both cap alphabetic;
+  }
+
+  @supports (-webkit-text-stroke: 1px currentColor) {
+    .outlined-name {
+      -webkit-text-stroke: 1px currentColor;
+      -webkit-text-fill-color: transparent;
+    }
+  }
+
+  .toggle-control {
+    min-height: 2rem;
+  }
+
+  .toggle-control:has(:focus-visible) {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+  }
+
+  /* Keep the 18px focus frame clear of the masthead rule and ticks.
+     Extend the pointer target without enlarging the outline. */
+  .header-link,
+  header nav .toggle-control {
+    position: relative;
+    min-height: 18px;
+  }
+
+  .header-link::before,
+  header nav .toggle-control::before {
+    content: "";
+    position: absolute;
+    inset: -5px 0;
+  }
+
+  .header-link:focus-visible,
+  header nav .toggle-control:has(:focus-visible),
+  .header-directory:has(:focus-visible) {
+    outline: 1px solid currentColor;
+    outline-offset: 3px;
+  }
+
+  /* Frame the path including its slashes; underline the active segment. */
+  .header-directory .header-link:focus-visible {
+    outline: none;
+  }
+
+  :is(.header-link, .dy-admin .cms-masthead :is(a, button)) {
     position: relative;
     text-decoration: none;
   }
 
-  .header-link::after {
+  :is(.header-link, .dy-admin .cms-masthead :is(a, button))::after {
     content: "";
     position: absolute;
     inset-inline: 0;
@@ -134,12 +193,15 @@ html.dark {
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .header-link::after {
+    :is(.header-link, .dy-admin .cms-masthead :is(a, button))::after {
       transition: none;
     }
   }
 
-  .header-link:is(:hover, :focus-visible)::after {
+  :is(.header-link, .dy-admin .cms-masthead :is(a, button)):is(
+      :hover,
+      :focus-visible
+    )::after {
     clip-path: inset(0);
     opacity: 1;
   }

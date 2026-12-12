@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Fragment, type ComponentProps, type ReactNode } from "react";
+import { type ComponentProps, type ReactNode } from "react";
 
 import {
   getProjectReturnHref,
@@ -10,7 +10,6 @@ import {
 import WriteUpContents from "./write-up-contents";
 import {
   BorderContainer,
-  BORDER_CONTAINER_TEXT_SCALE_CLASS,
   EDITORIAL_GUTTER_CLASS,
 } from "@/app/components/ui/editorial";
 import { cn } from "@/lib/cn";
@@ -92,7 +91,7 @@ export function WriteUpBody({ children }: { children: ReactNode }) {
       className={cn(
         "flow-root [&>:last-child]:mb-0",
         "[&_[data-write-up-heading]]:scroll-mt-20 [&_[data-write-up-heading]]:outline-none",
-        "[&>h2]:mt-12 [&>h2]:mb-5 [&>h2]:text-2xl [&>h2]:leading-tight [&>h2]:font-semibold [&>h2]:text-balance",
+        "[&>h2]:mt-12 [&>h2]:mb-5 [&>h2]:font-sans [&>h2]:text-2xl [&>h2]:leading-tight [&>h2]:font-semibold [&>h2]:text-balance",
         "[&>h3]:mt-8 [&>h3]:mb-3 [&>h3]:text-lg [&>h3]:leading-[1.4] [&>h3]:font-semibold",
         "[&_li+li]:mt-2 [&_ol]:list-decimal [&_ol]:ps-5 [&_ul]:list-disc [&_ul]:ps-5 [&>ol]:my-5 [&>p:not([data-write-up-lead])]:my-5 [&>ul]:my-5",
         "[&>:not([data-write-up-preview])_a]:underline [&>:not([data-write-up-preview])_a]:underline-offset-[0.2em]",
@@ -111,26 +110,15 @@ export function WriteUpTitle({
   return (
     <BorderContainer
       data-write-up-title
-      centerWidth="calc(100% - clamp(2rem, 8vw, 5.5rem))"
-      className="h-auto min-h-[17rem] grid-rows-[minmax(3.75rem,1fr)_auto_minmax(3.75rem,1fr)] py-8 sm:min-h-[20.625rem] sm:py-12"
+      centerWidth="min(36.5rem, calc(100% - 1.125rem))"
+      className="h-auto grid-rows-[minmax(2.875rem,1fr)_auto_minmax(2.875rem,1fr)] sm:grid-rows-[minmax(3.75rem,1fr)_auto_minmax(3.75rem,1fr)] sm:py-12"
     >
       <h1
         {...props}
         id="write-up-title"
-        className={cn(
-          BORDER_CONTAINER_TEXT_SCALE_CLASS,
-          "m-0 px-4 py-5 text-center font-display leading-[0.7705] font-semibold tracking-[-0.04586em] text-balance max-sm:text-4xl",
-          className,
-        )}
+        className={cn("framed-title py-[0.23em]", className)}
       >
-        {typeof children === "string"
-          ? children.split(" ").map((word, index) => (
-              <Fragment key={index}>
-                {index > 0 ? " " : null}
-                <span className="whitespace-nowrap">{word}</span>
-              </Fragment>
-            ))
-          : children}
+        <span>{children}</span>
       </h1>
     </BorderContainer>
   );
@@ -140,7 +128,7 @@ export function WriteUpProjectMeta({ children }: { children: ReactNode }) {
   return (
     <div
       data-write-up-meta
-      className="flex flex-wrap items-center justify-between gap-x-8 gap-y-1 py-3 [&>nav]:flex [&>nav]:flex-wrap [&>nav]:gap-x-5 [&>nav]:gap-y-2 [&>nav]:text-sm [&>nav]:leading-[1.8]"
+      className="flex flex-wrap items-center justify-between gap-x-8 gap-y-1 py-3 [&>nav]:flex [&>nav]:flex-wrap [&>nav]:gap-x-5 [&>nav]:gap-y-2 [&>nav]:text-sm [&>nav]:leading-5"
     >
       {children}
     </div>
@@ -198,7 +186,7 @@ export function WriteUpProjectDetails({
   return (
     <dl
       aria-label="Project details"
-      className="flex flex-wrap gap-x-3 gap-y-2 text-sm leading-5 text-muted sm:gap-x-0"
+      className="flex flex-wrap gap-y-2 text-sm leading-5 text-muted"
     >
       {[
         ["Period", project.date],
@@ -207,13 +195,10 @@ export function WriteUpProjectDetails({
       ].map(([label, value], index) => (
         <div
           key={label}
-          className={cn("flex min-w-0 items-start", index > 0 && "sm:ml-3")}
+          className={cn("flex min-w-0 items-start", index > 0 && "ml-2")}
         >
           {index > 0 ? (
-            <span
-              aria-hidden
-              className="relative mr-3 hidden h-5 w-px shrink-0 sm:block"
-            >
+            <span aria-hidden className="relative mr-2 h-5 w-px shrink-0">
               <Image
                 src="/projects/write-up/detail-separator.svg"
                 alt=""

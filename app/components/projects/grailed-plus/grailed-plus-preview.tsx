@@ -51,17 +51,19 @@ export default function GrailedPlusPreview({
         <Link
           aria-label="Open the full Grailed Plus site"
           href={PROJECT_ROUTES.grailedPlus}
-          className="flex h-full min-h-64 flex-col justify-between gap-10 p-5 sm:p-8"
+          className="flex h-full flex-col justify-between gap-2 overflow-y-auto p-3 hover:no-underline sm:p-5"
         >
           <div>
-            <Eyebrow className="text-muted">Grailed Plus</Eyebrow>
+            <Eyebrow className="font-normal tracking-normal text-muted">
+              Grailed Plus
+            </Eyebrow>
             <h2
               id="grailed-plus-preview-title"
-              className="mt-5 max-w-sm text-4xl leading-[0.9] font-bold tracking-[-0.045em]"
+              className="mt-2 max-w-sm text-2xl leading-none font-light sm:text-3xl"
             >
               Desktop experience.
             </h2>
-            <p className="mt-5 max-w-sm text-sm leading-6 text-muted">
+            <p className="mt-2 max-w-sm text-xs leading-4 text-muted sm:text-sm">
               This preview uses sample listings and is designed for a wider
               screen.
             </p>
@@ -69,7 +71,7 @@ export default function GrailedPlusPreview({
           <span
             className={cn(
               actionStyles({ size: "lg", variant: "primary" }),
-              "w-full sm:w-fit",
+              "w-full shrink-0 tracking-normal sm:w-fit",
             )}
           >
             Open Grailed Plus

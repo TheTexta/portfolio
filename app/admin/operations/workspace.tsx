@@ -1,13 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  Action,
-  Field,
-  Notice,
-  Review,
-  Workspace,
-} from "@/lib/shared-cms/react";
+import { Action, Field, Notice, Review } from "@/lib/shared-cms/react";
+import AdminWorkspace from "../admin-workspace";
 import {
   projects,
   projectKeys,
@@ -202,34 +197,38 @@ export default function Operations({ graph }: { graph: boolean }) {
     }
   }
   return (
-    <Workspace
-      title="Dexter Young"
-      className="dy-admin"
+    <AdminWorkspace
       account={
+        <button type="button" disabled={busy} onClick={() => void logout()}>
+          Log out
+        </button>
+      }
+      navigation={
         <>
-          {graph && <a href="/admin">Photo Graph</a>}
-          <button type="button" disabled={busy} onClick={() => void logout()}>
-            Log out
-          </button>
+          {sections.map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              disabled={busy}
+              aria-current={tab === section ? "page" : undefined}
+              onClick={() => {
+                setSection(tab);
+                setMessage("");
+              }}
+            >
+              {tab}
+            </button>
+          ))}
+          {graph && (
+            <a href="/admin" className="ml-auto">
+              Photo Graph
+            </a>
+          )}
         </>
       }
-      navigation={sections.map((tab) => (
-        <button
-          key={tab}
-          type="button"
-          disabled={busy}
-          aria-current={tab === section ? "page" : undefined}
-          onClick={() => {
-            setSection(tab);
-            setMessage("");
-          }}
-        >
-          {tab}
-        </button>
-      ))}
     >
-      <main className="cms-body">
-        <div className="cms-row">
+      <main className="cms-body ops-body">
+        <div className="cms-row admin-heading">
           <h1 className="cms-title">{section}</h1>
           <Action disabled={locked} onClick={() => void refresh()}>
             {loading ? "Refreshing…" : "Refresh"}
@@ -397,6 +396,6 @@ export default function Operations({ graph }: { graph: boolean }) {
           </Review>
         )}
       </main>
-    </Workspace>
+    </AdminWorkspace>
   );
 }

@@ -245,9 +245,7 @@ test("rapid section changes cancel stale text and keep complete accessible link 
   await expect(
     directory.getByRole("link", { name: "contact", exact: true }),
   ).toBeFocused();
-  await expect(
-    directory.getByRole("link", { name: "contact", exact: true }),
-  ).toHaveCSS("outline-style", "solid");
+  await expect(directory).toHaveCSS("outline-style", "solid");
 });
 
 test("the same navbar and directory carry the visitor from projects into a write-up and back", async ({

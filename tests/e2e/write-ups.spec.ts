@@ -57,7 +57,7 @@ test.beforeEach(async ({ context }) => {
 });
 
 const writeUps = [
-  { path: "/write-ups/elliot-mairet", title: "Elliot Mairet", figures: 3 },
+  { path: "/write-ups/elliot-mairet", title: "Elliot Mairet", figures: 2 },
   { path: "/write-ups/bur1alrites", title: "bur1alrites", figures: 4 },
 ];
 
@@ -80,10 +80,10 @@ for (const { path, title, figures } of writeUps) {
       size: parseFloat(getComputedStyle(title).fontSize),
       lineHeight: parseFloat(getComputedStyle(title).lineHeight),
     }));
-    expect(typography.lineHeight).toBeCloseTo(typography.size * 0.7705, 1);
+    expect(typography.lineHeight).toBeCloseTo(typography.size, 1);
     await expect(article.locator("[data-write-up-meta] nav")).toHaveCSS(
       "line-height",
-      "25.2px",
+      "20px",
     );
     await expect(article.locator("[data-write-up-lead]")).toHaveCSS(
       "margin-top",

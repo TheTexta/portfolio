@@ -33,8 +33,14 @@ test("owner reviews a project grant, cancels without writing and confirms once",
     "must-never-reach-browser",
   );
   await expect(page.getByText("stale", { exact: true })).toBeVisible();
+  const masthead = page.getByRole("banner");
+  const ticks = masthead.locator("[data-header-gutter-ticks]");
+  await page.evaluate(() => document.fonts.ready);
+  await expect(ticks).toHaveCSS("top", "28px");
+  await expect(ticks).toHaveCSS("height", "28px");
   await page.getByLabel("Appearance").selectOption("dark");
   await expect(page.locator(".cms")).toHaveAttribute("data-cms-theme", "dark");
+  await expect(ticks).toHaveCSS("border-left-color", "rgb(235, 235, 235)");
   await page.getByRole("button", { name: "Access", exact: true }).click();
   await page.getByLabel(/existing supabase user id/i).fill(member);
   const review = page.getByRole("button", { name: "Review grant" });
@@ -44,6 +50,9 @@ test("owner reviews a project grant, cancels without writing and confirms once",
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(changes).toEqual([]);
   await page.setViewportSize({ width: 320, height: 740 });
+  await expect(ticks).toHaveCSS("top", "28px");
+  await expect(ticks).toHaveCSS("left", "20px");
+  await expect(masthead.getByRole("navigation")).toHaveCSS("height", "48px");
   await page.addStyleTag({ content: "html{font-size:200% !important}" });
   await review.click();
   await expect(page.getByRole("dialog")).toContainText(member);

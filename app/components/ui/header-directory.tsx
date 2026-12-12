@@ -74,7 +74,10 @@ export default function HeaderDirectory({
   }
 
   return (
-    <span aria-label="Directory" className="inline-block">
+    <span
+      aria-label="Directory"
+      className="header-directory inline-flex min-h-4.5 items-center"
+    >
       {directorySegments.length > 0 && renderText("/", 0)}
       {directorySegments.map((segment, index) => {
         const SegmentLink =
@@ -83,11 +86,14 @@ export default function HeaderDirectory({
             ? "a"
             : Link;
         return (
-          <span key={`${segment.label}-${segment.href}`}>
+          <span
+            key={`${segment.label}-${segment.href}`}
+            className="inline-flex items-center"
+          >
             <SegmentLink
               href={segment.href}
               aria-label={segment.label}
-              className="header-link inline-block"
+              className="header-link inline-flex items-center"
             >
               {renderText(segment.label, characterOffsets[index])}
             </SegmentLink>

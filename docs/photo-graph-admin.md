@@ -39,7 +39,14 @@ an isolated local Auth stub, not production. See [development](development.md#te
 ## Owner operations
 
 The UI is pinned in `lib/shared-cms/release.json` from `dextery-infrastructure/cms`.
-Use Graph preview, Uploads and Photos to jump within the same editor. Check
+`app/admin/admin-workspace.tsx` and `app/admin/workspace.css` adapt that release
+to the portfolio header, rules and typography for sign-in, Photo Graph and
+Operations. The System, Light and Dark appearance setting applies to the
+workspace and graph preview independently of the public portfolio.
+
+Use Graph preview, Uploads and Photos to jump within the same editor. The
+preview sits above the model controls on narrow screens and stays beside them
+on wide screens. Check
 pending recovery before choosing another batch. Delete review lists connected
 photos and does not remove them. Escape cancels before submission.
 

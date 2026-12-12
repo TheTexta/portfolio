@@ -18,7 +18,8 @@ import {
   GRAPH_CONTROL_SLIDERS,
 } from "@/app/components/projects/photo-graph/config";
 import { ControlButton, ControlLabel } from "@/app/components/ui/control";
-import { Action, Review, Transfer, Workspace } from "@/lib/shared-cms/react";
+import { Action, Review, Transfer } from "@/lib/shared-cms/react";
+import AdminWorkspace from "./admin-workspace";
 import type {
   AdminPhotoGraphNode,
   AdminPhotoGraphResponse,
@@ -1003,9 +1004,7 @@ export default function PhotoGraphAdminClient({
     deletingNodeId !== null;
 
   return (
-    <Workspace
-      title="Dexter Young"
-      className="dy-admin"
+    <AdminWorkspace
       navigation={
         <>
           <a href="#graph">Graph preview</a>
@@ -1014,6 +1013,7 @@ export default function PhotoGraphAdminClient({
           {operator && (
             <a
               href="/admin/operations"
+              className="ml-auto"
               target="_blank"
               rel="noopener noreferrer"
             >
@@ -1033,7 +1033,7 @@ export default function PhotoGraphAdminClient({
       }
     >
       <main className="cms-body">
-        <div className="cms-row mb-6">
+        <div className="cms-row admin-heading mb-6">
           <h1 className="cms-title">Photo Graph</h1>
           <a href="#uploads" className="cms-action" data-tone="primary">
             Add photos
@@ -1042,12 +1042,46 @@ export default function PhotoGraphAdminClient({
         <section
           id="graph"
           aria-label="Graph preview"
-          className="overflow-hidden border-y border-ink py-5"
+          className="overflow-clip border-y border-ink py-5"
         >
           <div className="grid gap-5 xl:grid-cols-[minmax(18rem,24rem)_minmax(0,1fr)]">
+            <div className="self-start overflow-hidden border border-ink bg-canvas xl:sticky xl:top-4 xl:col-start-2 xl:row-start-1">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink px-4 py-3 text-xs">
+                <div>
+                  <p className="font-medium">Server Preview Graph</p>
+                  <p className="mt-1 opacity-65">
+                    Generated from the selected model without touching the
+                    persisted public snapshot until you save.
+                  </p>
+                </div>
+                <div className="admin-label border border-ink px-3 py-1">
+                  {previewIsUpdating
+                    ? "Updating"
+                    : previewMatchesSavedDefaults &&
+                        graphControlsMatchSavedDefaults
+                      ? "Saved Default View"
+                      : "Preview Only"}
+                </div>
+              </div>
+
+              <div
+                ref={previewRoot}
+                className="h-[clamp(16rem,50svh,32rem)] xl:h-[min(42rem,70vh)] xl:min-h-[22rem]"
+              >
+                <PhotoGraphCanvas
+                  forcedDarkMode={previewDark}
+                  controls={previewGraphControls}
+                  graphUrl={previewGraphUrl}
+                  fitToCanvas
+                  showControls={false}
+                  showNavigation={false}
+                />
+              </div>
+            </div>
+
             <div className="flex flex-col gap-4">
               <div className="border border-ink bg-canvas p-4">
-                <div className="flex items-center justify-between gap-3 text-[11px] tracking-[0.22em] uppercase opacity-60">
+                <div className="admin-label flex items-center justify-between gap-3">
                   <span>Similarity Model</span>
                   <span>
                     {graphSource ??
@@ -1203,7 +1237,7 @@ export default function PhotoGraphAdminClient({
               </div>
 
               <div className="border border-ink bg-canvas p-4">
-                <div className="flex items-center justify-between gap-3 text-[11px] tracking-[0.22em] uppercase opacity-60">
+                <div className="admin-label flex items-center justify-between gap-3">
                   <span>Graph Defaults</span>
                   <span>Runtime + Collision</span>
                 </div>
@@ -1215,9 +1249,7 @@ export default function PhotoGraphAdminClient({
 
                 <div className="mt-5 space-y-4">
                   <div className="space-y-4">
-                    <div className="text-[11px] font-medium tracking-[0.18em] uppercase opacity-55">
-                      Public Runtime Controls
-                    </div>
+                    <div className="admin-label">Public Runtime Controls</div>
 
                     <label className="flex min-h-8 items-center justify-between gap-3 text-sm font-medium">
                       <span>Show connecting lines</span>
@@ -1246,9 +1278,7 @@ export default function PhotoGraphAdminClient({
                   </div>
 
                   <div className="border-t border-ink pt-4">
-                    <div className="text-[11px] font-medium tracking-[0.18em] uppercase opacity-55">
-                      Admin Collision Tuning
-                    </div>
+                    <div className="admin-label">Admin Collision Tuning</div>
                     <p className="mt-2 text-xs leading-5 opacity-60">
                       These values affect the layout solver directly and apply
                       to the public graph when you save them as defaults.
@@ -1290,11 +1320,9 @@ export default function PhotoGraphAdminClient({
                 </div>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
-                <div className="border border-ink bg-canvas p-3">
-                  <p className="text-[11px] tracking-[0.18em] uppercase opacity-55">
-                    Loaded Graph
-                  </p>
+              <div className="divide-y divide-ink border border-ink">
+                <div className="p-3">
+                  <p className="admin-label">Loaded Graph</p>
                   <p className="mt-2 text-2xl font-semibold">
                     {graphSource ? persistedEdgeCount : "—"}
                   </p>
@@ -1305,10 +1333,8 @@ export default function PhotoGraphAdminClient({
                   </p>
                 </div>
 
-                <div className="border border-ink bg-canvas p-3">
-                  <p className="text-[11px] tracking-[0.18em] uppercase opacity-55">
-                    Saved Model Defaults
-                  </p>
+                <div className="p-3">
+                  <p className="admin-label">Saved Model Defaults</p>
                   <p className="mt-2 text-sm font-medium">
                     {savedEdgeGeneration.model}
                   </p>
@@ -1318,10 +1344,8 @@ export default function PhotoGraphAdminClient({
                   </p>
                 </div>
 
-                <div className="border border-ink bg-canvas p-3">
-                  <p className="text-[11px] tracking-[0.18em] uppercase opacity-55">
-                    Saved Graph Defaults
-                  </p>
+                <div className="p-3">
+                  <p className="admin-label">Saved Graph Defaults</p>
                   <p className="mt-2 text-sm font-medium">
                     {savedGraphControls.hideConnections
                       ? "Lines hidden"
@@ -1340,10 +1364,8 @@ export default function PhotoGraphAdminClient({
                   </p>
                 </div>
 
-                <div className="border border-ink bg-canvas p-3">
-                  <p className="text-[11px] tracking-[0.18em] uppercase opacity-55">
-                    Preview Status
-                  </p>
+                <div className="p-3">
+                  <p className="admin-label">Preview Status</p>
                   <p className="mt-2 text-sm font-medium">
                     {previewStatusLabel}
                   </p>
@@ -1353,40 +1375,6 @@ export default function PhotoGraphAdminClient({
                     controls apply live.
                   </p>
                 </div>
-              </div>
-            </div>
-
-            <div className="overflow-hidden border border-ink bg-surface">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink px-4 py-3 text-xs">
-                <div>
-                  <p className="font-medium">Server Preview Graph</p>
-                  <p className="mt-1 opacity-65">
-                    Generated from the selected model without touching the
-                    persisted public snapshot until you save.
-                  </p>
-                </div>
-                <div className="border border-ink px-3 py-1 text-[11px] tracking-[0.18em] uppercase opacity-70">
-                  {previewIsUpdating
-                    ? "Updating"
-                    : previewMatchesSavedDefaults &&
-                        graphControlsMatchSavedDefaults
-                      ? "Saved Default View"
-                      : "Preview Only"}
-                </div>
-              </div>
-
-              <div
-                ref={previewRoot}
-                className="h-[min(42rem,70vh)] min-h-[22rem]"
-              >
-                <PhotoGraphCanvas
-                  forcedDarkMode={previewDark}
-                  controls={previewGraphControls}
-                  graphUrl={previewGraphUrl}
-                  fitToCanvas
-                  showControls={false}
-                  showNavigation={false}
-                />
               </div>
             </div>
           </div>
@@ -1839,6 +1827,6 @@ export default function PhotoGraphAdminClient({
           </Review>
         )}
       </main>
-    </Workspace>
+    </AdminWorkspace>
   );
 }

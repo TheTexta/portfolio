@@ -23,27 +23,35 @@ const projectTitleStyles = cva("font-display [font-synthesis:none]", {
     } satisfies Record<ProjectTitleTreatment, string | null>,
   },
   compoundVariants: [
-    { context: "rail", treatment: "bur1alrites", className: "text-[1.15rem]" },
-    { context: "rail", treatment: "photo-graph", className: "text-[1.2rem]" },
+    {
+      context: ["rail", "mobile"],
+      treatment: "grailed",
+      className: "text-xl leading-[1.375rem]",
+    },
+    {
+      context: ["rail", "mobile"],
+      treatment: "bur1alrites",
+      className: "text-[1.15rem] leading-5",
+    },
+    {
+      context: ["rail", "mobile"],
+      treatment: "photo-graph",
+      className: "text-[1.2rem] leading-5",
+    },
+    {
+      context: ["rail", "mobile"],
+      treatment: "elliot-mairet",
+      className: "text-[1.3125rem] leading-6 font-semibold tracking-[-0.025em]",
+    },
     {
       context: "rail",
       treatment: "nepo",
-      className: "text-[1.45rem] leading-[1.08]",
-    },
-    {
-      context: "mobile",
-      treatment: "bur1alrites",
-      className: "text-[1.15rem]",
-    },
-    {
-      context: "mobile",
-      treatment: "photo-graph",
-      className: "text-[1.2rem]",
+      className: "text-[1.4375rem] leading-[1.5625rem]",
     },
     {
       context: "mobile",
       treatment: "nepo",
-      className: "text-sm leading-[1.08]",
+      className: "text-sm leading-4",
     },
   ],
   defaultVariants: {

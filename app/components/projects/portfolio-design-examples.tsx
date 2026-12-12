@@ -1,11 +1,5 @@
 import ProjectBrowser from "@/app/components/projects/project-browser";
-import {
-  BorderContainer,
-  BORDER_CONTAINER_TEXT_SCALE_CLASS,
-} from "@/app/components/ui/editorial";
-import ThemeToggle from "@/app/components/ui/theme-toggle";
-import { SITE_PROFILE } from "@/lib/site-config";
-import { cn } from "@/lib/cn";
+import { BorderContainer } from "@/app/components/ui/editorial";
 import { AnimatedText } from "../ui/animated-text";
 
 export function PortfolioFrameExample() {
@@ -15,13 +9,11 @@ export function PortfolioFrameExample() {
       data-write-up-preview
       className="my-10"
     >
-      <BorderContainer className="h-auto min-h-44 grid-rows-[minmax(1.5rem,1fr)_auto_minmax(1.5rem,1fr)] sm:min-h-56">
-        <span
-          className={cn(
-            BORDER_CONTAINER_TEXT_SCALE_CLASS,
-            "block px-3 py-4 text-center font-display leading-tight font-semibold tracking-[-0.025em] text-balance sm:px-4 sm:py-5",
-          )}
-        >
+      <BorderContainer
+        centerWidth="min(36.5rem, calc(100% - 1.125rem))"
+        className="h-auto min-h-44 grid-rows-[minmax(1.5rem,1fr)_auto_minmax(1.5rem,1fr)] sm:min-h-56"
+      >
+        <span className="framed-title py-4">
           <AnimatedText speed={0.3}>Example Text</AnimatedText>
         </span>
       </BorderContainer>

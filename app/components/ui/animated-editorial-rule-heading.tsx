@@ -14,11 +14,9 @@ const editorialLineTransition = {
 export function AnimatedEditorialRuleHeading({
   children,
   className,
-  height = "contact",
 }: {
   children: ReactNode;
   className?: string;
-  height?: "contact" | "section";
 }) {
   const headingRef = useRef<HTMLDivElement>(null);
   const isInView = useInView(headingRef, { once: true, amount: 0.8 });
@@ -29,8 +27,7 @@ export function AnimatedEditorialRuleHeading({
     <div
       ref={headingRef}
       className={cn(
-        "grid w-full grid-cols-[minmax(0,1fr)_fit-content(100%)_minmax(0,1fr)] items-center gap-3 px-0 sm:px-8 lg:px-12",
-        height === "section" ? "h-[4.5rem]" : "h-[4.15625rem]",
+        "grid h-16.5 w-full grid-cols-[minmax(0,1fr)_fit-content(100%)_minmax(0,1fr)] items-center gap-3 sm:h-18 sm:px-8 lg:px-12",
         className,
       )}
     >
@@ -43,7 +40,7 @@ export function AnimatedEditorialRuleHeading({
           shouldReduceMotion ? { duration: 0 } : editorialLineTransition
         }
       />
-      <h2 className="font-display text-[length:var(--medium-text-size)] leading-[1.10075] font-semibold tracking-[-0.0963125rem]">
+      <h2 className="font-display text-[length:var(--medium-text-size)] leading-none font-light [text-box:trim-both_cap_alphabetic]">
         {children}
       </h2>
       <motion.span

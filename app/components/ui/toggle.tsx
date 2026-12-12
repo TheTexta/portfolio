@@ -20,7 +20,7 @@ export default function Toggle({
   return (
     <label
       className={cn(
-        "inline-flex min-h-8 cursor-pointer items-center gap-2 text-ink uppercase has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-ink",
+        "toggle-control inline-flex cursor-pointer items-center gap-2 text-ink uppercase has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50",
         className,
       )}
     >
@@ -34,15 +34,12 @@ export default function Toggle({
       />
       <span
         aria-hidden="true"
-        className={cn(
-          "inline-flex h-[18px] w-[34px] shrink-0 items-center border p-0.5 transition-[border-color,background-color] duration-150",
-          checked ? "border-ink bg-ink" : "border-ink bg-transparent",
-        )}
+        className="inline-flex h-[18px] w-[34px] shrink-0 items-center border border-ink p-0.5"
       >
         <span
           className={cn(
-            "block size-3 transition-transform duration-150",
-            checked ? "translate-x-[14px] bg-canvas" : "translate-x-0 bg-ink",
+            "block size-3 bg-ink transition-transform duration-150 motion-reduce:transition-none",
+            checked && "translate-x-4",
           )}
         />
       </span>

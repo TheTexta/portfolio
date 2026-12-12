@@ -8,10 +8,8 @@ import WriteUpList from "@/app/components/projects/write-up-list";
 import { projectCatalog } from "@/app/components/projects/project-catalog";
 import {
   BorderContainer,
-  BORDER_CONTAINER_TEXT_SCALE_CLASS,
   EditorialRuleHeading,
 } from "@/app/components/ui/editorial";
-import { cn } from "@/lib/cn";
 
 function HomeLinkRow({
   label,
@@ -25,13 +23,11 @@ function HomeLinkRow({
   return (
     <li className="flex min-h-12 items-center border-b border-ink last:border-b-0">
       <HomeContactLink href={href}>
-        <span className="relative z-10 min-w-0 truncate text-xs font-semibold tracking-[0.18em] uppercase sm:text-sm">
+        <span className="relative z-10 shrink-0 font-semibold uppercase">
           {label}
         </span>
         {value ? (
-          <span className="relative z-10 ml-auto truncate text-xs sm:text-sm">
-            {value}
-          </span>
+          <span className="relative z-10 ml-auto truncate">{value}</span>
         ) : null}
       </HomeContactLink>
     </li>
@@ -45,30 +41,22 @@ export default function HomePageContent() {
     <>
       <HomeSectionFocus />
 
-      <section id="landing-page" className="py-36 sm:py-20 lg:py-24">
-        <div className="space-y-12 px-5 sm:space-y-4 sm:px-8 lg:px-12">
+      <section id="landing-page" className="py-20 lg:py-24">
+        <div className="space-y-12 sm:space-y-4">
           <HomeEditorialRule>
-            <p className="text-center text-xs font-semibold tracking-[0.18em] uppercase">
-              Software development + interactive media
-            </p>
+            Software development + interactive media
           </HomeEditorialRule>
-          <div className="mx-auto w-[calc(100%-2.5rem)] max-w-200 py-12 sm:h-82.5 sm:w-[calc(100%-4rem)] lg:w-[calc(100%-6rem)] lg:max-w-225">
-            <BorderContainer className="h-auto grid-rows-[minmax(1.5rem,1fr)_auto_minmax(1.5rem,1fr)] sm:h-full">
-              <h1
-                className={cn(
-                  BORDER_CONTAINER_TEXT_SCALE_CLASS,
-                  "object-center px-2 py-4 text-center font-display leading-[0.7705] font-semibold tracking-tighter max-sm:text-[clamp(3rem,15vw,4.5rem)] lg:py-8",
-                )}
-              >
-                Dexter Young
-              </h1>
-            </BorderContainer>
-          </div>
+          <BorderContainer
+            centerWidth="min(calc(100% - 1rem), 40.5rem)"
+            className="mx-auto h-auto min-h-43.5 max-w-200 grid-rows-[minmax(2.875rem,1fr)_auto_minmax(2.875rem,1fr)] sm:min-h-82.5 sm:py-12"
+          >
+            <h1 className="framed-title outlined-name px-1 pb-3 sm:pb-5">
+              <span>Dexter Young</span>
+            </h1>
+          </BorderContainer>
           <HomeEditorialRule>
-            <p className="text-center text-xs font-semibold tracking-[0.18em] uppercase">
-              Multimedia webworks, browser extensions and interactive image
-              systems
-            </p>
+            Multimedia webworks, browser extensions and interactive image
+            systems
           </HomeEditorialRule>
         </div>
       </section>
@@ -78,14 +66,14 @@ export default function HomePageContent() {
         id="about"
         tabIndex={-1}
         aria-label="About"
-        className="scroll-mt-12 py-12 outline-none sm:pt-20 sm:pb-0 lg:pt-24"
+        className="scroll-mt-12 pt-12 outline-none sm:pt-20 lg:pt-24"
       >
         <EditorialRuleHeading>About</EditorialRuleHeading>
-        <div className="px-5 py-4 sm:px-8 sm:pt-10 lg:px-12">
-          <div className="mx-auto grid max-w-228.25 gap-8 md:grid-cols-2 md:gap-12">
+        <div className="px-5 pt-4 sm:px-8 sm:pt-10 lg:px-12">
+          <div className="mx-auto grid max-w-228 gap-8 md:grid-cols-2 md:gap-12">
             <div
               data-about-introduction
-              className="space-y-5 text-base leading-[1.8]"
+              className="space-y-5 self-start text-base leading-[1.8]"
             >
               <p>
                 I’m a software developer studying computer science at McGill,
@@ -109,20 +97,18 @@ export default function HomePageContent() {
               </p>
             </div>
 
-            <div className="flex min-w-0 flex-col md:h-0 md:min-h-full">
-              <BorderContainer
-                data-write-up-frame
-                className="h-auto grid-rows-[1.5rem_minmax(0,1fr)_1.5rem] md:h-full"
-                centerWidth="calc(100% - 2rem)"
-                topLabel={
-                  <h3 className="font-sans text-xs font-semibold tracking-[0.18em] uppercase sm:text-sm">
-                    Write ups
-                  </h3>
-                }
-              >
-                <WriteUpList projects={writeUpProjects} />
-              </BorderContainer>
-            </div>
+            <BorderContainer
+              data-write-up-frame
+              className="h-auto min-w-0 grid-rows-[1.5rem_minmax(0,1fr)_1.5rem] md:h-135"
+              centerWidth="calc(100% - 2rem)"
+              topLabel={
+                <h3 className="font-sans text-xs leading-[0.7] font-semibold uppercase [text-box:trim-both_cap_alphabetic] sm:text-sm">
+                  Write ups
+                </h3>
+              }
+            >
+              <WriteUpList projects={writeUpProjects} />
+            </BorderContainer>
           </div>
         </div>
       </section>
@@ -130,12 +116,15 @@ export default function HomePageContent() {
       <footer
         tabIndex={-1}
         id="contact"
-        className="scroll-mt-12 py-12 outline-none sm:py-20 lg:py-24"
+        className="scroll-mt-12 pt-12 pb-16 outline-none sm:py-20 lg:py-24"
       >
         <EditorialRuleHeading>Contact</EditorialRuleHeading>
-        <div className="flex justify-center px-5 py-4 sm:px-8 sm:pt-10 lg:px-12">
-          <BorderContainer className="h-60 w-full max-w-228.25 sm:h-68.25">
-            <ul className="grid grid-rows-4">
+        <div className="flex justify-center px-5 pt-4 sm:px-8 sm:pt-10 lg:px-12">
+          <BorderContainer
+            centerWidth="min(40rem, calc(100% - 4rem))"
+            className="h-60 w-full max-w-228.25 sm:h-68.25"
+          >
+            <ul className="grid h-48 grid-rows-4">
               {[
                 ["GitHub", "https://github.com/TheTexta", "@TheTexta"],
                 [

@@ -75,6 +75,9 @@ test("site header rails and inner ticks follow the shared padding and content co
     await page.goto(path);
     const header = page.locator("main > header");
     const navigation = header.locator(":scope > nav");
+    await expect(navigation).toHaveCSS("font-size", "11px");
+    await expect(navigation).toHaveCSS("font-weight", "600");
+    await expect(navigation).toHaveCSS("letter-spacing", "normal");
     const ticks = header.locator("[data-header-gutter-ticks]");
     const innerTicks = ticks.locator("[data-header-content-ticks]");
     await expect(ticks).toHaveCount(1);
@@ -129,7 +132,8 @@ test("site header rails and inner ticks follow the shared padding and content co
         expect(innerBounds.height).toBeCloseTo(12, 0);
         if (path === "/") {
           const contentBounds = (await page
-            .locator("[data-about-introduction]")
+            .locator("#contact ul")
+            .locator("..")
             .locator("..")
             .boundingBox())!;
           expect(innerBounds.x).toBeCloseTo(contentBounds.x, 0);
@@ -170,6 +174,11 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
       level: 1,
     });
     const frame = heading.locator("..").locator("..");
+    await expect(heading).toHaveCSS("-webkit-text-stroke-width", "1px");
+    await expect(heading).toHaveCSS(
+      "-webkit-text-fill-color",
+      "rgba(0, 0, 0, 0)",
+    );
     const corners = frame.locator(':scope > span[aria-hidden="true"]');
     await expect(corners).toHaveCount(4);
 
@@ -221,11 +230,33 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
           "font-size",
           width >= 1024 ? "96px" : "72px",
         );
-        expect(frameBounds.height).toBeCloseTo(234, 0);
+        expect(frameBounds.height).toBeCloseTo(330, 0);
+      } else {
+        expect(frameBounds.height).toBeCloseTo(174, 0);
       }
     }
   });
 }
+
+test("three complete project rows fit below the mobile introduction", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page.locator("h1")).toHaveCSS("font-size", "56px");
+  expect(await page.locator("h1").boundingBox()).toEqual({
+    x: 8,
+    y: 270,
+    width: 374,
+    height: 82,
+  });
+  const rows = page.locator('[data-card-key^="mobile-table-"]');
+  expect((await rows.first().boundingBox())!.y).toBe(673);
+  const third = (await rows.nth(2).boundingBox())!;
+  expect(third.y + third.height).toBe(820);
+  await expect(rows.nth(2)).toBeInViewport({ ratio: 1 });
+});
 
 test("project browsing omits per-project number labels", async ({
   page,
@@ -257,7 +288,7 @@ test("mobile project previews include their stack and short description", async 
         `#${await toggle.getAttribute("aria-controls")}`,
       );
       await expect(panel.locator("p")).toHaveText([
-        project.technologies.join(" · "),
+        project.technologies.join(" / "),
         project.summary,
       ]);
       for (const paragraph of await panel.locator("p").all()) {
@@ -347,7 +378,7 @@ test("the contact hover sweep uses the panel's white in dark mode", async ({
   );
 });
 
-test("About pairs the introduction with every write-up in a scrollable disclosure list", async ({
+test("About keeps every write-up visible on mobile and bounds the desktop list", async ({
   page,
 }, info) => {
   await page.goto("/#about");
@@ -373,6 +404,10 @@ test("About pairs the introduction with every write-up in a scrollable disclosur
   await expect(links).toHaveText(projects.map((project) => project.title));
   await expect(links.first()).toHaveCSS("justify-content", "flex-end");
   await expect(links.first()).toHaveCSS("text-align", "right");
+  await expect(links.first()).toHaveCSS("font-size", "14px");
+  await expect(links.first()).toHaveCSS("line-height", "14px");
+  await expect(links.first()).toHaveCSS("font-weight", "500");
+  await expect(links.first()).toHaveCSS("letter-spacing", "normal");
   for (const [index, project] of projects.entries()) {
     await expect(links.nth(index)).toHaveAttribute(
       "href",
@@ -389,10 +424,12 @@ test("About pairs the introduction with every write-up in a scrollable disclosur
   expect(
     Math.abs(heading.x + heading.width / 2 - list!.x - list!.width / 2),
   ).toBeLessThan(1);
-  expect(Math.abs(heading.y + heading.height / 2 - panelBounds.y)).toBeLessThan(
-    1,
+  const ruleWidth = await panel.evaluate((element) =>
+    parseFloat(getComputedStyle(element, "::after").borderTopWidth),
   );
-  await expect(panel).toHaveCSS("outline-width", "1px");
+  expect(ruleWidth).toBe(1);
+  expect(panelBounds.y - list!.y).toBeCloseTo(24, 1);
+  expect(heading.y + heading.height).toBeCloseTo(panelBounds.y + ruleWidth, 1);
   await expect(navigation).toHaveCSS("border-top-width", "0px");
   await expect(frame.locator(':scope > span[aria-hidden="true"]')).toHaveCount(
     4,
@@ -412,10 +449,11 @@ test("About pairs the introduction with every write-up in a scrollable disclosur
     expect(paragraph!.x + paragraph!.width).toBeLessThan(list!.x);
     expect(Math.abs(paragraph!.width - list!.width)).toBeLessThan(2);
     expect(Math.abs(paragraph!.y - list!.y)).toBeLessThan(2);
-    expect(Math.abs(paragraph!.height - list!.height)).toBeLessThan(2);
+    expect(list!.height).toBe(540);
   } else {
-    expect(paragraph!.y + paragraph!.height).toBeLessThan(list!.y);
-    await expect(navigation).toHaveCSS("height", "256px");
+    expect(list!.y - paragraph!.y - paragraph!.height).toBeCloseTo(32, 0);
+    expect(list!.height).toBe(390);
+    await expect(navigation).toHaveCSS("height", "342px");
     const listBounds = (await navigation.boundingBox())!;
     const contactHeading = (await page
       .getByRole("heading", { name: "Contact", exact: true })
@@ -425,11 +463,35 @@ test("About pairs the introduction with every write-up in a scrollable disclosur
     ).toBeGreaterThanOrEqual(96);
   }
   const writeUpRow = await links.first().boundingBox();
-  const contactRow = await page.locator("#contact a").first().boundingBox();
-  expect(writeUpRow!.height).toBeCloseTo(contactRow!.height, 0);
+  expect(writeUpRow!.height).toBe(48);
   await expect(links.first()).toHaveCSS("padding-top", "0px");
   await expect(links.first()).toHaveCSS("padding-bottom", "0px");
-  await expect(navigation).toHaveCSS("overflow-y", "auto");
+  await expect(navigation).toHaveCSS("padding-top", "0px");
+  await expect(navigation).toHaveCSS(
+    "overflow-y",
+    info.project.name === "desktop" ? "auto" : "visible",
+  );
+  if (info.project.name === "desktop") {
+    await expect(links.first()).toHaveCSS("padding-right", "12px");
+    await expect(navigation.getByRole("button")).toHaveCount(0);
+  } else {
+    const disclosure = navigation.getByRole("button").first();
+    const buttonBounds = (await disclosure.boundingBox())!;
+    const firstRowBounds = (await links.first().boundingBox())!;
+    const rowBounds = (await navigation.locator("li").first().boundingBox())!;
+    expect(buttonBounds.width).toBe(44);
+    expect(buttonBounds.height).toBe(48);
+    expect(firstRowBounds.x + firstRowBounds.width).toBeCloseTo(
+      rowBounds.x + rowBounds.width - 44,
+      0,
+    );
+    await expect(links.first()).toHaveCSS("padding-right", "0px");
+    expect(
+      await navigation.evaluate(
+        (element) => element.scrollHeight === element.clientHeight,
+      ),
+    ).toBe(true);
+  }
   const hasOverflow = await navigation.evaluate(
     (element) => element.scrollHeight > element.clientHeight,
   );
@@ -444,6 +506,7 @@ test("About pairs the introduction with every write-up in a scrollable disclosur
     const labelAfterScroll = (await writeUpsHeading.boundingBox())!;
     expect(labelAfterScroll.y).toBeCloseTo(labelBeforeScroll.y, 0);
   }
+  await page.keyboard.press("Tab");
   await links.last().focus();
   await expect(links.last()).toBeInViewport();
   const lastRow = navigation.locator(
@@ -474,10 +537,21 @@ test("write-up synopses expand on hover, keyboard focus and touch without losing
   const projects = projectCatalog.filter((project) => project.writeUpHref);
   const first = navigation.locator(`[data-write-up-id="${projects[0].id}"]`);
   const second = navigation.locator(`[data-write-up-id="${projects[1].id}"]`);
-  await expect(navigation.locator("svg, button")).toHaveCount(0);
+  const firstDisclosure = first.getByRole("button");
+  const secondDisclosure = second.getByRole("button");
   if (info.project.name === "mobile") {
-    await first.getByRole("link").tap();
+    await expect(navigation.getByRole("button")).toHaveCount(projects.length);
+    await firstDisclosure.tap();
+    await expect(page).toHaveURL("/#about");
+    await expect(firstDisclosure).toHaveAttribute("aria-expanded", "true");
+    await expect(firstDisclosure).toHaveAccessibleName(
+      `Hide ${projects[0].title} synopsis`,
+    );
+    await expect(
+      firstDisclosure.locator('[aria-hidden="true"] > span'),
+    ).toHaveCount(1);
   } else {
+    await expect(navigation.getByRole("button")).toHaveCount(0);
     await first.getByRole("link").hover();
   }
   await expect(first.getByRole("link")).toHaveAttribute(
@@ -492,7 +566,8 @@ test("write-up synopses expand on hover, keyboard focus and touch without losing
     projects[0].writeUpHref!,
   );
   if (info.project.name === "mobile") {
-    await second.getByRole("link").tap();
+    await secondDisclosure.tap();
+    await expect(page).toHaveURL("/#about");
   } else {
     await second.getByRole("link").hover();
   }
@@ -532,17 +607,51 @@ test("write-up synopses expand on hover, keyboard focus and touch without losing
     "false",
   );
   if (info.project.name === "mobile") {
-    await first.getByRole("link").tap();
-    await expect(page).toHaveURL("/#about");
-    await expect(first.getByRole("link")).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
+    await page.keyboard.press("Tab");
+    await expect(firstDisclosure).toBeFocused();
+    await expect(firstDisclosure).toHaveAttribute("aria-expanded", "false");
+    await firstDisclosure.press("Space");
+    await expect(firstDisclosure).toHaveAttribute("aria-expanded", "true");
+    await firstDisclosure.press("Enter");
+    await expect(firstDisclosure).toHaveAttribute("aria-expanded", "false");
+    await expect(
+      firstDisclosure.locator('[aria-hidden="true"] > span'),
+    ).toHaveCount(2);
     await first.getByRole("link").tap();
   } else {
     await first.getByRole("link").press("Enter");
   }
   await expect(page).toHaveURL(new RegExp(`${projects[0].writeUpHref}$`));
+});
+
+test("touch-only large screens retain separate synopsis and navigation actions", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "mobile", "Requires a touch-only context");
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await page.goto("/#about");
+  expect(
+    await page.evaluate(
+      () => window.matchMedia("(hover: none) and (pointer: coarse)").matches,
+    ),
+  ).toBe(true);
+  const project = projectCatalog.find((entry) => entry.writeUpHref)!;
+  const navigation = page.getByRole("navigation", {
+    name: "Project write-ups",
+  });
+  await expect(navigation).toHaveCSS("overflow-y", "auto");
+  const row = navigation.locator(`[data-write-up-id="${project.id}"]`);
+  const disclosure = row.getByRole("button");
+  await expect(disclosure).toBeVisible();
+  await expect(disclosure).toHaveAttribute("aria-expanded", "false");
+  await disclosure.tap();
+  await expect(disclosure).toHaveAttribute("aria-expanded", "true");
+  await expect(row.getByText(project.summary, { exact: true })).toBeVisible();
+  await expect(page).toHaveURL("/#about");
+  await disclosure.tap();
+  await expect(disclosure).toHaveAttribute("aria-expanded", "false");
+  await row.getByRole("link").tap();
+  await expect(page).toHaveURL(new RegExp(`${project.writeUpHref}$`));
 });
 
 test("keyboard close restores the originating project after changing projects", async ({

@@ -254,7 +254,8 @@ test("article return links do not highlight section targets", async ({
       .getByRole("link", { name: "About", exact: true });
     await about.focus();
     await expect(about).toHaveCSS("outline-style", "solid");
-    await expect(about).toHaveCSS("outline-width", "2px");
+    await expect(about).toHaveCSS("outline-width", "1px");
+    await expect(about).toHaveCSS("outline-offset", "3px");
   }
 });
 

@@ -26,17 +26,17 @@ const cornerClassNames: Record<BorderCorner, string> = {
 };
 
 const horizontalClassNames: Record<BorderCorner, string> = {
-  "top-left": "bottom-0 origin-right",
-  "top-right": "bottom-0 origin-left",
-  "bottom-left": "top-0 origin-right",
-  "bottom-right": "top-0 origin-left",
+  "top-left": "-bottom-px origin-right",
+  "top-right": "-bottom-px origin-left",
+  "bottom-left": "-top-px origin-right",
+  "bottom-right": "-top-px origin-left",
 };
 
 const verticalClassNames: Record<BorderCorner, string> = {
-  "top-left": "right-0 origin-bottom",
-  "top-right": "left-0 origin-bottom",
-  "bottom-left": "right-0 origin-top",
-  "bottom-right": "left-0 origin-top",
+  "top-left": "-right-px origin-bottom",
+  "top-right": "-left-px origin-bottom",
+  "bottom-left": "-right-px origin-top",
+  "bottom-right": "-left-px origin-top",
 };
 
 type AnimatedBorderCornerProps = {
@@ -54,7 +54,7 @@ function AnimatedBorderCorner({
     <span
       aria-hidden
       className={cn(
-        "relative min-w-0 overflow-hidden",
+        "pointer-events-none relative min-w-0",
         cornerClassNames[corner],
       )}
     >
@@ -127,14 +127,14 @@ export function AnimatedBorderContainer({
       />
       <div
         className={cn(
-          "col-start-2 row-start-2 min-w-0 outline-1 outline-ink outline-solid",
-          topLabel != null && "relative flex min-h-0 flex-col pt-3",
+          "relative col-start-2 row-start-2 min-w-0 after:pointer-events-none after:absolute after:inset-0 after:border after:border-ink",
+          topLabel != null && "flex min-h-0 flex-col",
         )}
       >
         {topLabel != null ? (
           <div
             data-border-label
-            className="absolute top-0 left-1/2 z-10 w-max max-w-[calc(100%-1.5rem)] -translate-1/2 bg-canvas px-3 text-center"
+            className="absolute bottom-[calc(100%-1px)] left-1/2 z-10 w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 bg-canvas px-3 text-center"
           >
             {topLabel}
           </div>

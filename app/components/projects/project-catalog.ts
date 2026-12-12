@@ -197,7 +197,7 @@ const projectCatalogDefinition = [
     posterHeight: 1350,
     posterAlt:
       "Black-and-white Elliot Mairet photograph of people gathered beneath fabric",
-    posterAspectRatio: 1.625,
+    posterAspectRatio: 1.6,
     previewKind: "html",
     previewScale: 0.85,
     role: "Design and development",

@@ -186,11 +186,11 @@ function ProjectCard({
             </ProjectTitle>
           </div>
           <div className="border-t border-ink px-3 pt-2 pb-3">
-            <p className="truncate text-[0.625rem] font-semibold tracking-[0.12em] text-muted uppercase">
-              {project.technologies.join(" · ")}
+            <p className="truncate text-[0.625rem] leading-[0.625rem] font-medium text-muted uppercase">
+              {project.technologies.join(" / ")}
             </p>
             <div className="mt-2">
-              <p className="line-clamp-2 min-w-0 text-xs leading-5 text-muted">
+              <p className="min-w-0 text-sm leading-6 text-muted">
                 {project.summary}
               </p>
             </div>
@@ -220,7 +220,7 @@ function ProjectRail({
     >
       <div
         ref={trackRef}
-        className="project-rail-track flex w-max py-2 will-change-transform motion-reduce:transform-none! motion-reduce:will-change-auto"
+        className="project-rail-track flex w-max will-change-transform motion-reduce:transform-none! motion-reduce:will-change-auto"
       >
         <div ref={groupRef} className="project-rail-group flex gap-2 pr-2">
           {projects.map((project, index) => {
@@ -261,24 +261,22 @@ function MobileProjectTable({
   const previewTransition = getStandardTransition(shouldReduceMotion);
 
   return (
-    <div className="relative sm:hidden" aria-label="Projects">
+    <div className="relative pt-px sm:hidden" aria-label="Projects">
       <AnimatedHorizontalRule edge="top" />
-      <AnimatedHorizontalRule edge="bottom" />
       {projects.map((project, index) => {
         const cardKey = `mobile-table-${project.id}-${index}`;
         const expanded = expandedKey === cardKey;
-        const hasNextProject = index < projects.length - 1;
 
         return (
           <div
             key={cardKey}
             data-card-key={cardKey}
             data-project-id={project.id}
-            className="relative"
+            className="relative pb-px"
           >
             <button
               type="button"
-              className="flex min-h-12 w-full items-center justify-between gap-3 px-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
+              className="flex h-12 w-full cursor-pointer items-center justify-between gap-3 px-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
               aria-expanded={expanded}
               aria-controls={`${cardKey}-preview`}
               onClick={() => onToggle(expanded ? null : cardKey)}
@@ -291,6 +289,17 @@ function MobileProjectTable({
               >
                 {project.title}
               </ProjectTitle>
+              <svg
+                aria-hidden
+                viewBox="0 0 14 14"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1"
+                className="size-3.5 shrink-0"
+              >
+                <path d="M0 7h14" />
+                {expanded ? null : <path d="M7 0v14" />}
+              </svg>
             </button>
 
             <AnimatePresence initial={false}>
@@ -303,16 +312,14 @@ function MobileProjectTable({
                   exit={{ height: 0, opacity: shouldReduceMotion ? 1 : 0 }}
                   transition={previewTransition}
                 >
-                  <AnimatedHorizontalRule edge="top" />
-                  <div className="min-h-0 overflow-hidden p-4">
+                  <div className="min-h-0 overflow-hidden px-4 pb-4">
                     <a
                       href={getProjectHref(project)}
                       role="button"
                       data-project-trigger
-                      className="relative block aspect-[var(--aspect)] w-full overflow-hidden border border-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
+                      className="relative block aspect-[358/204] w-full overflow-hidden focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
                       style={
                         {
-                          "--aspect": project.posterAspectRatio,
                           viewTransitionName:
                             returnProjectId === project.id
                               ? `project-poster-${project.id}`
@@ -344,12 +351,12 @@ function MobileProjectTable({
                         src={project.posterSrc}
                         alt={project.posterAlt}
                         fill
-                        sizes="calc(100vw - 1rem)"
+                        sizes="calc(100vw - 2rem)"
                         className="object-cover"
                       />
                     </a>
-                    <p className="mt-3 text-xs leading-5">
-                      {project.technologies.join(" · ")}
+                    <p className="mt-3 text-[0.625rem] leading-[0.625rem] font-medium text-muted uppercase">
+                      {project.technologies.join(" / ")}
                     </p>
                     <p className="mt-2 text-sm leading-6 text-muted">
                       {project.summary}
@@ -358,7 +365,7 @@ function MobileProjectTable({
                 </motion.div>
               ) : null}
             </AnimatePresence>
-            {hasNextProject ? <AnimatedHorizontalRule edge="bottom" /> : null}
+            <AnimatedHorizontalRule edge="bottom" />
           </div>
         );
       })}
@@ -515,8 +522,8 @@ function FocusCarousel({
                 <Eyebrow>
                   {current.number} / {current.eyebrow}
                 </Eyebrow>
-                <span className="text-xs text-muted">
-                  {current.technologies.join(" · ")}
+                <span className="text-[0.625rem] leading-none font-medium text-muted uppercase">
+                  {current.technologies.join(" / ")}
                 </span>
               </div>
               <ProjectTitle
@@ -722,7 +729,7 @@ export default function ProjectBrowser({
 
   const rails = useMemo(
     () => (
-      <div ref={railAreaRef} className="py-2">
+      <div ref={railAreaRef}>
         <ProjectRail
           projects={RAIL_ONE}
           direction="forward"
@@ -748,7 +755,7 @@ export default function ProjectBrowser({
       tabIndex={-1}
       className={cn(
         "outline-none",
-        embedded ? "min-w-0" : "scroll-mt-12 pb-36 sm:py-15",
+        embedded ? "min-w-0" : "scroll-mt-12",
         styles.root,
         embedded && styles.embedded,
       )}
@@ -759,7 +766,7 @@ export default function ProjectBrowser({
       }}
     >
       {!focusedProjectId ? (
-        <EditorialRuleHeading height="section">Projects</EditorialRuleHeading>
+        <EditorialRuleHeading>Projects</EditorialRuleHeading>
       ) : null}
 
       {focusedProjectId ? (
@@ -770,7 +777,7 @@ export default function ProjectBrowser({
           onClose={closeFocus}
         />
       ) : (
-        <>
+        <div className="pt-4">
           <div className="sm:hidden">
             <MobileProjectTable
               projects={projectCatalog}
@@ -781,7 +788,7 @@ export default function ProjectBrowser({
             />
           </div>
           <div className="hidden sm:block">{rails}</div>
-        </>
+        </div>
       )}
     </div>
   );

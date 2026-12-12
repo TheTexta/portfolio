@@ -46,7 +46,12 @@ test("Elliot's shared article matches the reference frame and preview geometry",
   const images = article.locator(
     "figure:not(:has([data-animation-player])) img",
   );
-  await expect(images).toHaveCount(3);
+  await expect(images).toHaveCount(2);
+  await expect(images.first()).toHaveAttribute("src", /photograph-figma\.png/);
+  await expect(images.last()).toHaveAttribute(
+    "src",
+    /colour-navigation-figma\.png/,
+  );
   for (const image of await images.all()) {
     await image.scrollIntoViewIfNeeded();
     await expect(image).toHaveJSProperty("complete", true);

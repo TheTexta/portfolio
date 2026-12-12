@@ -127,14 +127,17 @@ projector room's grain and bloom without inventing client feedback or metrics.
 
 FIRST VIEWPORT: Existing site header above a centred, left-aligned article.
 The centred MDX title uses the homepage's animated frame and shared responsive
-text scale. Metadata and project links share a wrapping row below it, followed by
+text scale. At desktop size a 584×114px inner frame holds a single-line
+96px bold title, centred without the homepage name's optical offset. Longer
+titles wrap and the frame grows with them. Metadata and project links share
+a wrapping row below it, followed by
 the summary and a column-width interactive preview where the project has one.
 Text and inline static media follow. The desktop column uses two-thirds
 of the viewport, capped at 672px for reading. Prose, media, and captions share its
 horizontal edges. Mobile uses the available width with gutters.
 
 FORM: User-pinned single-column text/media article, adapted from Figma frame
-`36:149` in file `QccgILPVCw0Uofge2n2i3e` using existing components and tokens.
+`36:9` in file `QccgILPVCw0Uofge2n2i3e` using existing components and tokens.
 seed: none (user-pinned direction; no roll).
 
 FINISH: verify the shared column, responsive media, native previews and accessible

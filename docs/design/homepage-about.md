@@ -11,21 +11,24 @@ a bounded, vertically scrollable write-up navigation on the right. Stack the
 three paragraphs above the list on smaller screens. Use the owner's supplied
 copy verbatim: visual-media interests and projects, TVM responsibilities, then
 Grailed Plus and second-hand shopping tools. Do not add personal claims.
-The desktop right column takes its total height from the bio rather than stretching
-the bio to fit the links. A plain “Write ups” heading replaces the animated rule
-banner. Each 48px title row reveals a catalogue synopsis on hover or keyboard
-focus, without chevron icons. Space toggles the synopsis and Enter opens the
-article. Touch users tap once to reveal the synopsis and again to open the article.
-Only one synopsis is open at a time. The height/opacity motion uses the project-card popup's
-shared 280ms easing, with reduced motion respected. Mobile
-keeps a taller bounded 256px scroll region beneath its label, showing roughly
-five write-ups at a time. Contact has 48px top/bottom padding on mobile, adding
-separation after About without changing the desktop spacing.
+At desktop size the two 432px columns have a 48px gap. The right frame is
+540px tall, independent of the bio. Both sizes use 24px frame extensions
+above and below the list. The cap-trimmed “Write ups” label ends flush with
+the bottom of the interrupted 1px rule, 25px below the frame's top edge.
+
+On mobile, leave 32px after the bio. All seven 48px rows and six 1px dividers
+fit in the 390px frame, with no internal scrolling. The frame grows when a
+synopsis opens. Tap a title to navigate immediately or the separate plus/minus
+button to toggle its synopsis. Desktop hover and keyboard focus reveal the
+synopsis; Space toggles it and Enter opens the article. Only one synopsis is
+open at a time. The height/opacity motion uses the project-card popup's shared
+280ms easing, with reduced motion respected. Contact has 48px top and 64px
+bottom padding on mobile.
 
 The list derives from `projectCatalog`, in catalogue order, including only
 projects with `writeUpHref`. Keep square rows, typography and visible focus
 treatment consistent with Contact, but use
 `WriteUpList` for the disclosure interaction rather than the Contact inversion
 sweep. Title links preserve their real article URLs and modified-click behaviour.
-The scroll region supports wheel,
-touch and keyboard input, with the site's hidden-scrollbar treatment.
+The desktop scroll region supports wheel, touch and keyboard input, with the
+site's hidden-scrollbar treatment.

@@ -23,7 +23,18 @@ removing keyboard focus or individual controls' visible focus indicators.
 The homepage, its `/portfolio` alias and the write-up articles share a navbar
 in `app/(portfolio)/layout.tsx`. Client navigation keeps the same navbar and
 directory mounted while the destination text and About/Index control update.
-The homepage sections and article content are server-rendered.
+The homepage sections and article content are server-rendered. Their 32px
+navbar has a 1px bottom rule. The 28px gutter ticks start 4px above the
+header bottom and follow the 20/32/48px navigation insets. A second pair
+extends 12px below the header at the edges of the centred 913px column
+when the available width exceeds 915px. Only header links
+draw a 1px left-to-right underline over 80ms ease-out on hover or keyboard
+focus; their text stays at full opacity and the same colour.
+Keyboard focus adds a square 1px ink outline with a 3px gap around an 18px
+visual box. The pointer target extends beyond that box. Frame the whole
+directory path, including its slashes, and underline the focused segment.
+The homepage display name uses a 1px ink stroke and transparent fill;
+the navigation brand and article titles use solid text.
 The homepage directory shows only the section occupying the most visible vertical
 space below the header: blank on landing, `/projects/`, `/write-ups/` for the
 About/write-up list, or `/contact/`. Section links target `/#projects`,
@@ -53,7 +64,10 @@ scrolling slows from 1.25× its animation speed to that speed; it adds no moment
 or position reset. A fresh swipe takes control immediately. Vertical page
 scrolling, hover slowdown, keyboard-focus pause, reduced-motion scrolling and
 mobile accordion behavior remain separate. The embedded article browser does not
-capture these gestures.
+capture these gestures. The project accordion starts collapsed, with 48px
+buttons separated by 1px rules. At 390×844 the first three rows fit below
+the introduction, ending at y=820. Opening a row shows the poster,
+slash-separated technologies and synopsis.
 
 The [About design guide](homepage-about.md) documents the biography/write-up list.
 Shared editorial motion uses `app/hooks/use-reduced-motion.ts`: the server and

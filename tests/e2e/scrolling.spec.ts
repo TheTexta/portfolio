@@ -34,7 +34,10 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
       name: "Project write-ups",
     });
     await expect(navigation).toHaveCSS("scrollbar-width", "none");
-    await expect(navigation).toHaveCSS("overflow-y", "auto");
+    await expect(navigation).toHaveCSS(
+      "overflow-y",
+      page.viewportSize()!.width >= 768 ? "auto" : "visible",
+    );
     await expect(page.locator(".project-rail")).toHaveCSS(
       "scrollbar-width",
       "none",

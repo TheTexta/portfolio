@@ -122,14 +122,12 @@ export function Eyebrow({
 export function EditorialRuleHeading({
   children,
   className,
-  height = "contact",
 }: {
   children: ReactNode;
   className?: string;
-  height?: "contact" | "section";
 }) {
   return (
-    <AnimatedEditorialRuleHeading className={className} height={height}>
+    <AnimatedEditorialRuleHeading className={className}>
       {children}
     </AnimatedEditorialRuleHeading>
   );
@@ -198,7 +196,6 @@ export function EditorialSection({
     />
   );
 }
-export const BORDER_CONTAINER_TEXT_SCALE_CLASS = "text-7xl lg:text-8xl";
 
 type BorderContainerProps = HTMLAttributes<HTMLDivElement> & {
   centerWidth?: string;
@@ -239,10 +236,9 @@ export function EditorialPanel({
 }
 
 export const EDITORIAL_HEADER_CONTROL_CLASS =
-  "flex min-h-7 items-center outline-none transition-opacity hover:underline hover:opacity-55 hover:cursor-pointer focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ink active:opacity-80";
+  "flex min-h-7 items-center outline-none transition-opacity hover:underline hover:opacity-55 hover:cursor-pointer focus-visible:outline-solid focus-visible:outline-1 focus-visible:outline-offset-3 focus-visible:outline-ink active:opacity-80";
 
-export const EDITORIAL_HEADER_LINK_CLASS =
-  "header-link flex min-h-7 items-center";
+export const EDITORIAL_HEADER_LINK_CLASS = "header-link flex items-center";
 
 type EditorialHeaderBarProps = {
   leading: ReactNode;
@@ -273,13 +269,10 @@ export function EditorialHeaderBar({
     >
       <nav
         aria-label={ariaLabel}
-        className={cn(
-          "mx-0 grid min-h-8 w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-5 text-[0.6875rem] font-semibold tracking-[0.16em] uppercase sm:grid-cols-3 sm:gap-4 sm:px-8 lg:px-4",
-          gutterTicks && "lg:px-12",
-        )}
+        className="mx-0 grid min-h-8 w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-5 text-[0.6875rem] leading-none font-semibold uppercase sm:grid-cols-3 sm:gap-4 sm:px-8 lg:px-12"
       >
         {leading}
-        <div className="hidden min-h-7 items-center justify-center text-center text-[0.6875rem] font-semibold tracking-[0.16em] text-ink normal-case sm:flex">
+        <div className="hidden min-h-7 items-center justify-center text-center normal-case sm:flex">
           {directory}
         </div>
         <div className="flex min-h-7 min-w-0 items-center justify-end gap-2 sm:gap-5">
@@ -320,9 +313,9 @@ export function SiteHeader({
       leading={
         <a
           href={brandHref}
-          className={cn(EDITORIAL_HEADER_LINK_CLASS, "w-fit min-w-0 truncate")}
+          className={cn(EDITORIAL_HEADER_LINK_CLASS, "w-fit min-w-0")}
         >
-          {brand}
+          <span className="truncate">{brand}</span>
         </a>
       }
       directory={directory ?? <HeaderDirectory />}

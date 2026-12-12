@@ -25,7 +25,7 @@ export function HomeEditorialRule({ children }: { children: ReactNode }) {
   return (
     <div
       ref={ruleRef}
-      className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3"
+      className="grid min-h-16 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 px-5 sm:min-h-6.25 sm:px-8 lg:px-12"
     >
       <motion.span
         aria-hidden
@@ -34,7 +34,9 @@ export function HomeEditorialRule({ children }: { children: ReactNode }) {
         animate={{ scaleX: lineScale }}
         transition={getHomeTransition(shouldReduceMotion)}
       />
-      {children}
+      <p className="max-w-67.5 text-center text-xs/none uppercase [text-box:trim-both_cap_alphabetic] sm:max-w-none">
+        {children}
+      </p>
       <motion.span
         aria-hidden
         className="h-px origin-left bg-ink"
@@ -77,7 +79,7 @@ export function HomeContactLink({
   return (
     <motion.a
       href={href}
-      className="group relative isolate flex size-full min-h-12 items-center justify-between gap-3 overflow-hidden bg-canvas px-3 text-xs transition-opacity focus-visible:-outline-offset-2 sm:text-sm"
+      className="group relative isolate flex size-full items-center justify-between gap-3 overflow-hidden bg-canvas px-3 text-xs transition-opacity focus-visible:-outline-offset-2 sm:text-sm"
       initial="rest"
       whileHover="active"
       whileFocus="active"

@@ -22,7 +22,7 @@ export default function WriteUpList({
       aria-label="Project write-ups"
       data-write-up-list
       tabIndex={0}
-      className="h-64 min-h-0 min-w-0 overflow-y-auto overscroll-y-contain focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ink md:h-auto md:flex-1"
+      className="min-h-0 min-w-0 overflow-visible focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ink md:flex-1 md:overflow-y-auto md:overscroll-y-contain"
     >
       <ul>
         {projects.map((project) => {
@@ -35,10 +35,23 @@ export default function WriteUpList({
               data-write-up-id={project.id}
               className="border-b border-ink last:border-b-0"
               onPointerEnter={(event) => {
-                if (event.pointerType === "mouse") setExpandedId(project.id);
+                if (
+                  event.pointerType === "mouse" &&
+                  window.matchMedia(
+                    "(min-width: 48rem) and (hover: hover) and (pointer: fine)",
+                  ).matches
+                ) {
+                  setExpandedId(project.id);
+                }
               }}
               onPointerLeave={(event) => {
-                if (!event.currentTarget.contains(document.activeElement)) {
+                if (
+                  event.pointerType === "mouse" &&
+                  window.matchMedia(
+                    "(min-width: 48rem) and (hover: hover) and (pointer: fine)",
+                  ).matches &&
+                  !event.currentTarget.contains(document.activeElement)
+                ) {
                   setExpandedId((current) =>
                     current === project.id ? null : current,
                   );
@@ -63,36 +76,42 @@ export default function WriteUpList({
                 }
               }}
             >
-              <Link
-                href={project.writeUpHref!}
-                aria-expanded={expanded}
-                aria-controls={synopsisId}
-                aria-describedby={expanded ? synopsisId : undefined}
-                className="flex min-h-12 min-w-0 items-center justify-end px-3 text-right text-xs font-semibold tracking-[0.12em] uppercase hover:underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink sm:text-sm"
-                onClick={(event) => {
-                  if (
-                    !expanded &&
-                    event.detail > 0 &&
-                    !event.metaKey &&
-                    !event.ctrlKey &&
-                    !event.altKey &&
-                    !event.shiftKey &&
-                    window.matchMedia("(hover: none), (pointer: coarse)")
-                      .matches
-                  ) {
-                    event.preventDefault();
-                    setExpandedId(project.id);
+              <div className="flex">
+                <Link
+                  href={project.writeUpHref!}
+                  aria-expanded={expanded}
+                  aria-controls={synopsisId}
+                  aria-describedby={expanded ? synopsisId : undefined}
+                  className="flex h-12 min-w-0 flex-1 items-center justify-end pl-3 text-right text-sm leading-none font-medium tracking-normal uppercase hover:underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink md:[@media(hover:hover)_and_(pointer:fine)]:pr-3"
+                  onKeyDown={(event) => {
+                    if (event.key === " ") {
+                      event.preventDefault();
+                      setExpandedId(expanded ? null : project.id);
+                    }
+                  }}
+                >
+                  {project.title}
+                </Link>
+                <button
+                  type="button"
+                  aria-label={`${expanded ? "Hide" : "Show"} ${project.title} synopsis`}
+                  aria-expanded={expanded}
+                  aria-controls={synopsisId}
+                  className="flex h-12 w-11 shrink-0 items-center justify-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink md:[@media(hover:hover)_and_(pointer:fine)]:hidden"
+                  onClick={() =>
+                    setExpandedId((current) =>
+                      current === project.id ? null : project.id,
+                    )
                   }
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === " ") {
-                    event.preventDefault();
-                    setExpandedId(expanded ? null : project.id);
-                  }
-                }}
-              >
-                {project.title}
-              </Link>
+                >
+                  <span aria-hidden="true" className="relative size-3">
+                    <span className="absolute inset-x-0 top-1/2 h-px bg-current" />
+                    {!expanded ? (
+                      <span className="absolute inset-y-0 left-1/2 w-px bg-current" />
+                    ) : null}
+                  </span>
+                </button>
+              </div>
               <motion.div
                 id={synopsisId}
                 aria-hidden={!expanded}
