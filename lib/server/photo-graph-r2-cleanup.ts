@@ -8,7 +8,11 @@ import {
 import type { PhotoGraphCleanupAsset } from "@/lib/photo-graph/admin-types";
 import { readStaticGraph } from "@/lib/photo-graph/graph-store";
 import { isPhotoGraphR2PublishedKey } from "@/lib/photo-graph/r2-paths";
-import { removePhotoGraphR2PublishedObject } from "@/lib/server/photo-graph-r2";
+import {
+  inspectPhotoGraphR2PublishedObject,
+  removePhotoGraphR2PublishedObject,
+  removeReviewedPhotoGraphR2PublishedObject,
+} from "@/lib/server/photo-graph-r2";
 
 type CleanupJob = {
   id: number;
@@ -86,7 +90,18 @@ export async function inspectPhotoGraphR2CleanupJobs() {
       ...(await Promise.all(
         jobs.slice(index, Math.min(index + 5, 100)).map(async (job) => {
           try {
-            return await inspectTarget(job, fallbackPaths);
+            const asset = await inspectTarget(job, fallbackPaths);
+            if (asset.status !== "unused") return asset;
+            const object = await inspectPhotoGraphR2PublishedObject(
+              job.storage_path,
+            );
+            return {
+              ...asset,
+              object,
+              reason: object.exists
+                ? asset.reason
+                : "Original is already absent from R2. Confirm reconciliation without deleting anything.",
+            };
           } catch {
             return {
               id: job.id,
@@ -94,7 +109,7 @@ export async function inspectPhotoGraphR2CleanupJobs() {
               storagePath: job.storage_path,
               status: "uncertain" as const,
               reason:
-                "References could not be verified. Refresh before reviewing cleanup.",
+                "References or original identity could not be verified. Refresh before reviewing cleanup.",
             };
           }
         }),
@@ -122,6 +137,28 @@ export async function processPhotoGraphR2CleanupJob(
   if (asset.status !== "unused") throw new Error(asset.reason);
   await removePhotoGraphR2PublishedObject(job.storage_path);
   await completePhotoGraphR2CleanupJob(job.id);
+}
+
+/** Media has its own version-bound deletion contract; Photos remains unchanged. */
+export async function processReviewedPhotoGraphR2CleanupJob(
+  id: number,
+  expectedPath: string,
+  fingerprint: string,
+) {
+  if (!Number.isSafeInteger(id) || id < 1)
+    throw new Error("Invalid cleanup ID.");
+  const job = await loadPhotoGraphR2CleanupJob(id);
+  if (job.storage_path !== expectedPath)
+    throw new Error("Cleanup target changed. Refresh Media.");
+  const asset = await inspectTarget(job);
+  if (asset.status !== "unused") throw new Error(asset.reason);
+  const result = await removeReviewedPhotoGraphR2PublishedObject(
+    job.storage_path,
+    fingerprint,
+    { reconcileOnly: Boolean(job.completed_at) },
+  );
+  if (!job.completed_at) await completePhotoGraphR2CleanupJob(job.id);
+  return result;
 }
 
 export async function retryPhotoGraphR2CleanupJobs() {

@@ -88,19 +88,45 @@ Node IDs are monotonically reserved and must not be reused or manually reattache
 while cleanup is under review; this is not a transaction spanning R2 and Postgres.
 
 Inspect one original for its path, job ID, usage reason and provider-aware preview.
+For unused candidates, Media HEADs the published object and records its strong
+ETag, last-modified timestamp and measured byte size. Missing/invalid metadata,
+HEAD denial or unknown status makes it **Uncertain**, never deletable. Only an
+authoritative HEAD 404 establishes absence. The server-computed fingerprint has
+two SHA-256 digests: the first binds `r2`, the approved account endpoint, published
+bucket and canonical key; the second binds that scope to the observed ETag,
+last-modified timestamp and size (or confirmed absence). It contains no credentials.
 **Review permanent deletion** is enabled only for a verified unused result while
 database writes are available and this browser has no pending/unreadable recovery.
-Confirming lists that exact path and the lack of undo/Supabase backup. The
-same-origin JSON POST accepts one ID, matching path and explicit confirmation;
-it authenticates again and repeats all server reference checks before reusing the
-existing removal/completion flow. Client usage labels never authorize deletion.
+Confirming lists that exact path, object fingerprint and lack of undo/Supabase
+backup. The same-origin JSON POST requires one ID, matching path, fingerprint and
+explicit confirmation. It authenticates again, repeats all server reference
+checks, verifies provider scope and re-HEADs the object. Any changed ETag, timestamp
+or size rejects the review. Only a matching object gets a DELETE with its exact
+ETag in `IfMatch`; there is no unconditional retry or fallback. A subsequent HEAD
+must prove absence before completing the durable job. Photos' existing catalogue
+withdrawal/removal helper is unchanged; these version-bound operations are
+specific to reviewed Media cleanup. Client usage labels never authorize deletion.
 The old unreviewed bulk retry POST is no longer accepted; Photos' **Review R2
 Cleanup** opens Media instead.
 
-On a failed/lost response, completion is unknown: no automatic retry occurs.
-The retained snapshot becomes read-only; refresh and inspect before another
-attempt. Authorization denial clears cleanup data. Existing cleanup journals
-survive partial object/database completion; no new schema or permission is needed.
+A lost DELETE acknowledgement can reconcile only after a fresh HEAD proves
+absence. A failed/unknown post-delete HEAD leaves the job pending. Refresh after
+an unconfirmed browser response and inspect again; there is no automatic browser
+retry. If a pending job's original is already absent, **Review cleanup
+reconciliation** / **Confirm absence** completes it without a DELETE. The
+reviewed provider/key scope must still match, including for an old receipt whose
+object has disappeared. If a replacement is present, its fingerprint must match
+an explicit new review; stale fingerprints never remove it. A completed job
+is reconciliation-only and never deletes a newly present object.
+
+The retained snapshot becomes read-only on uncertainty. Authorization denial
+clears cleanup data. Journals survive partial object/database completion; no new
+schema or permission is needed. Fingerprints are freshness guards, not credentials.
+R2 `IfMatch` protects the ETag atomically, not the timestamp/size fields: those are
+checked by the pre-delete HEAD. Keep the existing immutable-key/no-overwrite
+contract; a same-ETag replacement racing after that HEAD cannot be distinguished
+atomically without provider versioning. No live R2 mutation or conditional-delete
+capability probe was performed for this local-only change.
 
 Photo Graph generates derivatives on demand through the shared Worker or legacy
 Storage, not as editor-owned stored objects. Media has no stored derivatives to

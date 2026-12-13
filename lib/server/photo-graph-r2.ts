@@ -8,6 +8,7 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import type { PhotoGraphMediaObject } from "@/lib/photo-graph/admin-types";
 
 import {
   isPhotoGraphR2StagingKey,
@@ -267,6 +268,124 @@ export async function removePhotoGraphR2PublishedObject(
       Key: key,
     }),
   );
+}
+
+function publishedObjectScope(key: string) {
+  if (!isPhotoGraphR2PublishedKey(key))
+    throw new Error("Invalid published R2 image key.");
+  return createHash("sha256")
+    .update(
+      JSON.stringify([
+        "photo-graph-media-v1",
+        "r2",
+        EXPECTED_R2_ENDPOINT,
+        PHOTO_GRAPH_R2_PUBLISHED_BUCKET,
+        key,
+      ]),
+    )
+    .digest("hex");
+}
+
+/** Only an authoritative 404 proves absence; incomplete HEAD metadata fails closed. */
+export async function inspectPhotoGraphR2PublishedObject(
+  key: string,
+  client?: S3Client,
+): Promise<PhotoGraphMediaObject> {
+  const scope = publishedObjectScope(key);
+  let head;
+  try {
+    head = await (client ?? r2Client()).send(
+      new HeadObjectCommand({
+        Bucket: PHOTO_GRAPH_R2_PUBLISHED_BUCKET,
+        Key: key,
+      }),
+    );
+  } catch (error) {
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "$metadata" in error &&
+      (error.$metadata as { httpStatusCode?: number }).httpStatusCode === 404
+    ) {
+      return {
+        exists: false,
+        fingerprint: `${scope}:${createHash("sha256")
+          .update(JSON.stringify([scope, "absent"]))
+          .digest("hex")}`,
+      };
+    }
+    throw error;
+  }
+  if (
+    typeof head.ETag !== "string" ||
+    !/^"[\x21\x23-\x7e]+"$/.test(head.ETag) ||
+    !(head.LastModified instanceof Date) ||
+    !Number.isFinite(head.LastModified.getTime()) ||
+    typeof head.ContentLength !== "number" ||
+    !Number.isSafeInteger(head.ContentLength) ||
+    head.ContentLength < 0
+  ) {
+    throw new Error(
+      "Published R2 original identity is incomplete; file retained.",
+    );
+  }
+  const etag = head.ETag;
+  const lastModified = head.LastModified.toISOString();
+  const size = head.ContentLength;
+  const version = createHash("sha256")
+    .update(JSON.stringify([scope, etag, lastModified, size]))
+    .digest("hex");
+  return {
+    exists: true,
+    etag,
+    lastModified,
+    size,
+    fingerprint: `${scope}:${version}`,
+  };
+}
+
+/** Media only: never fall back to the unconditional Photos removal helper. */
+export async function removeReviewedPhotoGraphR2PublishedObject(
+  key: string,
+  fingerprint: string,
+  {
+    client,
+    reconcileOnly = false,
+  }: { client?: S3Client; reconcileOnly?: boolean } = {},
+) {
+  const scope = publishedObjectScope(key);
+  // The separate scope digest binds absence reconciliation to the reviewed
+  // provider/account, bucket and key, even when no object metadata remains.
+  if (
+    !/^[a-f0-9]{64}:[a-f0-9]{64}$/.test(fingerprint) ||
+    !fingerprint.startsWith(`${scope}:`)
+  ) {
+    throw new Error("Reviewed R2 provider identity changed. Refresh Media.");
+  }
+  const s3 = client ?? r2Client();
+  const current = await inspectPhotoGraphR2PublishedObject(key, s3);
+  if (!current.exists) return { alreadyAbsent: true };
+  if (reconcileOnly || current.fingerprint !== fingerprint) {
+    throw new Error(
+      "Reviewed R2 original changed. Refresh Media; file retained.",
+    );
+  }
+  try {
+    await s3.send(
+      new DeleteObjectCommand({
+        Bucket: PHOTO_GRAPH_R2_PUBLISHED_BUCKET,
+        Key: key,
+        IfMatch: current.etag,
+      }),
+    );
+  } catch {
+    // A lost DELETE acknowledgement can be reconciled only by a fresh 404.
+    // A precondition failure must never trigger an unconditional retry.
+  }
+  if ((await inspectPhotoGraphR2PublishedObject(key, s3)).exists) {
+    throw new Error("R2 original absence was not verified. Refresh Media.");
+  }
+  return { alreadyAbsent: false };
 }
 
 /** Admin-only rollout probe. It never creates a graph row or published object. */

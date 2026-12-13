@@ -57,8 +57,12 @@ Operations footer opens the portfolio homepage in a new tab.
 
 **Media** separates in-use graph originals from withdrawn uploads queued for R2
 cleanup. Inspect a candidate and explicitly confirm permanent deletion of that
-one verified-unused original. Fresh checks protect catalogue, static fallback and
-unfinished-upload references. Staging, unknown files, repository assets and
+one verified-unused object version. Media fingerprints its R2 account/bucket/key,
+ETag, last-modified time and size, rechecks identity, conditionally deletes with
+`IfMatch`, then verifies absence. Missing metadata protects the file; confirmed
+absence can reconcile a lost acknowledgement without another DELETE.
+Fresh checks also protect catalogue, static fallback and unfinished-upload
+references. Staging, unknown files, repository assets and
 external embeds are excluded; on-demand transforms have no stored derivatives
 to delete. This is not a bucket inventory or cache purge. See the
 [Media safety contract](docs/photo-graph-admin.md#media-and-unused-originals).

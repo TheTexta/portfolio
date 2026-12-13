@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { getAdminUser } from "@/lib/server/admin-auth";
 import {
   inspectPhotoGraphR2CleanupJobs,
-  processPhotoGraphR2CleanupJob,
+  processReviewedPhotoGraphR2CleanupJob,
 } from "@/lib/server/photo-graph-r2-cleanup";
 import { SITE_ORIGIN } from "@/lib/site-config";
 import { isPhotoGraphR2PublishedKey } from "@/lib/photo-graph/r2-paths";
@@ -47,6 +47,8 @@ export async function POST(request: Request) {
     !Number.isSafeInteger(input.id) ||
     input.id < 1 ||
     !isPhotoGraphR2PublishedKey(input.storagePath) ||
+    typeof input.fingerprint !== "string" ||
+    !/^[a-f0-9]{64}:[a-f0-9]{64}$/.test(input.fingerprint) ||
     input.confirmation !== "PERMANENTLY DELETE UNUSED"
   ) {
     return reply(
@@ -56,8 +58,12 @@ export async function POST(request: Request) {
   }
   try {
     // Never trust the earlier inspection or a client-supplied usage label.
-    await processPhotoGraphR2CleanupJob(input.id, input.storagePath);
-    return reply({ ok: true, id: input.id });
+    const result = await processReviewedPhotoGraphR2CleanupJob(
+      input.id,
+      input.storagePath,
+      input.fingerprint,
+    );
+    return reply({ ok: true, id: input.id, ...result });
   } catch {
     return reply(
       {

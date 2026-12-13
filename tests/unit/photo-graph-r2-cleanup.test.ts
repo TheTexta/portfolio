@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
   list: vi.fn(),
   active: vi.fn(),
   fallback: vi.fn(),
+  object: vi.fn(),
+  reviewedRemove: vi.fn(),
 }));
 vi.mock("@/lib/server/admin-auth", () => ({ getAdminUser: mocks.admin }));
 vi.mock("@/lib/photo-graph/database", () => ({
@@ -23,16 +25,27 @@ vi.mock("@/lib/photo-graph/graph-store", () => ({
 }));
 vi.mock("@/lib/server/photo-graph-r2", () => ({
   removePhotoGraphR2PublishedObject: mocks.remove,
+  inspectPhotoGraphR2PublishedObject: mocks.object,
+  removeReviewedPhotoGraphR2PublishedObject: mocks.reviewedRemove,
 }));
 
 import {
   processPhotoGraphR2CleanupJob,
   retryPhotoGraphR2CleanupJobs,
   inspectPhotoGraphR2CleanupJobs,
+  processReviewedPhotoGraphR2CleanupJob,
 } from "@/lib/server/photo-graph-r2-cleanup";
 import { GET, POST } from "@/app/api/admin/photo-graph/cleanup/route";
 
 const path = "photography-images/127.png";
+const fingerprint = `${"a".repeat(64)}:${"b".repeat(64)}`;
+const object = {
+  exists: true,
+  fingerprint,
+  etag: '"original"',
+  size: 123,
+  lastModified: "2026-12-13T00:00:00.000Z",
+};
 const job = {
   id: 3,
   node_id: 127,
@@ -44,6 +57,7 @@ function request(
   payload: unknown = {
     id: 3,
     storagePath: path,
+    fingerprint,
     confirmation: "PERMANENTLY DELETE UNUSED",
   },
   origin = "http://localhost",
@@ -62,6 +76,8 @@ beforeEach(() => {
   mocks.list.mockResolvedValue([job]);
   mocks.active.mockResolvedValue(false);
   mocks.fallback.mockResolvedValue([]);
+  mocks.object.mockResolvedValue(object);
+  mocks.reviewedRemove.mockResolvedValue({ alreadyAbsent: false });
 });
 
 describe("R2 Photo Graph deletion cleanup", () => {
@@ -162,8 +178,15 @@ describe("R2 Photo Graph deletion cleanup", () => {
     expect(mocks.remove).not.toHaveBeenCalled();
     const response = await POST(request());
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ ok: true, id: 3 });
-    expect(mocks.remove).toHaveBeenCalledOnce();
+    expect(await response.json()).toEqual({
+      ok: true,
+      id: 3,
+      alreadyAbsent: false,
+    });
+    expect(mocks.reviewedRemove).toHaveBeenCalledWith(path, fingerprint, {
+      reconcileOnly: false,
+    });
+    expect(mocks.remove).not.toHaveBeenCalled();
   });
 
   it("rejects bulk cleanup, foreign origins, missing confirmation and forged paths", async () => {
@@ -171,6 +194,7 @@ describe("R2 Photo Graph deletion cleanup", () => {
     for (const payload of [
       {},
       { id: 3, storagePath: path },
+      { id: 3, storagePath: path, confirmation: "PERMANENTLY DELETE UNUSED" },
       {
         id: 3,
         storagePath: "staging/private.png",
@@ -181,6 +205,7 @@ describe("R2 Photo Graph deletion cleanup", () => {
     }
     expect(mocks.load).not.toHaveBeenCalled();
     expect(mocks.remove).not.toHaveBeenCalled();
+    expect(mocks.reviewedRemove).not.toHaveBeenCalled();
   });
 
   it("rechecks a now-used original rather than trusting its earlier unused reading", async () => {
@@ -189,12 +214,14 @@ describe("R2 Photo Graph deletion cleanup", () => {
     const response = await POST(request());
     expect(response.status).toBe(409);
     expect(mocks.remove).not.toHaveBeenCalled();
+    expect(mocks.reviewedRemove).not.toHaveBeenCalled();
   });
 
   it("does not claim confirmed cleanup or retry after a lost completion response", async () => {
     mocks.complete.mockRejectedValueOnce(new Error("lost response"));
     expect((await POST(request())).status).toBe(409);
-    expect(mocks.remove).toHaveBeenCalledOnce();
+    expect(mocks.reviewedRemove).toHaveBeenCalledOnce();
+    expect(mocks.remove).not.toHaveBeenCalled();
   });
 
   it("does nothing for a completed job and validates IDs before any lookup", async () => {
@@ -202,6 +229,56 @@ describe("R2 Photo Graph deletion cleanup", () => {
     expect(mocks.load).not.toHaveBeenCalled();
     mocks.load.mockResolvedValueOnce({ ...job, completed_at: "done" });
     await processPhotoGraphR2CleanupJob(3, path);
+    expect(mocks.remove).not.toHaveBeenCalled();
+  });
+
+  it("marks missing object metadata uncertain, not deletable, without affecting Photos cleanup", async () => {
+    mocks.object.mockRejectedValueOnce(new Error("Missing ETag"));
+    expect((await inspectPhotoGraphR2CleanupJobs()).assets[0]).toMatchObject({
+      status: "uncertain",
+    });
+    await processPhotoGraphR2CleanupJob(3);
+    expect(mocks.remove).toHaveBeenCalledOnce();
+    expect(mocks.reviewedRemove).not.toHaveBeenCalled();
+  });
+
+  it("returns the server identity for reviewed originals and confirmed absence", async () => {
+    expect((await inspectPhotoGraphR2CleanupJobs()).assets[0].object).toEqual(
+      object,
+    );
+    mocks.object.mockResolvedValueOnce({ exists: false, fingerprint });
+    expect((await inspectPhotoGraphR2CleanupJobs()).assets[0]).toMatchObject({
+      status: "unused",
+      object: { exists: false, fingerprint },
+    });
+  });
+
+  it("completes Media jobs only after conditional removal and confirmed absence", async () => {
+    await processReviewedPhotoGraphR2CleanupJob(3, path, fingerprint);
+    expect(mocks.complete.mock.invocationCallOrder[0]).toBeGreaterThan(
+      mocks.reviewedRemove.mock.invocationCallOrder[0],
+    );
+    mocks.complete.mockClear();
+    mocks.reviewedRemove.mockRejectedValueOnce(
+      new Error("Changed version or unknown absence"),
+    );
+    await expect(
+      processReviewedPhotoGraphR2CleanupJob(3, path, fingerprint),
+    ).rejects.toThrow();
+    expect(mocks.complete).not.toHaveBeenCalled();
+    expect(mocks.remove).not.toHaveBeenCalled();
+  });
+
+  it("allows absent-object reconciliation but never repeats deletion for completed jobs", async () => {
+    mocks.load.mockResolvedValueOnce({ ...job, completed_at: "done" });
+    mocks.reviewedRemove.mockResolvedValueOnce({ alreadyAbsent: true });
+    expect(
+      await processReviewedPhotoGraphR2CleanupJob(3, path, fingerprint),
+    ).toEqual({ alreadyAbsent: true });
+    expect(mocks.reviewedRemove).toHaveBeenCalledWith(path, fingerprint, {
+      reconcileOnly: true,
+    });
+    expect(mocks.complete).not.toHaveBeenCalled();
     expect(mocks.remove).not.toHaveBeenCalled();
   });
 });

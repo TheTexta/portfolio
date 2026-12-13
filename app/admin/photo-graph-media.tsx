@@ -88,7 +88,15 @@ export default function PhotoGraphMedia({
   };
 
   const permanentDelete = async (asset: PhotoGraphCleanupAsset) => {
-    if (!verified || blocked || recoveryPending || deleting || loading) return;
+    if (
+      !verified ||
+      blocked ||
+      recoveryPending ||
+      deleting ||
+      loading ||
+      !asset.object
+    )
+      return;
     setDeleting(true);
     setError(null);
     setMessage(null);
@@ -99,6 +107,7 @@ export default function PhotoGraphMedia({
         body: JSON.stringify({
           id: asset.id,
           storagePath: asset.storagePath,
+          fingerprint: asset.object.fingerprint,
           confirmation: "PERMANENTLY DELETE UNUSED",
         }),
       });
@@ -106,8 +115,14 @@ export default function PhotoGraphMedia({
         setSnapshot(null);
         setSelected(null);
       }
-      if (!response.ok || !(await response.json()).ok) throw new Error();
-      setMessage(`Permanently deleted R2 original ${asset.storagePath}.`);
+      if (!response.ok) throw new Error();
+      const result = await response.json();
+      if (!result.ok) throw new Error();
+      setMessage(
+        result.alreadyAbsent
+          ? `Confirmed R2 original is absent: ${asset.storagePath}. No file was deleted.`
+          : `Permanently deleted R2 original ${asset.storagePath}; absence verified.`,
+      );
       await refresh();
     } catch {
       // A lost response is not proof of failure. Never retry automatically.
@@ -298,6 +313,27 @@ export default function PhotoGraphMedia({
             R2 published original · cleanup job {selected.id}
           </p>
           <p>{selected.reason}</p>
+          {selected.object && (
+            <div className="pg-note">
+              {selected.object.exists ? (
+                <>
+                  <p>
+                    {selected.object.size} bytes · last modified{" "}
+                    {selected.object.lastModified}
+                  </p>
+                  <p className="pg-source-path">ETag {selected.object.etag}</p>
+                </>
+              ) : (
+                <p>
+                  R2 HEAD confirmed absence. Reconciliation will not delete a
+                  file.
+                </p>
+              )}
+              <p className="pg-source-path">
+                Object fingerprint {selected.object.fingerprint}
+              </p>
+            </div>
+          )}
           {error && (
             <p role="alert" className="text-danger">
               {error}
@@ -310,28 +346,44 @@ export default function PhotoGraphMedia({
           </p>
           <Action
             tone="danger"
-            disabled={locked || selected.status !== "unused"}
+            disabled={
+              locked || selected.status !== "unused" || !selected.object
+            }
             onClick={() => setReview(selected)}
           >
-            Review permanent deletion
+            {selected.object?.exists === false
+              ? "Review cleanup reconciliation"
+              : "Review permanent deletion"}
           </Action>
         </PhotoGraphAdminDialog>
       )}
       {review && (
         <Review
-          title="Permanently delete unused original?"
-          confirm="Permanently delete original"
+          title={
+            review.object?.exists === false
+              ? "Confirm cleanup of absent original?"
+              : "Permanently delete unused original?"
+          }
+          confirm={
+            review.object?.exists === false
+              ? "Confirm absence"
+              : "Permanently delete original"
+          }
           destructive
           busy={deleting}
           onCancel={() => setReview(null)}
           onConfirm={() => void permanentDelete(review)}
         >
           <p className="pg-source-path">{review.storagePath}</p>
+          <p className="pg-source-path">
+            Object fingerprint {review.object?.fingerprint}
+          </p>
           <p>
-            Delete this R2 original permanently after fresh reference checks.
-            There is no undo or retained Supabase backup. No other originals,
-            repository assets, staged uploads or cached derivatives are
-            included.
+            {review.object?.exists === false
+              ? "Verify that this original is still absent and complete its cleanup job without a DELETE. A replacement will be retained."
+              : "Delete only this reviewed R2 object version after fresh reference and identity checks, using its ETag as a deletion condition. Verify absence before completing cleanup. There is no undo or retained Supabase backup."}{" "}
+            No other originals, repository assets, staged uploads or cached
+            derivatives are included.
           </p>
         </Review>
       )}

@@ -72,12 +72,21 @@ export type DeletePhotoGraphResponse = {
   error?: string;
 };
 
+export type PhotoGraphMediaObject = {
+  /** Server-computed provider/key scope plus observed object-version digest. */
+  fingerprint: string;
+} & (
+  | { exists: false }
+  | { exists: true; etag: string; lastModified: string; size: number }
+);
+
 export type PhotoGraphCleanupAsset = {
   id: number;
   nodeId: number;
   storagePath: string;
   status: "unused" | "in-use" | "protected" | "uncertain";
   reason: string;
+  object?: PhotoGraphMediaObject;
 };
 
 export type PhotoGraphMediaResponse = {

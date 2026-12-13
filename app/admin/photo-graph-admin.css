@@ -338,6 +338,9 @@
   font-family: monospace;
   font-size: 12px;
 }
+.pg-admin #media .pg-dialog .pg-source-path {
+  overflow-wrap: anywhere;
+}
 .pg-admin .pg-photo-details .cms-gallery {
   --cms-row: 4rem;
   margin-top: 0.5rem;

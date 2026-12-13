@@ -5,6 +5,7 @@ import { DEFAULT_SPARSE_EDGE_GENERATION_CONFIG } from "../../lib/photo-graph/spa
 import { PHOTO_GRAPH_UPLOAD_RECOVERY_KEY } from "../../lib/photo-graph/upload-recovery";
 
 const original = "photography-images/999.png";
+const fingerprint = `${"a".repeat(64)}:${"b".repeat(64)}`;
 const inventory: PhotoGraphMediaResponse = {
   hasMore: false,
   assets: [
@@ -14,6 +15,13 @@ const inventory: PhotoGraphMediaResponse = {
       storagePath: original,
       status: "unused",
       reason: "Withdrawn upload; no current references.",
+      object: {
+        exists: true,
+        fingerprint,
+        etag: '"original"',
+        size: 123,
+        lastModified: "2026-12-13T00:00:00.000Z",
+      },
     },
     {
       id: 2,
@@ -105,6 +113,7 @@ test("Media separates in-use uploads, protected files and explicit one-file dele
     expect(route.request().postDataJSON()).toEqual({
       id: 1,
       storagePath: original,
+      fingerprint,
       confirmation: "PERMANENTLY DELETE UNUSED",
     });
     removed = true;
@@ -141,6 +150,15 @@ test("Media separates in-use uploads, protected files and explicit one-file dele
   ).toBeDisabled();
   await detail.getByRole("button", { name: "Close" }).click();
   detail = await inspect(page);
+  await expect(detail).toContainText(fingerprint);
+  await expect(detail).toContainText('ETag "original"');
+  await expect(detail).toContainText("123 bytes");
+  expect(
+    await detail.evaluate((node) => node.scrollWidth <= node.clientWidth),
+  ).toBe(true);
+  await detail.screenshot({
+    path: info.outputPath("media-object-identity.png"),
+  });
   const trigger = detail.getByRole("button", {
     name: "Review permanent deletion",
   });
@@ -150,6 +168,13 @@ test("Media separates in-use uploads, protected files and explicit one-file dele
   });
   await expect(review).toContainText(original);
   await expect(review).toContainText("no undo");
+  await expect(review).toContainText(fingerprint);
+  expect(
+    await review.evaluate((node) => node.scrollWidth <= node.clientWidth),
+  ).toBe(true);
+  await review.screenshot({
+    path: info.outputPath("media-version-review.png"),
+  });
   await page.keyboard.press("Escape");
   await expect(review).toHaveCount(0);
   expect(writes).toBe(0);
@@ -259,5 +284,66 @@ test("an unconfirmed deletion never retries and requires refreshed inspection", 
   await expect(
     fresh.getByRole("button", { name: "Review permanent deletion" }),
   ).toBeEnabled();
+  expect(writes).toBe(1);
+});
+
+test("missing identity blocks deletion and confirmed absence reconciles without claiming file removal", async ({
+  page,
+}) => {
+  let identified = false;
+  let completed = false;
+  let writes = 0;
+  await page.route("**/api/admin/photo-graph/cleanup", (route) => {
+    if (route.request().method() === "GET") {
+      return route.fulfill({
+        json: {
+          hasMore: false,
+          assets: completed
+            ? []
+            : [
+                {
+                  ...inventory.assets[0],
+                  object: identified
+                    ? { exists: false, fingerprint }
+                    : undefined,
+                },
+              ],
+        },
+      });
+    }
+    writes++;
+    expect(route.request().postDataJSON()).toMatchObject({
+      fingerprint,
+      storagePath: original,
+    });
+    completed = true;
+    return route.fulfill({ json: { ok: true, id: 1, alreadyAbsent: true } });
+  });
+  await page.goto("/admin#media");
+  let detail = await inspect(page);
+  await expect(
+    detail.getByRole("button", { name: "Review permanent deletion" }),
+  ).toBeDisabled();
+  await detail.getByRole("button", { name: "Close" }).click();
+  identified = true;
+  await page.getByRole("button", { name: "Refresh media" }).click();
+  detail = await inspect(page);
+  await expect(detail).toContainText(fingerprint);
+  await expect(detail).toContainText("R2 HEAD confirmed absence");
+  await detail
+    .getByRole("button", { name: "Review cleanup reconciliation" })
+    .click();
+  const review = page.getByRole("dialog", {
+    name: "Confirm cleanup of absent original?",
+  });
+  await expect(review).toContainText(fingerprint);
+  await review
+    .getByRole("button", { name: "Confirm absence", exact: true })
+    .click();
+  await expect(
+    page
+      .getByRole("status")
+      .filter({ hasText: "Confirmed R2 original is absent" }),
+  ).toContainText("No file was deleted.");
   expect(writes).toBe(1);
 });
