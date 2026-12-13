@@ -342,6 +342,14 @@ test("refresh activity rows remain unique when timestamps and random values coin
 test("view navigation, runtime settings and enlarged preview remain functional", async ({
   page,
 }, info) => {
+  await page.route(
+    (url) => url.pathname.includes("photography-images/10.png"),
+    (route) =>
+      route.fulfill({
+        contentType: "image/svg+xml",
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="120"><rect width="160" height="120" fill="gray"/></svg>',
+      }),
+  );
   await page.route("**/api/admin/photo-graph/graph", (route) =>
     route.fulfill({ json: graph }),
   );
@@ -379,10 +387,19 @@ test("view navigation, runtime settings and enlarged preview remain functional",
     fullPage: true,
   });
   await page.getByRole("link", { name: "Manage photos" }).click();
+  const gallery = page.getByRole("group", { name: "Photograph thumbnails" });
+  const photos = gallery.getByRole("button");
+  await expect(photos).toHaveCount(4);
+  const firstImage = photos.first().locator("img");
+  await expect(firstImage).toHaveCSS("object-fit", "contain");
+  const tile = await photos.first().boundingBox();
+  expect(tile!.width / tile!.height).toBeCloseTo(4 / 3, 2);
+  await page.getByLabel("Filter photographs").selectOption("missing");
+  await expect(photos).toHaveCount(3);
   await page
-    .getByRole("textbox", { name: "Filter photos by node ID or storage path" })
+    .getByRole("searchbox", { name: "Find a photograph" })
     .fill("20.png");
-  await expect(page.locator(".pg-photo-grid > li")).toHaveCount(1);
+  await expect(photos).toHaveCount(1);
   await expect(
     page.locator("#photos").getByRole("button", { name: "View photo 20" }),
   ).toBeVisible();
@@ -390,6 +407,8 @@ test("view navigation, runtime settings and enlarged preview remain functional",
     path: info.outputPath("photo-graph-admin-photos.png"),
     fullPage: true,
   });
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(photos).toHaveCount(4);
   await page.goBack();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Uploads");
   await graphTab.click();

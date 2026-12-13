@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Action } from "@/lib/shared-cms/react";
+import { Action, galleryItem, ImageGallery } from "@/lib/shared-cms/react";
 import type { AdminPhotoGraphNode } from "@/lib/photo-graph/admin-types";
 import { photoGraphMediaUrl } from "@/lib/photo-graph/media-url";
 
@@ -52,11 +52,9 @@ export function PhotoGraphAdminDialog({
 function PhotoImage({
   node,
   src,
-  contain,
 }: {
   node: AdminPhotoGraphNode;
   src?: string;
-  contain: boolean;
 }) {
   const [failed, setFailed] = useState(false);
   return src && !failed ? (
@@ -67,7 +65,7 @@ function PhotoImage({
       loading="lazy"
       width={node.dimensions?.width ?? 640}
       height={node.dimensions?.height ?? 480}
-      className={contain ? "pg-photo-image pg-photo-contain" : "pg-photo-image"}
+      className="pg-photo-image"
       onError={() => setFailed(true)}
     />
   ) : (
@@ -75,18 +73,18 @@ function PhotoImage({
   );
 }
 
-export function PhotoGraphAdminImage({
+function PhotoGraphAdminImage({
   node,
-  contain = false,
+  large = false,
 }: {
   node: AdminPhotoGraphNode;
-  contain?: boolean;
+  large?: boolean;
 }) {
   let src = node.previewUrl || node.url;
   if (node.storagePath) {
     try {
       src = photoGraphMediaUrl(node, {
-        width: contain ? 1280 : 640,
+        width: large ? 1280 : 640,
         quality: 75,
       });
     } catch {
@@ -94,7 +92,46 @@ export function PhotoGraphAdminImage({
       if (node.storageProvider === "r2") src = undefined;
     }
   }
-  return <PhotoImage key={src} src={src} node={node} contain={contain} />;
+  return <PhotoImage key={src} src={src} node={node} />;
+}
+
+export function PhotoGraphGallery({
+  nodes,
+  label,
+  strip = false,
+  onOpen,
+}: {
+  nodes: AdminPhotoGraphNode[];
+  label: string;
+  strip?: boolean;
+  onOpen?: (id: string) => void;
+}) {
+  return (
+    <ImageGallery label={label} className={strip ? "pg-photo-strip" : ""}>
+      {nodes.map((node) => (
+        <div
+          key={node.id}
+          {...galleryItem(node.dimensions?.width, node.dimensions?.height)}
+        >
+          {onOpen ? (
+            <button
+              className="cms-thumbnail"
+              type="button"
+              aria-label={`View photo ${node.id}`}
+              onClick={() => onOpen(node.id)}
+            >
+              <PhotoGraphAdminImage node={node} />
+            </button>
+          ) : (
+            <div className="cms-thumbnail">
+              <PhotoGraphAdminImage node={node} />
+            </div>
+          )}
+          {!strip && <span className="cms-gallery-caption">ID {node.id}</span>}
+        </div>
+      ))}
+    </ImageGallery>
+  );
 }
 
 export function PhotoGraphAdminPhotoDetail({
@@ -119,7 +156,7 @@ export function PhotoGraphAdminPhotoDetail({
   return (
     <PhotoGraphAdminDialog title={`Node ${node.id}`} onClose={onClose}>
       <div className="pg-detail-image">
-        <PhotoGraphAdminImage node={node} contain />
+        <PhotoGraphAdminImage node={node} large />
       </div>
       <details className="pg-photo-details">
         <summary>Usage &amp; source for node {node.id}</summary>
@@ -153,17 +190,12 @@ export function PhotoGraphAdminPhotoDetail({
               {connectionIds.length
                 ? `${connectionIds.length} ${connectionIds.length === 1 ? "connection" : "connections"} · node IDs ${connectionIds.join(", ")}`
                 : "No connections in this snapshot."}
-              <div className="pg-neighbors">
-                {connectionIds.map((id) => {
-                  const neighbor = nodesById.get(id);
-                  return neighbor ? (
-                    <div key={id}>
-                      <PhotoGraphAdminImage node={neighbor} />
-                      <span>ID {id}</span>
-                    </div>
-                  ) : null;
-                })}
-              </div>
+              {connectionIds.length > 0 && (
+                <PhotoGraphGallery
+                  label="Connected photographs"
+                  nodes={connectionIds.flatMap((id) => nodesById.get(id) ?? [])}
+                />
+              )}
             </dd>
           </div>
           <div>

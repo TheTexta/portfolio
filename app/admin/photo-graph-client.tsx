@@ -19,12 +19,18 @@ import {
   GRAPH_CONTROL_SLIDERS,
 } from "@/app/components/projects/photo-graph/config";
 import { ControlLabel } from "@/app/components/ui/control";
-import { Action, Field, Review, Transfer } from "@/lib/shared-cms/react";
+import {
+  Action,
+  Field,
+  GalleryFilters,
+  Review,
+  Transfer,
+} from "@/lib/shared-cms/react";
 import AdminWorkspace from "./admin-workspace";
 import {
   PhotoGraphAdminDialog,
-  PhotoGraphAdminImage,
   PhotoGraphAdminPhotoDetail,
+  PhotoGraphGallery,
 } from "./photo-graph-admin-media";
 import "./photo-graph-admin.css";
 import type {
@@ -362,6 +368,7 @@ export default function PhotoGraphAdminClient({
     null,
   );
   const [manageQuery, setManageQuery] = useState("");
+  const [photoFilter, setPhotoFilter] = useState("all");
   const [verbosePanelOpen, setVerbosePanelOpen] = useState(false);
   const [verboseLogs, setVerboseLogs] = useState<VerboseLogEntry[]>([]);
   const nextVerboseLogId = useRef(0);
@@ -414,17 +421,20 @@ export default function PhotoGraphAdminClient({
     const query = manageQuery.trim().toLowerCase();
     const sortedNodes = sortNodesById(graphNodes);
 
-    if (!query) {
+    if (!query && photoFilter === "all") {
       return sortedNodes;
     }
 
     return sortedNodes.filter((node) => {
+      if (photoFilter === "missing" && node.dimensions) return false;
+      if (photoFilter === "isolated" && nodeConnectionIds(node).length)
+        return false;
       return (
         node.id.toLowerCase().includes(query) ||
         (node.storagePath ?? "").toLowerCase().includes(query)
       );
     });
-  }, [graphNodes, manageQuery]);
+  }, [graphNodes, manageQuery, photoFilter]);
 
   const persistedEdgeCount = useMemo(
     () => countAdminGraphEdges(graphNodes),
@@ -1467,22 +1477,15 @@ export default function PhotoGraphAdminClient({
             </a>
           </div>
           {graphNodes.length > 0 ? (
-            <ul className="pg-photo-strip">
-              {graphNodes.slice(0, 6).map((node) => (
-                <li key={node.id}>
-                  <button
-                    type="button"
-                    aria-label={`View photo ${node.id}`}
-                    onClick={() => {
-                      navigateTo("photos");
-                      setSelectedNodeId(node.id);
-                    }}
-                  >
-                    <PhotoGraphAdminImage node={node} />
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <PhotoGraphGallery
+              label="Photo Graph preview photographs"
+              strip
+              nodes={graphNodes.slice(0, 6)}
+              onOpen={(id) => {
+                navigateTo("photos");
+                setSelectedNodeId(id);
+              }}
+            />
           ) : (
             <p className="pg-note">
               {loadingGraphNodes
@@ -1644,15 +1647,42 @@ export default function PhotoGraphAdminClient({
           <h2 id="manage-photos-heading" className="sr-only">
             Manage Photos
           </h2>
-          <Field label="Find a photo">
+          <GalleryFilters>
             <input
-              type="text"
-              aria-label="Filter photos by node ID or storage path"
+              id="graph-photo-search"
+              type="search"
               value={manageQuery}
               onChange={(event) => setManageQuery(event.target.value)}
-              placeholder="Filter by node ID or storage path"
+              placeholder="Node ID or storage path"
             />
-          </Field>
+            <select
+              id="graph-photo-filter"
+              value={photoFilter}
+              onChange={(event) => setPhotoFilter(event.target.value)}
+            >
+              <option value="all">All photographs</option>
+              <option value="missing">Dimensions missing</option>
+              <option value="isolated">No connections</option>
+            </select>
+          </GalleryFilters>
+          <div className="cms-gallery-summary">
+            <p role="status">
+              {filteredGraphNodes.length !== graphNodes.length &&
+                `${filteredGraphNodes.length} of `}
+              {graphNodes.length}{" "}
+              {graphNodes.length === 1 ? "photograph" : "photographs"}
+            </p>
+            {(manageQuery || photoFilter !== "all") && (
+              <Action
+                onClick={() => {
+                  setManageQuery("");
+                  setPhotoFilter("all");
+                }}
+              >
+                Clear filters
+              </Action>
+            )}
+          </div>
 
           <div className="pg-photo-library">
             {filteredGraphNodes.length === 0 ? (
@@ -1666,23 +1696,11 @@ export default function PhotoGraphAdminClient({
                       : "No nodes match your filter."}
               </p>
             ) : (
-              <ul className="pg-photo-grid">
-                {filteredGraphNodes.map((node) => {
-                  return (
-                    <li key={node.id}>
-                      <button
-                        type="button"
-                        className="pg-photo-card"
-                        aria-label={`View photo ${node.id}`}
-                        onClick={() => setSelectedNodeId(node.id)}
-                      >
-                        <PhotoGraphAdminImage node={node} />
-                        <span>ID {node.id}</span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
+              <PhotoGraphGallery
+                label="Photograph thumbnails"
+                nodes={filteredGraphNodes}
+                onOpen={setSelectedNodeId}
+              />
             )}
           </div>
           <div className="pg-photo-maintenance">
