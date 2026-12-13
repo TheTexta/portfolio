@@ -62,6 +62,13 @@ last known condition. Expand it for dated website, worker, deployment and storag
 readings. A temporary refresh failure leaves the last snapshot read-only until
 verification succeeds. Losing owner access clears the snapshot.
 
+**Local fleet report** reads an explicitly selected, on-demand infrastructure
+CLI JSON file in browser memory only: no upload, persistence, background
+collection or new permissions. Six report-only sites (including Mybrain) remain
+separate from the unchanged five-site registration/access model. Reasons and
+other free text are discarded. Clear the report, leave Operations, or lose owner
+access to remove it. See the [import contract](docs/photo-graph-admin.md#local-fleet-report).
+
 In Access, expand an account reference for its full ID. Review the ID, project
 and memberships before confirming a change. Results appear beside the project.
 Shared membership is not proof of effective site access; check the site's own
@@ -70,9 +77,17 @@ access list when it uses legacy or shadow mode.
 ## Checks
 
 ```bash
+npm run doctor
 npm run check
 npm test
+npm run verify
 ```
+
+`doctor` checks only local Node/dependency versions against the lockfile; it
+does not inspect services or repair anything. `verify` runs `check`, tests and
+`build:offline`: a disposable, credential-free production compilation with local
+font substitutes and blocked Node networking, not a deployable production build.
+Normal CI retains its stronger build, Auth and browser checks.
 
 `check` validates tracked paths, ESLint, TypeScript and Prettier. Unit/algorithm
 tests use local fixtures, not production services. For a local production server,

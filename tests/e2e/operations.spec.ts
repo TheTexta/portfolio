@@ -2,6 +2,86 @@ import { expect, test } from "@playwright/test";
 import { DEFAULT_PHOTO_GRAPH_RUNTIME_CONTROLS } from "../../lib/photo-graph/graph-controls";
 import { DEFAULT_SPARSE_EDGE_GENERATION_CONFIG } from "../../lib/photo-graph/sparse-edge-generation";
 
+test("local fleet imports never upload or extend access, and clear on authority loss", async ({
+  page,
+  context,
+}) => {
+  await context.route("https://**/*", (route) => route.abort());
+  await context.request.post("/api/admin/photo-graph/login", {
+    data: { email: "admin@example.test", password: "test-password" },
+  });
+  let denied = false;
+  const writes: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() !== "GET") writes.push(request.url());
+  });
+  await page.route("**/api/admin/operations", (route) =>
+    route.fulfill(
+      denied
+        ? { status: 403, json: null }
+        : {
+            json: { reports: [], projects: [], members: [], audit: [] },
+          },
+    ),
+  );
+  await page.goto("/admin/operations");
+  const panel = page.getByRole("region", { name: "Local fleet report" });
+  const picker = page.getByLabel("Choose local fleet JSON");
+  await expect(picker).toBeEnabled();
+  await picker.setInputFiles({
+    name: "private-name.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({
+        version: 1,
+        sampledAt: new Date(Date.now() - 360000).toISOString(),
+        checks: [
+          {
+            id: "mybrain.http",
+            ok: false,
+            status: null,
+            ms: 0,
+            reason: "secret-reason",
+          },
+        ],
+        sites: [{ id: "mybrain", bytes: 0, bytesPerDay: -5 }],
+      }),
+    ),
+  });
+  await expect(panel).toContainText("Stale sample");
+  await expect(panel).toContainText("Last: Failed · HTTP unknown · 0 ms");
+  await expect(panel).toContainText("Mybrain");
+  await expect(panel).not.toContainText("secret-reason");
+  await expect(panel).not.toContainText("private-name");
+  await expect(page.locator(".ops-directory").getByRole("button")).toHaveCount(
+    5,
+  );
+  await picker.setInputFiles({
+    name: "bad.json",
+    mimeType: "application/json",
+    buffer: Buffer.from('{"private-secret"'),
+  });
+  await expect(panel.getByRole("alert")).toContainText("Could not read");
+  await expect(panel).not.toContainText("mybrain.http");
+  await picker.setInputFiles({
+    name: "report.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({
+        version: 1,
+        sampledAt: new Date().toISOString(),
+        checks: [{ id: "portfolio.http", ok: true, status: 200, ms: 0 }],
+        sites: [],
+      }),
+    ),
+  });
+  await expect(panel).toContainText("portfolio.http");
+  denied = true;
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(panel).toHaveCount(0);
+  expect(writes).toEqual([]);
+});
+
 test("reports stay in project order across refresh and never imply missing readings are healthy", async ({
   page,
   context,

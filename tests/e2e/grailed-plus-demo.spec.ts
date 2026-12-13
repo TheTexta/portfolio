@@ -6,6 +6,27 @@ const analysisEnd = timeline.stages[0].durationMs;
 const reorderEnd = analysisEnd + timeline.stages[1].durationMs;
 const duration = reorderEnd + timeline.stages[2].durationMs;
 
+test("an unavailable demo offers the local write-up and a retry without trusting foreign messages", async ({
+  page,
+  context,
+}) => {
+  await context.route("https://**/*", (route) => route.abort());
+  await page.goto("/grailed-plus#feature-pricing");
+  const section = page.locator("#feature-pricing");
+  await section.scrollIntoViewIfNeeded();
+  await expect(
+    section.getByText("Sample-data demo is temporarily unavailable"),
+  ).toBeVisible({ timeout: 15000 });
+  await expect(
+    section.getByRole("link", { name: "Read how Grailed Plus works" }),
+  ).toHaveAttribute("href", "/write-ups/grailed-plus");
+  await expect(section.locator("iframe")).toHaveAttribute("inert", "");
+  await section
+    .getByRole("button", { name: "Retry loading live demo" })
+    .click();
+  await expect(section.getByText("Loading the sample-data demo")).toBeVisible();
+});
+
 for (const colorScheme of ["light", "dark"] as const) {
   test(`feature navigation stays in the description and the showcase scrolls freely (${colorScheme})`, async ({
     page,

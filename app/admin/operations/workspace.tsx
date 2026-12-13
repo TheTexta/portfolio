@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Action, Field, Notice, Review } from "@/lib/shared-cms/react";
 import AdminWorkspace from "../admin-workspace";
 import { Directory } from "./directory";
+import { LocalFleet } from "./local-fleet";
 import {
   projects,
   projectKeys,
@@ -337,13 +338,16 @@ export default function Operations({ graph }: { graph: boolean }) {
           <Notice>Register an existing site in Projects to get started.</Notice>
         )}
         {data && section === "Operations" && (
-          <Directory
-            data={data}
-            now={now}
-            loading={loading || busy}
-            unverified={!!error}
-            refresh={refresh}
-          />
+          <>
+            <Directory
+              data={data}
+              now={now}
+              loading={loading || busy}
+              unverified={!!error}
+              refresh={refresh}
+            />
+            <LocalFleet now={now} locked={locked} unverified={!!error} />
+          </>
         )}
         {data && section === "Access" && (
           <>

@@ -60,7 +60,7 @@ test.afterEach(async ({ page }) =>
   expect(problems.get(page) ?? []).toEqual([]),
 );
 
-test("opening links distinguish live preview, frozen inspectors and saved selection evidence", async ({
+test("opening links distinguish live preview, frozen demonstrations and saved selection evidence", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -79,7 +79,7 @@ test("opening links distinguish live preview, frozen inspectors and saved select
     "#section-colour-model-comparison-and-review-method",
   );
   await expect(article).toContainText(
-    "The two inspectors use a frozen 4 November 2026 extraction",
+    "The two demonstrations use a frozen 4 November 2026 extraction",
   );
   await expect(article).toContainText(
     "100 photographs and seven queries from August",

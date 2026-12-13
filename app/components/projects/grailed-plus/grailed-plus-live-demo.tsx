@@ -11,6 +11,7 @@ import {
 import { RotateCw } from "lucide-react";
 
 import { cn } from "@/lib/cn";
+import { PROJECT_ROUTES } from "@/app/components/projects/project-routes";
 import AnimationPlayer from "@/app/components/ui/animation-player";
 import type { AnimationFrame } from "@/lib/animation/timeline";
 import comparisonTimeline from "@/public/projects/grailed-plus/recorded-demo/recorded-comparison-timeline.json";
@@ -383,6 +384,12 @@ export default function GrailedPlusLiveDemo({
           {hasTimedOut ? (
             <span className="flex flex-col items-center gap-3">
               <span>Sample-data demo is temporarily unavailable</span>
+              <a
+                href={PROJECT_ROUTES.grailedPlusWriteUp}
+                className="underline underline-offset-4"
+              >
+                Read how Grailed Plus works
+              </a>
               <button
                 type="button"
                 onClick={retryDemo}

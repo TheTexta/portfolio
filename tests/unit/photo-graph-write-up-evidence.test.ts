@@ -63,7 +63,7 @@ describe("Photo Graph article evidence boundaries", () => {
     expect(copy).toContain("held-out review");
   });
 
-  it("preserves the existing sections and inspectors without promising better 3D retrieval", () => {
+  it("preserves the existing sections and animations without promising better 3D retrieval", () => {
     expect(article.match(/^#{2,3} .+$/gm)).toEqual([
       "## Browsing by colour",
       "## Defining what “similar” means",
@@ -73,7 +73,7 @@ describe("Photo Graph article evidence boundaries", () => {
       "## Updating the archive",
       "### Recovering interrupted uploads",
     ]);
-    expect(article).toContain("<ComparisonDemo />");
+    expect(article).toContain("<ColorTransformAnimation />");
     expect(article).toContain("<NeighboursDemo />");
     expect(copy).toContain("photographs on my bedroom wall");
     expect(copy).toContain(

@@ -47,7 +47,12 @@ describe("bur1alrites write-up", () => {
       expect(figure.position).toBeGreaterThan(spatialSection);
       expect(figure.position).toBeLessThan(costSection);
     }
-    expect(article).toContain("Local inspection with wireframe");
+    expect(article).toContain(
+      'caption="The displaced video mesh with wireframe and camera guides."',
+    );
+    expect(article).toContain(
+      "An off-angle inspection of the actual home scene: a wireframe video plane",
+    );
     expect(article).toContain('<ProjectPreview projectId="bur1alrites" />');
   });
 

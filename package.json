@@ -8,6 +8,9 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:offline": "node scripts/build-offline.mjs",
+    "doctor": "node scripts/doctor.mjs",
+    "verify": "npm run check && npm test && npm run build:offline",
     "grailed-plus:sync-demo": "node scripts/grailed-plus/sync-recorded-demo.mjs",
     "start": "next start",
     "lint": "eslint",

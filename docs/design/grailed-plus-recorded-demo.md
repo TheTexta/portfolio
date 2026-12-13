@@ -34,6 +34,12 @@ It includes the six WebPs, attribution page, MIT code license, full-precision
 recording and file-hash inventory; it never includes ONNX/WASM. The wrapper still
 validates both origin and window for same-origin messages.
 
+If a specimen never completes its validated readiness handshake, the wrapper
+shows an eight-second outage state with a retry and a same-site write-up link.
+Visitors can read the project without relying on the hosted demo. The frame
+remains inert until a valid same-frame/origin/version/feature message arrives;
+timeouts do not weaken that bridge.
+
 Refresh the generated files with `npm run grailed-plus:sync-demo`, using the
 adjacent `../grailed-plus` source repository (or pass its path as the command's
 argument). This runs the owning demo build and copies its static output without

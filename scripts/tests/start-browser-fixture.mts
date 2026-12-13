@@ -13,6 +13,7 @@ import {
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { offlineLayout } from "../build-offline.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const port = Number(process.env.PORTFOLIO_TEST_PORT ?? "3107");
@@ -132,6 +133,10 @@ for (const path of [
 }
 for (const path of ["node_modules", "public"])
   await symlink(join(root, path), join(fixture, path), "dir");
+if (process.env.PORTFOLIO_TEST_OFFLINE === "1") {
+  const layout = join(fixture, "app/layout.tsx");
+  await writeFile(layout, offlineLayout(await readFile(layout, "utf8")));
+}
 // The development-only badge can cover real bottom-left controls. Disable it
 // only in this disposable copy; keep the application's own config unchanged.
 const configPath = join(fixture, "next.config.ts");

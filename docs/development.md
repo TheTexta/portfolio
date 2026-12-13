@@ -61,13 +61,30 @@ ESLint, TypeScript and Prettier in that order. `npm run format` rewrites files;
 avoid unrelated repository-wide formatting diffs.
 
 ```bash
+npm run doctor
 npm run check
 npm test
+npm run verify
 npm run admin:validate-auth
 npx playwright install chromium
 npm run test:e2e
 ```
 
+- `doctor` is read-only and local: supported Node version plus installed direct
+  dependencies against `package-lock.json`. It does not load dotenv, call services,
+  install dependencies or change configuration. The separate `photo-graph:doctor`
+  still performs configured-service inspection; do not confuse the two.
+- `verify` runs `check`, `test`, then `build:offline`. The offline build copies
+  application source into its own unique `.tmp/offline-build-*` fixture, symlinks
+  existing dependencies/public assets, and never copies dotenv files. It does not
+  inherit application configuration, credentials or `NODE_OPTIONS`. Only in that
+  disposable fixture, Google font calls are replaced with already-bundled local
+  fonts. Node fetch/HTTP/socket calls are blocked and telemetry is disabled.
+  It runs Next's webpack production compiler and removes its own fixture/output
+  on completion. Interruption can leave that fixture for manual inspection.
+  This is an offline compilation smoke check, not an OS network sandbox, exact
+  production typography check or release artifact. It still needs normal build
+  disk space; don't run it when disk-constrained.
 - `npm test` runs upload/recovery/storage tests, transactional SQL tests in
   isolated in-memory PGlite, benchmark-scope tests, and offline colour/edge
   validators. These do not contact production services.
@@ -78,7 +95,8 @@ npm run test:e2e
   previews, graph rendering and upload reload/retry. Browser fixtures copy the
   application under disposable `.tmp/`, use test-only Supabase settings and a
   local Auth stub, and intercept relevant backend/media requests. They do not
-  load `.env.local`.
+  load `.env.local`. Set `PORTFOLIO_TEST_OFFLINE=1` to use the offline build's
+  bundled substitute fonts for functional browser tests without Google downloads.
   The disposable copy disables Next.js's development badge so it cannot cover
   real controls; the application's own configuration is unchanged.
 

@@ -96,6 +96,60 @@ unverified and read-only. Refresh to unlock changes. An authorization denial
 clears the snapshot. To disable operations, remove the operator setting and redeploy through
 the approved release procedure. Preserve the membership and audit records.
 
+### Local fleet report
+
+In the authenticated Operations view, **Choose local fleet JSON** opens an explicit
+operator-local file picker. Generate the report on demand with the separate
+infrastructure CLI, then select it here. The UI does not run that CLI or initiate
+fleet probes. It reads the file locally; there is no upload endpoint, local/session
+storage, database write or automatic report refresh. Existing authenticated
+Operations refreshes continue unchanged.
+
+The report is a versioned, untrusted observation, not proof of authenticity or
+effective site access. It cannot register a project or grant membership. Mybrain
+is report-only; the five registration/access keys and their authorization checks
+are unchanged. The imported snapshot is removed by **Clear local report**, leaving
+the Operations view, reloading, sign-out/navigation or a 401/403 authority denial.
+A temporary verification failure keeps it labelled read-only/unverified and
+disables new imports. An invalid replacement clears the previous import.
+
+Version 1 contract:
+
+```json
+{
+  "version": 1,
+  "sampledAt": "2026-12-12T12:00:00.000Z",
+  "checks": [{ "id": "portfolio.http", "ok": true, "status": 200, "ms": 0 }],
+  "sites": [
+    {
+      "id": "portfolio",
+      "revision": "abcdef0",
+      "deploy": "ready",
+      "bytes": 0,
+      "bytesPerDay": -100
+    }
+  ]
+}
+```
+
+- Maximum 256 KiB UTF-8, 256 unique probes and six unique site records.
+- Probe IDs: 1–64 ASCII letters/digits, `.`, `:`, `-` or `_`. `ok` is a required
+  boolean; `status` is required nullable HTTP 100–599; `ms` is required nullable,
+  finite and nonnegative. Zero is a measurement, not missing. A contradictory
+  HTTP error is never displayed as passed solely because `ok` is true.
+  `inventory.api.unauthenticated` and `api.gateway.unauthenticated` require
+  both `ok: true` and HTTP 401, verifying that anonymous access was denied.
+- Site IDs: `portfolio`, `elliot`, `arnaud`, `anya`, `bur1alrites`, `mybrain`.
+  Optional revision is 7–40 lowercase hex characters; deploy is `ready`, `error`,
+  `building` or `unknown`; bytes is a nonnegative safe integer; bytesPerDay is
+  signed and finite. Missing optional measurements remain unknown, never zero.
+- `sampledAt` must be a real ISO UTC timestamp ending in `Z` (seconds or up to
+  three fractional digits). Samples older than five minutes are stale; dates
+  more than 30 seconds ahead are unknown-time observations, not current health.
+- Optional raw `reason` and all unrecognized fields are discarded, never retained,
+  displayed or logged. Parser/read errors show fixed recovery copy, not source
+  contents or filenames. Invalid/duplicate records reject the whole import.
+
 ## Required schema
 
 Before enabling recoverable uploads on another instance, review the canonical

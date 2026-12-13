@@ -253,3 +253,16 @@
 .dy-admin .cms-body > section {
   scroll-margin-top: 1rem;
 }
+.dy-admin .ops-fleet {
+  margin-top: 2rem;
+  padding-block: 1.5rem;
+  border-top: 1px solid var(--cms-ink);
+}
+.dy-admin .ops-fleet h3 {
+  margin-block: 1.5rem 0.5rem;
+  font-weight: 600;
+}
+.dy-admin .ops-fleet :is(input, dt) {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}

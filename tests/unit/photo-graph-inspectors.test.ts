@@ -78,16 +78,22 @@ describe("decision-led Photo Graph inspectors", () => {
     expect(markup).not.toMatch(/NaN/);
   });
 
-  it("keeps five engineering sections, the real graph and two supporting demos", async () => {
+  it("keeps five engineering sections, the real graph and two supporting animations", async () => {
     const article = await readFile(
       new URL("../../app/write-ups/photo-graph/write-up.mdx", import.meta.url),
       "utf8",
     );
     expect(article.match(/^## /gm)).toHaveLength(5);
     expect(article).toContain('<ProjectPreview projectId="photo-graph" />');
-    expect(article).toContain("<ComparisonDemo />");
+    expect(article).toContain("<ColorTransformAnimation />");
     expect(article.indexOf("<ProjectPreview")).toBeLessThan(
-      article.indexOf("<ComparisonDemo"),
+      article.indexOf("<ColorTransformAnimation"),
+    );
+    expect(article.indexOf("<ColorTransformAnimation")).toBeGreaterThan(
+      article.indexOf("## Defining what “similar” means"),
+    );
+    expect(article.indexOf("<ColorTransformAnimation")).toBeLessThan(
+      article.indexOf("## Turning similarity into a useful graph"),
     );
     expect(article).toContain("<NeighboursDemo");
     expect(article).not.toMatch(
