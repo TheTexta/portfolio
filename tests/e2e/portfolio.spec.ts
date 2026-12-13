@@ -68,14 +68,15 @@ for (const colorScheme of ["light", "dark"] as const) {
   });
 }
 
-test("site header rails and inner ticks follow the shared padding and content column", async ({
+test("site header keeps edge controls independent of the gutter and content ticks", async ({
   page,
 }) => {
   for (const path of ["/", "/write-ups/bot-or-not"]) {
     await page.goto(path);
     const header = page.locator("main > header");
     const navigation = header.locator(":scope > nav");
-    await expect(navigation).toHaveCSS("font-size", "11px");
+    await expect(navigation).toHaveCSS("font-size", "12px");
+    await expect(navigation).toHaveCSS("line-height", "12px");
     await expect(navigation).toHaveCSS("font-weight", "600");
     await expect(navigation).toHaveCSS("letter-spacing", "normal");
     const ticks = header.locator("[data-header-gutter-ticks]");
@@ -116,8 +117,8 @@ test("site header rails and inner ticks follow the shared padding and content co
         0,
       );
       expect(headerBounds.height).toBeCloseTo(32, 0);
-      await expect(navigation).toHaveCSS("padding-left", `${gutter}px`);
-      await expect(navigation).toHaveCSS("padding-right", `${gutter}px`);
+      await expect(navigation).toHaveCSS("padding-left", "8px");
+      await expect(navigation).toHaveCSS("padding-right", "8px");
       if (width - 2 * gutter <= 915) {
         await expect(innerTicks).toBeHidden();
       } else {
@@ -160,6 +161,29 @@ test("homepage header keeps About without a Contact link", async ({ page }) => {
   await expect(
     page.locator("#contact").getByRole("heading", { name: "Contact" }),
   ).toBeVisible();
+});
+
+test("the write-up theme switch changes the page and only persists on desktop", async ({
+  page,
+  isMobile,
+}) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/write-ups/bot-or-not");
+  const nav = page.locator("main > header > nav");
+  const theme = nav.getByRole("checkbox", { name: "Dark mode" });
+  await theme.focus();
+  await page.keyboard.press("Space");
+  await expect(theme).toBeChecked();
+  await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
+
+  await nav.getByRole("link", { name: "Index" }).click();
+  await expect(page).toHaveURL("/#projects");
+  await expect(page.locator("html")).toHaveCSS(
+    "color-scheme",
+    isMobile ? "light" : "dark",
+  );
+  if (isMobile) await expect(theme).toBeHidden();
+  else await expect(theme).toBeChecked();
 });
 
 for (const reducedMotion of ["reduce", "no-preference"] as const) {

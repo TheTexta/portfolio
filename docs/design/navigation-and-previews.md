@@ -24,8 +24,13 @@ The homepage, its `/portfolio` alias and the write-up articles share a navbar
 in `app/(portfolio)/layout.tsx`. Client navigation keeps the same navbar and
 directory mounted while the destination text and About/Index control update.
 The homepage sections and article content are server-rendered. Their 32px
-navbar has a 1px bottom rule. The 28px gutter ticks start 4px above the
-header bottom and follow the 20/32/48px navigation insets. A second pair
+navbar uses 12px semibold text, 8px side insets and a 1px bottom rule.
+The 32×12px theme switch has a screen-reader label. On mobile, the homepage
+follows the system theme and hides the switch. The write-up switch allows a
+temporary reading preference that resets on leaving the articles, changing
+the system theme or crossing the mobile breakpoint.
+The 28px gutter ticks start 4px above the header bottom and follow the
+20/32/48px page gutters independently of the links. A second pair
 extends 12px below the header at the edges of the centred 913px column
 when the available width exceeds 915px. Only header links
 draw a 1px left-to-right underline over 80ms ease-out on hover or keyboard

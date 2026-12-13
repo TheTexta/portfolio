@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import {
   createContext,
   useContext,
@@ -8,6 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { PROJECT_ROUTES } from "@/app/components/projects/project-routes";
 import {
   THEME_MEDIA_QUERY,
   THEME_MOBILE_QUERY,
@@ -64,6 +66,7 @@ function getInitialThemeState() {
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
+  const isWriteUp = usePathname().startsWith(`${PROJECT_ROUTES.writeUps}/`);
   const [{ darkMode, preference }, setThemeState] =
     useState(getInitialThemeState);
 
@@ -95,7 +98,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       mediaQuery.removeEventListener("change", syncTheme);
       mobileQuery.removeEventListener("change", syncTheme);
     };
-  }, [preference]);
+  }, [preference, isWriteUp]);
 
   useEffect(() => {
     try {
@@ -114,20 +117,23 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     () => ({
       darkMode,
       toggleTheme: () => {
-        if (window.matchMedia(THEME_MOBILE_QUERY).matches) {
-          applyDocumentTheme(window.matchMedia(THEME_MEDIA_QUERY).matches);
-          return;
-        }
+        const mobile = window.matchMedia(THEME_MOBILE_QUERY).matches;
+        if (mobile && !isWriteUp) return;
 
         const nextDarkMode = !darkMode;
         applyDocumentTheme(nextDarkMode);
-        setThemeState({
+        // Mobile reading overrides end at the next sync; keep the desktop preference.
+        setThemeState((current) => ({
           darkMode: nextDarkMode,
-          preference: nextDarkMode ? "dark" : "light",
-        });
+          preference: mobile
+            ? current.preference
+            : nextDarkMode
+              ? "dark"
+              : "light",
+        }));
       },
     }),
-    [darkMode],
+    [darkMode, isWriteUp],
   );
 
   return (

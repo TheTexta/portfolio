@@ -25,7 +25,7 @@ export default function PortfolioHeader() {
   return (
     <SiteHeader
       ariaLabel={project && `${project.title} navigation`}
-      className="[view-transition-name:portfolio-header]"
+      className="[view-transition-name:portfolio-header] [&>nav]:px-2 [&>nav]:text-xs/none"
       directory={
         <HeaderDirectory
           segments={home ? (section?.label ? [section] : []) : undefined}
@@ -44,7 +44,10 @@ export default function PortfolioHeader() {
           Index
         </Link>
       )}
-      <ThemeToggle className={home ? "hidden sm:inline-flex" : undefined} />
+      <ThemeToggle
+        compact
+        className={home ? "hidden sm:inline-flex" : undefined}
+      />
     </SiteHeader>
   );
 }

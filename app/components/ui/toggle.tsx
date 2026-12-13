@@ -5,6 +5,7 @@ import { cn } from "@/lib/cn";
 type ToggleProps = {
   label: string;
   checked: boolean;
+  compact?: boolean;
   disabled?: boolean;
   onChange: (checked: boolean) => void;
   className?: string;
@@ -13,6 +14,7 @@ type ToggleProps = {
 export default function Toggle({
   label,
   checked,
+  compact = false,
   disabled,
   onChange,
   className,
@@ -24,7 +26,7 @@ export default function Toggle({
         className,
       )}
     >
-      <span>{label}</span>
+      <span className={compact ? "sr-only" : undefined}>{label}</span>
       <input
         type="checkbox"
         checked={checked}
@@ -34,12 +36,16 @@ export default function Toggle({
       />
       <span
         aria-hidden="true"
-        className="inline-flex h-[18px] w-[34px] shrink-0 items-center border border-ink p-0.5"
+        className={cn(
+          "inline-flex shrink-0 items-center border border-ink p-0.5",
+          compact ? "h-3 w-8" : "h-[18px] w-[34px]",
+        )}
       >
         <span
           className={cn(
-            "block size-3 bg-ink transition-transform duration-150 motion-reduce:transition-none",
-            checked && "translate-x-4",
+            "block bg-ink transition-transform duration-150 motion-reduce:transition-none",
+            compact ? "h-1.5 w-3.5" : "size-3",
+            checked && (compact ? "translate-x-3" : "translate-x-4"),
           )}
         />
       </span>
