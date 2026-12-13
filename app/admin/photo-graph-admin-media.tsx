@@ -180,7 +180,7 @@ export function PhotoGraphAdminPhotoDetail({
             <dt>Graph visibility</dt>
             <dd>
               {graphSource === "database"
-                ? "Included in the public database graph."
+                ? "Included in the public database graph. In use."
                 : "Included in the static fallback; live catalogue membership unconfirmed."}
             </dd>
           </div>
@@ -228,6 +228,10 @@ export function PhotoGraphAdminPhotoDetail({
       <Action tone="danger" disabled={deleteDisabled} onClick={onDelete}>
         Delete
       </Action>
+      <p className="pg-note">
+        Catalogue withdrawal, not unused-file cleanup. Review queued originals
+        separately in Media.
+      </p>
     </PhotoGraphAdminDialog>
   );
 }

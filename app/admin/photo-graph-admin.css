@@ -346,6 +346,48 @@
   height: min(700px, 70svh);
   min-height: 218px;
 }
+.pg-admin #media > .pg-note {
+  margin-top: 12px;
+}
+.pg-admin .pg-media-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 24px;
+}
+.pg-admin .pg-media-filters label {
+  display: grid;
+  flex: 1 1 240px;
+  gap: 8px;
+  font-size: 14px;
+}
+.pg-admin .pg-media-filters :is(input, select) {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--cms-ink);
+  background: var(--cms-canvas);
+  font-size: 16px;
+}
+.pg-admin .pg-media-list > li {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 16px;
+  border-top: 1px solid var(--cms-rule);
+}
+.pg-admin .pg-media-list > li > div {
+  min-width: 0;
+}
+.pg-admin .pg-media-list > li > .cms-action {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.pg-admin .pg-media-list .pg-source-path {
+  margin-block: 8px;
+  overflow-wrap: anywhere;
+}
 @media (width < 64rem) {
   .pg-admin .pg-graph-layout {
     grid-template-columns: minmax(0, 280px) minmax(0, 1fr);

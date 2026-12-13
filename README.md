@@ -55,6 +55,14 @@ thumbnails. Filters use the last loaded graph, not unsaved preview settings.
 The active tab labels each Photo Graph and Operations view. The editor and
 Operations footer opens the portfolio homepage in a new tab.
 
+**Media** separates in-use graph originals from withdrawn uploads queued for R2
+cleanup. Inspect a candidate and explicitly confirm permanent deletion of that
+one verified-unused original. Fresh checks protect catalogue, static fallback and
+unfinished-upload references. Staging, unknown files, repository assets and
+external embeds are excluded; on-demand transforms have no stored derivatives
+to delete. This is not a bucket inventory or cache purge. See the
+[Media safety contract](docs/photo-graph-admin.md#media-and-unused-originals).
+
 Operations lists the five projects in a fixed order, with missing or stale reports called out
 above the directory. Open one row at a time; while a row has focus, keys 1–5
 select a project and Escape collapses it. Each row separates freshness from the

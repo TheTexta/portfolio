@@ -102,7 +102,7 @@ export async function POST(request: NextRequest) {
       await processPhotoGraphR2CleanupJob(cleanupJobId);
     } catch {
       warning =
-        "Photo was removed from the graph, but its R2 object is queued for cleanup. Retry R2 cleanup from the admin area.";
+        "Photo was removed from the graph, but its R2 object is queued for cleanup. Review R2 cleanup in Media; protected references keep the original.";
     }
   } else if (deletedNode.storagePath) {
     try {

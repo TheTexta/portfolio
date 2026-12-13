@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   remove: vi.fn(),
   complete: vi.fn(),
   list: vi.fn(),
+  active: vi.fn(),
+  fallback: vi.fn(),
 }));
 vi.mock("@/lib/server/admin-auth", () => ({ getAdminUser: mocks.admin }));
 vi.mock("@/lib/photo-graph/database", () => ({
@@ -14,6 +16,10 @@ vi.mock("@/lib/photo-graph/database", () => ({
   photoGraphR2PathIsReferenced: mocks.referenced,
   completePhotoGraphR2CleanupJob: mocks.complete,
   listPendingPhotoGraphR2CleanupJobs: mocks.list,
+  photoGraphNodeHasActiveUpload: mocks.active,
+}));
+vi.mock("@/lib/photo-graph/graph-store", () => ({
+  readStaticGraph: mocks.fallback,
 }));
 vi.mock("@/lib/server/photo-graph-r2", () => ({
   removePhotoGraphR2PublishedObject: mocks.remove,
@@ -22,20 +28,40 @@ vi.mock("@/lib/server/photo-graph-r2", () => ({
 import {
   processPhotoGraphR2CleanupJob,
   retryPhotoGraphR2CleanupJobs,
+  inspectPhotoGraphR2CleanupJobs,
 } from "@/lib/server/photo-graph-r2-cleanup";
-import { POST } from "@/app/api/admin/photo-graph/cleanup/route";
+import { GET, POST } from "@/app/api/admin/photo-graph/cleanup/route";
 
 const path = "photography-images/127.png";
+const job = {
+  id: 3,
+  node_id: 127,
+  storage_provider: "r2",
+  storage_path: path,
+  completed_at: null,
+};
+function request(
+  payload: unknown = {
+    id: 3,
+    storagePath: path,
+    confirmation: "PERMANENTLY DELETE UNUSED",
+  },
+  origin = "http://localhost",
+) {
+  return new Request("http://localhost/api/admin/photo-graph/cleanup", {
+    method: "POST",
+    headers: { origin, "content-type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.admin.mockResolvedValue({ id: "admin" });
-  mocks.load.mockResolvedValue({
-    id: 3,
-    storage_path: path,
-    completed_at: null,
-  });
+  mocks.load.mockResolvedValue(job);
   mocks.referenced.mockResolvedValue(false);
-  mocks.list.mockResolvedValue([{ id: 3 }]);
+  mocks.list.mockResolvedValue([job]);
+  mocks.active.mockResolvedValue(false);
+  mocks.fallback.mockResolvedValue([]);
 });
 
 describe("R2 Photo Graph deletion cleanup", () => {
@@ -48,24 +74,22 @@ describe("R2 Photo Graph deletion cleanup", () => {
     );
   });
 
-  it("retains a referenced or invalid target, and never removes an object on failure", async () => {
+  it("retains a referenced or invalid target", async () => {
     mocks.referenced.mockResolvedValueOnce(true);
     await expect(processPhotoGraphR2CleanupJob(3)).rejects.toThrow(
-      "still referenced",
+      "Still referenced",
     );
-    expect(mocks.remove).not.toHaveBeenCalled();
     mocks.load.mockResolvedValueOnce({
-      id: 4,
+      ...job,
       storage_path: "staging/private.png",
-      completed_at: null,
     });
-    await expect(processPhotoGraphR2CleanupJob(4)).rejects.toThrow(
+    await expect(processPhotoGraphR2CleanupJob(3)).rejects.toThrow(
       "Invalid R2 cleanup target",
     );
     expect(mocks.remove).not.toHaveBeenCalled();
   });
 
-  it("leaves failed removals pending so an admin can retry", async () => {
+  it("leaves failed removals pending for later explicit review", async () => {
     mocks.remove.mockRejectedValueOnce(new Error("R2 unavailable"));
     expect(await retryPhotoGraphR2CleanupJobs()).toEqual({
       attempted: 1,
@@ -73,23 +97,111 @@ describe("R2 Photo Graph deletion cleanup", () => {
       failed: 1,
     });
     expect(mocks.complete).not.toHaveBeenCalled();
-    expect(await retryPhotoGraphR2CleanupJobs()).toEqual({
-      attempted: 1,
-      resolved: 1,
-      failed: 0,
-    });
   });
-  it("authorizes the retry endpoint before listing or deleting objects", async () => {
+
+  it("protects fallback and unfinished-upload references even on a direct cleanup request", async () => {
+    mocks.fallback.mockResolvedValueOnce([{ storagePath: path }]);
+    await expect(processPhotoGraphR2CleanupJob(3)).rejects.toThrow(
+      "static fallback",
+    );
+    mocks.active.mockResolvedValueOnce(true);
+    await expect(processPhotoGraphR2CleanupJob(3)).rejects.toThrow(
+      "unfinished upload",
+    );
+    expect(mocks.remove).not.toHaveBeenCalled();
+  });
+
+  it("fails closed on unknown references, mismatched identity, paths or providers", async () => {
+    mocks.active.mockRejectedValueOnce(new Error("offline"));
+    await expect(processPhotoGraphR2CleanupJob(3)).rejects.toThrow();
+    await expect(
+      processPhotoGraphR2CleanupJob(3, "photography-images/999.jpg"),
+    ).rejects.toThrow("target changed");
+    for (const patch of [
+      { storage_provider: "supabase" },
+      { node_id: 5 },
+      { storage_path: "photography-images/_pending/127.png" },
+      { storage_path: "photography-images/%31%32%37.png" },
+      { storage_path: "photography-images/../127.png" },
+    ]) {
+      mocks.load.mockResolvedValueOnce({ ...job, ...patch });
+      await expect(processPhotoGraphR2CleanupJob(3)).rejects.toThrow(
+        "Invalid R2 cleanup target",
+      );
+    }
+    expect(mocks.remove).not.toHaveBeenCalled();
+    expect(mocks.complete).not.toHaveBeenCalled();
+  });
+
+  it("inspects without deleting, marks failed checks uncertain and discloses bounded lists", async () => {
+    mocks.referenced.mockRejectedValueOnce(new Error("offline"));
+    expect((await inspectPhotoGraphR2CleanupJobs()).assets[0].status).toBe(
+      "uncertain",
+    );
+    expect(mocks.remove).not.toHaveBeenCalled();
+    mocks.list.mockResolvedValueOnce(
+      Array.from({ length: 101 }, (_, index) => ({ ...job, id: index + 1 })),
+    );
+    const result = await inspectPhotoGraphR2CleanupJobs();
+    expect(result.assets).toHaveLength(100);
+    expect(result.hasMore).toBe(true);
+  });
+
+  it("authorizes reads and selected writes before listing or deleting objects", async () => {
     mocks.admin.mockResolvedValueOnce(null);
-    expect((await POST()).status).toBe(401);
+    expect((await GET()).status).toBe(401);
     expect(mocks.list).not.toHaveBeenCalled();
-    const response = await POST();
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({
-      ok: true,
-      attempted: 1,
-      resolved: 1,
-      failed: 0,
+    const read = await GET();
+    expect(read.headers.get("cache-control")).toBe("private, no-store");
+    expect(await read.json()).toMatchObject({
+      assets: [{ status: "unused", storagePath: path }],
     });
+    expect(mocks.remove).not.toHaveBeenCalled();
+    mocks.admin.mockResolvedValueOnce(null);
+    expect((await POST(request())).status).toBe(401);
+    expect(mocks.remove).not.toHaveBeenCalled();
+    const response = await POST(request());
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true, id: 3 });
+    expect(mocks.remove).toHaveBeenCalledOnce();
+  });
+
+  it("rejects bulk cleanup, foreign origins, missing confirmation and forged paths", async () => {
+    expect((await POST(request({}, "https://evil.test"))).status).toBe(403);
+    for (const payload of [
+      {},
+      { id: 3, storagePath: path },
+      {
+        id: 3,
+        storagePath: "staging/private.png",
+        confirmation: "PERMANENTLY DELETE UNUSED",
+      },
+    ]) {
+      expect((await POST(request(payload))).status).toBe(400);
+    }
+    expect(mocks.load).not.toHaveBeenCalled();
+    expect(mocks.remove).not.toHaveBeenCalled();
+  });
+
+  it("rechecks a now-used original rather than trusting its earlier unused reading", async () => {
+    await GET();
+    mocks.referenced.mockResolvedValueOnce(true);
+    const response = await POST(request());
+    expect(response.status).toBe(409);
+    expect(mocks.remove).not.toHaveBeenCalled();
+  });
+
+  it("does not claim confirmed cleanup or retry after a lost completion response", async () => {
+    mocks.complete.mockRejectedValueOnce(new Error("lost response"));
+    expect((await POST(request())).status).toBe(409);
+    expect(mocks.remove).toHaveBeenCalledOnce();
+  });
+
+  it("does nothing for a completed job and validates IDs before any lookup", async () => {
+    await expect(processPhotoGraphR2CleanupJob(-1)).rejects.toThrow();
+    expect(mocks.load).not.toHaveBeenCalled();
+    mocks.load.mockResolvedValueOnce({ ...job, completed_at: "done" });
+    await processPhotoGraphR2CleanupJob(3, path);
+    expect(mocks.remove).not.toHaveBeenCalled();
   });
 });

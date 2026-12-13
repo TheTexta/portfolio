@@ -209,7 +209,7 @@ test("failed refreshes show a contextual error, retain previous metadata and blo
   );
   await expect(manage).toContainText("Photo metadata is unavailable.");
   await expect(
-    manage.getByRole("button", { name: "Retry R2 Cleanup" }),
+    manage.getByRole("button", { name: "Review R2 Cleanup" }),
   ).toBeDisabled();
   fail = false;
   await manage.getByRole("button", { name: "Refresh", exact: true }).click();

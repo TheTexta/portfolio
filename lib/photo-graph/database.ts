@@ -677,7 +677,7 @@ export async function queuePhotoGraphR2Deletion(nodeId: string) {
 export async function listPendingPhotoGraphR2CleanupJobs(limit = 20) {
   const { data, error } = await getServiceRoleSupabase()
     .from("photo_graph_media_cleanup_jobs")
-    .select("id, storage_path")
+    .select("id, node_id, storage_provider, storage_path")
     .is("completed_at", null)
     .order("id", { ascending: true })
     .limit(limit);
@@ -688,7 +688,7 @@ export async function listPendingPhotoGraphR2CleanupJobs(limit = 20) {
 export async function loadPhotoGraphR2CleanupJob(id: number) {
   const { data, error } = await getServiceRoleSupabase()
     .from("photo_graph_media_cleanup_jobs")
-    .select("id, storage_path, completed_at")
+    .select("id, node_id, storage_provider, storage_path, completed_at")
     .eq("id", id)
     .maybeSingle();
   assertNoSupabaseError(error, "Failed to load Photo Graph R2 cleanup job");
@@ -707,6 +707,38 @@ export async function photoGraphR2PathIsReferenced(storagePath: string) {
     error,
     "Failed to verify R2 Photo Graph object references",
   );
+  if (data?.length) return true;
+  // External-only catalogue rows can still point to the same published original
+  // or transform. They are not cleanup targets, but their references must count.
+  const external = await selectAllRows<{ external_url: string }>(
+    async (from, to) =>
+      await getServiceRoleSupabase()
+        .from("photo_graph_nodes")
+        .select("external_url")
+        .not("external_url", "is", null)
+        .order("id", { ascending: true })
+        .range(from, to),
+  );
+  return external.some(({ external_url }) => {
+    try {
+      new URL(external_url);
+      return decodeURIComponent(external_url).includes(storagePath);
+    } catch {
+      // Malformed references are uncertain, never evidence of non-use.
+      return true;
+    }
+  });
+}
+
+/** Reserved node IDs are never reused; unfinished publication must keep its original. */
+export async function photoGraphNodeHasActiveUpload(nodeId: number) {
+  const { data, error } = await getServiceRoleSupabase()
+    .from("photo_graph_uploads")
+    .select("id")
+    .is("result", null)
+    .contains("node_ids", [nodeId])
+    .limit(1);
+  assertNoSupabaseError(error, "Failed to verify active Photo Graph uploads");
   return Boolean(data?.length);
 }
 

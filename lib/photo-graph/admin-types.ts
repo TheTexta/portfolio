@@ -72,6 +72,19 @@ export type DeletePhotoGraphResponse = {
   error?: string;
 };
 
+export type PhotoGraphCleanupAsset = {
+  id: number;
+  nodeId: number;
+  storagePath: string;
+  status: "unused" | "in-use" | "protected" | "uncertain";
+  reason: string;
+};
+
+export type PhotoGraphMediaResponse = {
+  assets: PhotoGraphCleanupAsset[];
+  hasMore: boolean;
+};
+
 export type PhotoGraphUploadRegistration = {
   storagePath: string;
   /** Absent in legacy recovery/journal payloads. */

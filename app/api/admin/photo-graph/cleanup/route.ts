@@ -1,27 +1,70 @@
 import { NextResponse } from "next/server";
 
 import { getAdminUser } from "@/lib/server/admin-auth";
-import { retryPhotoGraphR2CleanupJobs } from "@/lib/server/photo-graph-r2-cleanup";
+import {
+  inspectPhotoGraphR2CleanupJobs,
+  processPhotoGraphR2CleanupJob,
+} from "@/lib/server/photo-graph-r2-cleanup";
+import { SITE_ORIGIN } from "@/lib/site-config";
+import { isPhotoGraphR2PublishedKey } from "@/lib/photo-graph/r2-paths";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function POST() {
+function reply(data: unknown, status = 200) {
+  return NextResponse.json(data, {
+    status,
+    headers: { "cache-control": "private, no-store" },
+  });
+}
+
+export async function GET() {
   if (!(await getAdminUser())) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return reply({ error: "Unauthorized" }, 401);
   }
   try {
-    const result = await retryPhotoGraphR2CleanupJobs();
-    return NextResponse.json(
-      { ok: result.failed === 0, ...result },
-      {
-        headers: { "cache-control": "private, no-store" },
-      },
-    );
+    return reply(await inspectPhotoGraphR2CleanupJobs());
   } catch {
-    return NextResponse.json(
-      { error: "R2 cleanup could not be inspected. Retry later." },
-      { status: 503 },
+    return reply(
+      { error: "Media references could not be verified. Refresh to retry." },
+      503,
+    );
+  }
+}
+
+export async function POST(request: Request) {
+  const origin =
+    process.env.NODE_ENV === "production"
+      ? SITE_ORIGIN
+      : new URL(request.url).origin;
+  if (request.headers.get("origin") !== origin) return reply(null, 403);
+  if (request.headers.get("content-type")?.split(";")[0] !== "application/json")
+    return reply(null, 415);
+  if (!(await getAdminUser())) return reply({ error: "Unauthorized" }, 401);
+  const input = await request.json().catch(() => null);
+  if (
+    !input ||
+    !Number.isSafeInteger(input.id) ||
+    input.id < 1 ||
+    !isPhotoGraphR2PublishedKey(input.storagePath) ||
+    input.confirmation !== "PERMANENTLY DELETE UNUSED"
+  ) {
+    return reply(
+      { error: "Review one unused original before confirming." },
+      400,
+    );
+  }
+  try {
+    // Never trust the earlier inspection or a client-supplied usage label.
+    await processPhotoGraphR2CleanupJob(input.id, input.storagePath);
+    return reply({ ok: true, id: input.id });
+  } catch {
+    return reply(
+      {
+        error:
+          "Cleanup was not confirmed. The file may be protected or cleanup may be incomplete. Refresh Media before another attempt.",
+      },
+      409,
     );
   }
 }

@@ -44,7 +44,7 @@ to the portfolio header, rules and typography for sign-in, Photo Graph and
 Operations. The System, Light and Dark appearance setting applies to the
 workspace and graph preview independently of the public portfolio.
 
-Graph preview, Uploads and Photos switch between focused editor views; the
+Graph preview, Uploads, Photos and Media switch between focused editor views; the
 current view is underlined in the navigation and recorded in the URL fragment.
 Unsaved model/runtime settings, selected files and browser recovery survive view
 changes. The live preview sits above the model controls on narrow screens and
@@ -61,6 +61,57 @@ Delete to review removal. Delete review lists connected photos and does not
 remove them. Escape cancels before submission. Missing/failed thumbnails are
 labelled, never replaced with sample photographs. Storage-backed thumbnails
 use a 640px transform and the detail dialog requests 1280px on demand.
+
+### Media and unused originals
+
+**Media** inspects editor-managed Photo Graph uploads. **In-use graph assets**
+reuses the Photos contact sheet and opens the existing photo inspection in Photos.
+It includes only storage-backed nodes, not external embeds or repository assets.
+The graph section describes the last loaded snapshot, not a live bucket listing.
+Catalogue Delete still has its separate withdrawal review; it is not a claim
+that a currently public original is unused.
+
+**Withdrawn uploads · queued cleanup** reads the existing durable R2 deletion
+queue through authenticated `GET /api/admin/photo-graph/cleanup`. Opening or
+refreshing Media never deletes a file. It shows at most 100 pending jobs and
+explicitly discloses more results. It does not enumerate buckets or infer that a
+file is unused because it is old, unlisted, disconnected or absent from one view.
+
+Each original is **Unused**, **In use**, **Protected** or **Uncertain**. A canonical
+R2 key must match the queue's immutable node ID and provider. Current database
+references (including external URL aliases), checked-in static fallback references (conservatively including its
+unavailable historical nodes), and unfinished upload reservations protect it.
+Failed checks never become unused. The same guards now protect immediate
+post-withdrawal R2 cleanup; fallback references therefore intentionally leave
+some withdrawn originals queued until those references are separately retired.
+Node IDs are monotonically reserved and must not be reused or manually reattached
+while cleanup is under review; this is not a transaction spanning R2 and Postgres.
+
+Inspect one original for its path, job ID, usage reason and provider-aware preview.
+**Review permanent deletion** is enabled only for a verified unused result while
+database writes are available and this browser has no pending/unreadable recovery.
+Confirming lists that exact path and the lack of undo/Supabase backup. The
+same-origin JSON POST accepts one ID, matching path and explicit confirmation;
+it authenticates again and repeats all server reference checks before reusing the
+existing removal/completion flow. Client usage labels never authorize deletion.
+The old unreviewed bulk retry POST is no longer accepted; Photos' **Review R2
+Cleanup** opens Media instead.
+
+On a failed/lost response, completion is unknown: no automatic retry occurs.
+The retained snapshot becomes read-only; refresh and inspect before another
+attempt. Authorization denial clears cleanup data. Existing cleanup journals
+survive partial object/database completion; no new schema or permission is needed.
+
+Photo Graph generates derivatives on demand through the shared Worker or legacy
+Storage, not as editor-owned stored objects. Media has no stored derivatives to
+remove and does not purge CDN copies. Unjournaled/unknown files, all private
+staging, active recovery originals and legacy Supabase originals remain outside
+permanent cleanup. There is no broad Supabase/R2 orphan deletion or repository
+asset removal. Usage outside the editor is not globally tracked; the bounded
+queue is a known withdrawal workflow, not a general proof of internet-wide non-use.
+
+Local regression coverage uses mocked database/storage and an isolated Auth
+browser fixture; it does not contact services, delete real files or deploy code.
 
 `CMS_ACCESS_MODE` is server-only. Unset or `legacy` uses `SUPABASE_ADMIN_USER_IDS`;
 `shadow` compares the verified user's `cms_has_access('portfolio')` decision
@@ -219,7 +270,7 @@ journal. Do not delete either kind as a diagnostic.
 
 See [R2 configuration and diagnostics](photo-graph-r2-migration.md#application-configuration-and-diagnostics)
 for the write-provider flag, bucket-scoped credentials, staging privacy,
-**Check R2 Access** and **Retry R2 Cleanup**. Legacy batches keep their original
+**Check R2 Access** and **Review R2 Cleanup**. Legacy batches keep their original
 provider even after a deploy. Missing provider metadata still means Supabase
 outside the explicitly migrated static snapshot.
 

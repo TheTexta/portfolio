@@ -27,6 +27,7 @@ import {
   Transfer,
 } from "@/lib/shared-cms/react";
 import AdminWorkspace from "./admin-workspace";
+import PhotoGraphMedia from "./photo-graph-media";
 import {
   PhotoGraphAdminDialog,
   PhotoGraphAdminPhotoDetail,
@@ -294,7 +295,9 @@ export default function PhotoGraphAdminClient({
     const syncSection = () => {
       const section = window.location.hash.slice(1);
       setActiveSection(
-        section === "uploads" || section === "photos" ? section : "graph",
+        section === "uploads" || section === "photos" || section === "media"
+          ? section
+          : "graph",
       );
     };
     syncSection();
@@ -305,7 +308,8 @@ export default function PhotoGraphAdminClient({
       window.removeEventListener("popstate", syncSection);
     };
   }, []);
-  const navigateTo = (section: "graph" | "uploads" | "photos") => {
+  const navigateTo = (section: "graph" | "uploads" | "photos" | "media") => {
+    if (isManagingMedia) return;
     setActiveSection(section);
     if (window.location.hash !== `#${section}`)
       window.history.pushState(null, "", `#${section}`);
@@ -362,7 +366,7 @@ export default function PhotoGraphAdminClient({
   const [loadingGraphNodes, setLoadingGraphNodes] = useState(true);
   const [graphLoadError, setGraphLoadError] = useState<string | null>(null);
   const [deletingNodeId, setDeletingNodeId] = useState<string | null>(null);
-  const [isCleaningR2, setIsCleaningR2] = useState(false);
+  const [isManagingMedia, setIsManagingMedia] = useState(false);
   const [isCheckingR2, setIsCheckingR2] = useState(false);
   const [r2DiagnosticMessage, setR2DiagnosticMessage] = useState<string | null>(
     null,
@@ -898,33 +902,6 @@ export default function PhotoGraphAdminClient({
     ],
   );
 
-  const handleRetryR2Cleanup = async () => {
-    setIsCleaningR2(true);
-    setErrorMessage(null);
-    try {
-      const response = await fetch("/api/admin/photo-graph/cleanup", {
-        method: "POST",
-      });
-      const body = await parseJsonOrThrow<{
-        ok?: boolean;
-        attempted?: number;
-        resolved?: number;
-        failed?: number;
-        error?: string;
-      }>(response);
-      if (!response.ok)
-        throw new Error(body.error ?? "Unable to inspect R2 cleanup jobs.");
-      const message = `R2 cleanup: ${body.resolved ?? 0} completed, ${body.failed ?? 0} still pending.`;
-      setStatusWithLog(message, body.failed ? "warn" : "success");
-    } catch (error) {
-      setErrorMessage(
-        error instanceof Error ? error.message : "R2 cleanup failed.",
-      );
-    } finally {
-      setIsCleaningR2(false);
-    }
-  };
-
   const handleCheckR2Access = async () => {
     setIsCheckingR2(true);
     setR2DiagnosticMessage(null);
@@ -1039,23 +1016,23 @@ export default function PhotoGraphAdminClient({
     isProcessing ||
     isSavingGraphDefaults ||
     isSavingEdgeDefaults ||
-    isCleaningR2 ||
+    isManagingMedia ||
     isCheckingR2 ||
     persistenceUnavailable;
-  const adminBusy =
+  const graphBusy =
     isProcessing ||
     isSavingGraphDefaults ||
     isSavingEdgeDefaults ||
     loadingGraphNodes ||
-    isCleaningR2 ||
     isCheckingR2 ||
     deletingNodeId !== null;
+  const adminBusy = graphBusy || isManagingMedia;
 
   return (
     <AdminWorkspace
       navigation={
         <>
-          {(["graph", "uploads", "photos"] as const).map((section) => (
+          {(["graph", "uploads", "photos", "media"] as const).map((section) => (
             <a
               key={section}
               href={`#${section}`}
@@ -1074,8 +1051,10 @@ export default function PhotoGraphAdminClient({
                 </>
               ) : section === "uploads" ? (
                 "Uploads"
-              ) : (
+              ) : section === "photos" ? (
                 "Photos"
+              ) : (
+                "Media"
               )}
             </a>
           ))}
@@ -1097,7 +1076,9 @@ export default function PhotoGraphAdminClient({
             ? "Uploads"
             : activeSection === "photos"
               ? "Manage photos"
-              : "Photo Graph"}
+              : activeSection === "media"
+                ? "Media"
+                : "Photo Graph"}
         </h1>
         <div className="pg-tools">
           {operator ? (
@@ -1722,10 +1703,10 @@ export default function PhotoGraphAdminClient({
                 {loadingGraphNodes ? "Refreshing..." : "Refresh"}
               </Action>
               <Action
-                onClick={() => void handleRetryR2Cleanup()}
+                onClick={() => navigateTo("media")}
                 disabled={adminBusy || persistenceUnavailable}
               >
-                {isCleaningR2 ? "Cleaning..." : "Retry R2 Cleanup"}
+                Review R2 Cleanup
               </Action>
               <Action
                 onClick={() => void handleCheckR2Access()}
@@ -1741,6 +1722,20 @@ export default function PhotoGraphAdminClient({
             )}
           </div>
         </section>
+
+        {activeSection === "media" && (
+          <PhotoGraphMedia
+            nodes={graphNodes}
+            graphSource={graphSource}
+            blocked={graphBusy || persistenceUnavailable}
+            recoveryPending={!recoveryReady || pendingUpload !== null}
+            onBusyChange={setIsManagingMedia}
+            onInspectPhoto={(id) => {
+              navigateTo("photos");
+              setSelectedNodeId(id);
+            }}
+          />
+        )}
 
         <section
           className="pg-activity"
