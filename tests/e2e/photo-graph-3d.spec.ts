@@ -89,7 +89,7 @@ test("one semantic browser survives both renderers with selection, disclosure an
   const browser = await selectBrowserPhotograph(page);
   const select = page.getByLabel("Select a photograph", { exact: true });
   const requests = graphRequests.get(page)!.length;
-  for (const threeD of [true, false, true]) {
+  for (const threeD of [false, true, false]) {
     await toggle(page).focus();
     await toggle(page).press("Space");
     await expect(
@@ -124,12 +124,19 @@ test("one semantic browser survives both renderers with selection, disclosure an
   expect(errors.get(page)).toEqual([]);
 });
 
+async function open2D(page: Page) {
+  await page.goto(experience);
+  await openSettings(page);
+  await toggle(page).uncheck();
+  await page.getByRole("button", { name: "Close graph controls" }).click();
+  await expect(mode(page, "2d").locator("canvas").first()).toBeVisible();
+}
+
 async function enable3D(page: Page) {
   await page.goto(experience);
-  await expect(mode(page, "2d").locator("canvas").first()).toBeVisible();
   await openSettings(page);
   await expect(toggle(page)).toBeEnabled();
-  await toggle(page).check();
+  await expect(toggle(page)).toBeChecked();
   await expect(mode(page, "3d").locator("canvas")).toBeVisible({
     timeout: 30_000,
   });
@@ -138,6 +145,108 @@ async function enable3D(page: Page) {
   ).toBeVisible();
   return graphRequests.get(page)!.length;
 }
+
+test("hover keeps connected hairlines uniform and fades unrelated lines in both modes", async ({
+  page,
+  context,
+}, info) => {
+  test.skip(info.project.name !== "desktop", "Requires a hovering pointer");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.emulateMedia({
+    colorScheme: "light",
+    reducedMotion: "no-preference",
+  });
+  // Pin a chain so the end photographs are two hops apart in both projections.
+  await context.route("**/api/photo-graph/graph", (route) =>
+    route.fulfill({
+      json: {
+        nodes: [-350, 0, 350].map((x, index) => ({
+          id: String(index),
+          sourceUrl: `/__photo-graph-test.svg?id=${index}`,
+          baseSize: 100,
+          aspectRatio: 1.6,
+          hasKnownAspectRatio: true,
+          layerNoise: 0,
+          w: 160,
+          h: 100,
+          renderArea: 16000,
+          x,
+          y: 0,
+          z: 0,
+          fx: x,
+          fy: 0,
+          fz: 0,
+        })),
+        links: [
+          { source: "0", target: "1", value: 0.8, baseValue: 0.8 },
+          { source: "1", target: "2", value: 0.8, baseValue: 0.8 },
+        ],
+      },
+    }),
+  );
+  await page.goto(experience);
+  for (const name of ["3d", "2d"] as const) {
+    if (name === "2d") {
+      await openSettings(page);
+      await toggle(page).uncheck();
+      await page.getByRole("button", { name: "Close graph controls" }).click();
+    }
+    const canvas = mode(page, name).locator("canvas").first();
+    await expect(canvas).toBeVisible({ timeout: 30_000 });
+    const samples = async () => {
+      const pixels = await sharp(await canvas.screenshot({ scale: "css" }))
+        .extract({ left: 0, top: 365, width: 1280, height: 39 })
+        .removeAlpha()
+        .raw()
+        .toBuffer();
+      // Integrate across the stroke to include antialiasing in both renderers.
+      const ink = (x: number) =>
+        [31, 32, 33, 34, 35, 36, 37, 38].reduce(
+          (sum, y) => sum + 255 - pixels[(y * 1280 + x) * 3],
+          0,
+        );
+      return {
+        // Sample both rows where the links pass under the red photographs,
+        // clear of the fixture's diagonal stripes.
+        photos: [230, 590, 690, 1050].flatMap((x) =>
+          [34, 35].map((y) => pixels[(y * 1280 + x) * 3 + 2]),
+        ),
+        left: [300, 400, 500].map(ink),
+        right: [780, 880, 980].map(ink),
+      };
+    };
+    const full = expect.closeTo(255 * 0.8, -1);
+    const dim = expect.closeTo(255 * 0.8 * 0.12, -1);
+    const photos = Array(8).fill(44);
+    const bright = [full, full, full];
+    const faint = [dim, dim, dim];
+    const resting = { photos, left: bright, right: bright };
+    await expect.poll(samples).toEqual(resting);
+    await page.mouse.move(180, 365);
+    await expect.poll(samples).toEqual({ photos, left: bright, right: faint });
+    await page.mouse.move(1100, 365);
+    await expect.poll(samples).toEqual({ photos, left: faint, right: bright });
+    await page.mouse.move(640, 200);
+    await expect.poll(samples).toEqual(resting);
+    await page.mouse.move(180, 400);
+    await expect.poll(samples).toEqual({ photos, left: bright, right: faint });
+    await page.mouse.down();
+    await page.mouse.move(180, 240, { steps: 8 });
+    // Keep holding past the entire release animation. A null library hover
+    // must not restore the right link while the left photograph is dragged.
+    await page.waitForTimeout(320);
+    expect((await samples()).right).toEqual(faint);
+    const moved = await sharp(await canvas.screenshot({ scale: "css" }))
+      .extract({ left: 180, top: 240, width: 1, height: 1 })
+      .raw()
+      .toBuffer();
+    expect(moved[2]).toBeLessThan(150);
+    await page.mouse.up();
+    await page.mouse.move(640, 200);
+    await expect.poll(async () => (await samples()).right).toEqual(bright);
+  }
+  expect(errors.get(page)).toEqual([]);
+});
 
 async function switchAppearance(input: Locator) {
   return input.locator("..").evaluate((label) => {
@@ -269,13 +378,21 @@ async function pixelDifference(first: Buffer, second: Buffer) {
   );
 }
 
-async function staticCameraScene(context: BrowserContext, page: Page) {
+async function staticCameraScene(
+  context: BrowserContext,
+  page: Page,
+  withPreviews = false,
+) {
   await context.route("**/api/photo-graph/graph", (route) =>
     route.fulfill({
       json: {
         nodes: [-350, 0, 350].map((x, index) => ({
           id: String(index),
           sourceUrl: `/__photo-graph-test.svg?id=${index}`,
+          ...(withPreviews && {
+            storageProvider: "r2",
+            storagePath: `photography-images/${index}.webp`,
+          }),
           baseSize: 100,
           aspectRatio: 1.6,
           hasKnownAspectRatio: true,
@@ -361,6 +478,392 @@ const twoFrames = (page: Page) =>
         requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
       ),
   );
+
+async function previewScene(context: BrowserContext, page: Page) {
+  await staticCameraScene(context, page, true);
+  const previews: string[] = [];
+  const originals: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("__photo-graph-test.svg"))
+      originals.push(request.url());
+  });
+  await context.route("https://images.dextery.dev/photo-graph/**", (route) => {
+    const url = new URL(route.request().url());
+    const width = Number(url.searchParams.get("width"));
+    if (width === 1280 && url.searchParams.get("quality") === "75")
+      previews.push(url.pathname.split("/").pop()!);
+    return route.fulfill({
+      contentType: "image/svg+xml",
+      headers: { "access-control-allow-origin": "*" },
+      body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${Math.round(width / 1.6)}"><rect width="100%" height="100%" fill="#c43b2c"/></svg>`,
+    });
+  });
+  return { previews, originals };
+}
+
+for (const renderer of ["2d", "3d"] as const) {
+  test(`${renderer}: inspection upgrades and repaints neighbours in the temporary view`, async ({
+    page,
+    context,
+  }, info) => {
+    test.skip(info.project.name !== "desktop", "Fixed projected pixel sample");
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await staticCameraScene(context, page);
+    // The last, unlinked photo shifts the whole cluster's centre to (20, 0, -30).
+    // The right neighbour is exposed in the gutter beside the square original.
+    await context.route("**/api/photo-graph/graph", (route) =>
+      route.fulfill({
+        json: {
+          nodes: [
+            [0, 0, 0],
+            [85, 0, 49],
+            [-85, 0, -49],
+            [0, 150, 0],
+            [0, -150, 0],
+            [-500, 0, 0],
+            [500, 0, 0],
+            [160, 0, -240],
+          ].map(([x, y, z], i) => ({
+            id: String(i),
+            sourceUrl: `/__photo-graph-test.svg?id=${i}`,
+            storageProvider: "r2",
+            storagePath: `photography-images/${i}.webp`,
+            baseSize: i ? 70 : 100,
+            w: i ? 70 : 100,
+            h: i ? 70 : 100,
+            renderArea: i ? 4900 : 10000,
+            aspectRatio: 1,
+            hasKnownAspectRatio: true,
+            layerNoise: 0,
+            x,
+            y,
+            z,
+            fx: x,
+            fy: y,
+            fz: z,
+          })),
+          links: [1, 2, 3].map((i) => ({
+            source: "0",
+            target: String(i),
+            value: 0.8,
+            baseValue: 0.8,
+          })),
+        },
+      }),
+    );
+    await context.route(
+      "https://images.dextery.dev/photo-graph/**",
+      (route) => {
+        const url = new URL(route.request().url());
+        const width = Number(url.searchParams.get("width"));
+        const upgraded = url.pathname.endsWith("/1.webp") && width >= 480;
+        return route.fulfill({
+          contentType: "image/svg+xml",
+          headers: { "access-control-allow-origin": "*" },
+          body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${width}"><rect width="100%" height="100%" fill="${upgraded ? "#00bf00" : "#bf0000"}"/></svg>`,
+        });
+      },
+    );
+    if (renderer === "3d") {
+      await enable3D(page);
+      await page.getByRole("button", { name: "Close graph controls" }).click();
+    } else await open2D(page);
+    const pixel = async (x: number, y: number) => [
+      ...(await sharp(
+        await page.screenshot({ clip: { x, y, width: 1, height: 1 } }),
+      )
+        .removeAlpha()
+        .raw()
+        .toBuffer()),
+    ];
+    await expect.poll(() => pixel(640, 400)).toEqual([191, 0, 0]);
+    await page.mouse.move(640, 400);
+    await expect(mode(page, renderer).locator("canvas").first()).toHaveCSS(
+      "cursor",
+      "pointer",
+    );
+    const before = await cameraView(page);
+    await page.mouse.click(640, 400);
+    await expect(
+      page.getByRole("dialog", { name: "Inspect photograph 0" }),
+    ).toBeVisible();
+    await expect.poll(() => pixel(1160, 376)).toEqual([0, 191, 0]);
+    if (renderer === "3d") {
+      // In camera space the centroid lies directly behind the selected photo.
+      const view = await cameraView(page);
+      expect(20 * view[0] - 30 * view[8]).toBeCloseTo(0, 3);
+      expect(20 * view[1] - 30 * view[9]).toBeCloseTo(0, 3);
+      expect(20 * view[2] - 30 * view[10]).toBeLessThan(0);
+    }
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    if (renderer === "3d")
+      await expect
+        .poll(async () => difference(before, await cameraView(page)))
+        .toBeLessThan(0.001);
+    expect(errors.get(page)).toEqual([]);
+  });
+
+  test(`${renderer}: touch pinch holds the photo until lift, reverses and supports a fresh tap`, async ({
+    context,
+    page,
+    isMobile,
+  }, info) => {
+    test.skip(!isMobile, "Touch input");
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    const { previews, originals } = await previewScene(context, page);
+    if (renderer === "2d") await open2D(page);
+    else {
+      await enable3D(page);
+      await page.getByRole("button", { name: "Close graph controls" }).click();
+      await photographPoint(page);
+    }
+    await expect(page.getByRole("progressbar")).toHaveCount(0);
+    const canvas = mode(page, renderer).locator("canvas").first();
+    const bounds = (await canvas.boundingBox())!;
+    const x = bounds.x + bounds.width / 2;
+    const y = bounds.y + bounds.height / 2;
+    const cdp = await context.newCDPSession(page);
+    const pinch = (type: "touchStart" | "touchMove" | "touchEnd", radius = 0) =>
+      cdp.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: radius
+          ? [
+              { id: 1, x: x - radius, y },
+              { id: 2, x: x + radius, y },
+            ]
+          : [],
+      });
+    const dialog = page.getByRole("dialog", { name: "Inspect photograph 1" });
+    await pinch("touchStart", 18);
+    await expect.poll(() => previews).toEqual(["1.webp"]);
+    expect(originals).toEqual([]);
+    await pinch("touchMove", 26);
+    await pinch("touchMove", 98);
+    await expect(dialog).toBeVisible();
+    const image = dialog.locator("img");
+    const centreY = async () => {
+      const box = (await image.boundingBox())!;
+      return Math.round(box.y + box.height / 2);
+    };
+    await expect(dialog.getByRole("link")).toHaveAttribute("href", /^blob:/);
+    expect(await centreY()).toBeGreaterThan(y - 12);
+    await pinch("touchEnd");
+    await expect.poll(centreY).toBe(y - 24);
+    const close = (await dialog.getByRole("button").boundingBox())!;
+    expect(close.width).toBeGreaterThanOrEqual(44);
+    expect(close.height).toBeGreaterThanOrEqual(44);
+    await page.screenshot({ path: info.outputPath(`touch-${renderer}.png`) });
+    const width = async () => (await image.boundingBox())!.width;
+    const barY = async () =>
+      (await dialog.getByRole("button").boundingBox())!.y;
+    const fittedWidth = await width();
+    await pinch("touchStart", 74);
+    await pinch("touchMove", 42);
+    await expect.poll(width).toBeLessThan(fittedWidth - 15);
+    await expect.poll(barY).toBeGreaterThan(close.y + 10);
+    // Keep both fingers down. Reversing the same pinch must recover the
+    // photograph and its controls without remounting the inspector.
+    const smallWidth = await width();
+    await pinch("touchMove", 78);
+    await expect.poll(width).toBeGreaterThan(smallWidth + 10);
+    await pinch("touchEnd");
+    await expect.poll(centreY).toBe(y - 24);
+    await expect.poll(barY).toBeCloseTo(close.y, 0);
+    await pinch("touchStart", 74);
+    await pinch("touchMove", 42);
+    await pinch("touchEnd");
+    await expect(dialog).toHaveCount(0);
+    await twoFrames(page);
+    await page.touchscreen.tap(x, y);
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button").tap();
+    await expect(dialog).toHaveCount(0);
+    await cdp.detach();
+    expect(errors.get(page)).toEqual([]);
+  });
+
+  test(`${renderer}: hover warms the preview and wheel inspection waits for release before centring`, async ({
+    context,
+    page,
+  }, info) => {
+    test.skip(info.project.name !== "desktop", "Desktop wheel gesture");
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    const { previews, originals } = await previewScene(context, page);
+    if (renderer === "3d") {
+      await enable3D(page);
+      await page.getByRole("button", { name: "Close graph controls" }).click();
+      await photographPoint(page);
+    } else {
+      await open2D(page);
+      await expect(mode(page, "2d").locator("canvas").first()).toBeVisible();
+      await expect(
+        page.getByRole("progressbar", { name: "Loading photographs" }),
+      ).toHaveCount(0);
+    }
+    const dialog = page.getByRole("dialog", { name: "Inspect photograph 0" });
+    await page.mouse.move(180, 400);
+    await expect.poll(() => previews).toEqual(["0.webp"]);
+    expect(originals).toEqual([]);
+    await page.mouse.wheel(0, -100);
+    await twoFrames(page);
+    await expect(dialog).toHaveCount(0);
+    // Zoom into the left-hand photograph, away from the orbit centre.
+    for (let i = 0; i < 8 && !(await dialog.count()); i++) {
+      await page.mouse.wheel(0, -400);
+      await twoFrames(page);
+    }
+    await expect(dialog).toBeVisible();
+    const image = dialog.locator("img");
+    const centre = async () => {
+      const box = (await image.boundingBox())!;
+      return Math.round(box.x + box.width / 2);
+    };
+    // Send a trackpad stream in-page. Two driver round trips on software
+    // WebGL can exceed the entire 60ms release interval between wheel ticks.
+    const heldCentre = await image.evaluate(async (image) => {
+      for (let i = 0; i < 12; i++) {
+        image.dispatchEvent(
+          new WheelEvent("wheel", {
+            deltaY: -12,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+        await new Promise((resolve) => setTimeout(resolve, 12));
+      }
+      const box = image.getBoundingClientRect();
+      return box.x + box.width / 2;
+    });
+    expect(heldCentre).toBeLessThan(320);
+    await expect(dialog.getByRole("button")).toBeInViewport();
+    await expect.poll(centre).toBe(640);
+    await expect(dialog.getByRole("link")).toHaveAttribute("href", /^blob:/);
+    await page.mouse.wheel(100, 0);
+    await twoFrames(page);
+    await expect(dialog).toBeVisible();
+    // Grab the returning photo mid-spring, after the wheel release timeout.
+    const interrupted = await image.evaluate(async (image) => {
+      const wheel = (deltaY: number) =>
+        image.dispatchEvent(
+          new WheelEvent("wheel", { deltaY, bubbles: true, cancelable: true }),
+        );
+      const bar = image.closest("dialog")!.querySelector("button")!;
+      const start = image.getBoundingClientRect();
+      const top = bar.getBoundingClientRect().top;
+      wheel(100);
+      await new Promise((resolve) => setTimeout(resolve, 115));
+      const shrink = start.width - image.getBoundingClientRect().width;
+      const slide = bar.getBoundingClientRect().top - top;
+      wheel(-100);
+      return { shrink, slide };
+    });
+    expect(interrupted.shrink).toBeGreaterThan(10);
+    expect(interrupted.slide).toBeGreaterThan(4);
+    await expect.poll(centre).toBe(640);
+    expect(originals).toHaveLength(1);
+    await page.mouse.wheel(0, 100);
+    await expect(dialog).toHaveCount(0);
+    await expect(
+      page.getByRole("region", { name: "Interactive photograph graph" }),
+    ).toBeFocused();
+    expect(errors.get(page)).toEqual([]);
+  });
+
+  test(`${renderer}: desktop inspection zooms the graph under the original and restores the view`, async ({
+    context,
+    page,
+  }, info) => {
+    test.skip(info.project.name !== "desktop", "Desktop camera inspection");
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await staticCameraScene(context, page);
+    if (renderer === "3d") {
+      await enable3D(page);
+      await page.getByRole("button", { name: "Close graph controls" }).click();
+    } else await open2D(page);
+    const canvas = mode(page, renderer).locator("canvas").first();
+    const dialog = page.getByRole("dialog", { name: /Inspect photograph/ });
+    const entry = page.locator("summary", { hasText: "Browse photographs" });
+    const open = page.getByRole("button", { name: "Open selected photograph" });
+    await expect(canvas).toBeVisible();
+    // Compare the graph itself; focus rings and panel hover styles are
+    // expected to change between keyboard entry and pointer dismissal.
+    const graphStrip = () =>
+      page.screenshot({ clip: { x: 0, y: 320, width: 1280, height: 146 } });
+    await page.mouse.move(640, 400);
+    await page.mouse.wheel(0, -90);
+    await entry.focus();
+    await entry.press("Enter");
+    await expect(open).toBeVisible();
+    await open.focus();
+    let before = await graphStrip();
+    await expect
+      .poll(async () => {
+        const next = await graphStrip();
+        const delta = await pixelDifference(before, next);
+        before = next;
+        return delta;
+      })
+      .toBeLessThan(0.01);
+    await open.press("Enter");
+    const close = dialog.getByRole("button", { name: "Close inspect overlay" });
+    const download = dialog.getByRole("link", { name: "Download Original" });
+    await expect(close).toBeFocused();
+    await expect(download).toHaveAttribute("href", /^blob:/);
+    for (const [width, height] of [
+      [1280, 800],
+      [1024, 940],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const image = dialog.locator("img");
+      await expect
+        .poll(async () => {
+          const box = (await image.boundingBox())!;
+          return Math.round(box.width);
+        })
+        .toBe(Math.round(Math.min(width - 64, (height - 112) * 1.6)));
+      const bounds = (await image.boundingBox())!;
+      expect(bounds.x + bounds.width / 2).toBeCloseTo(width / 2, 0);
+      expect(bounds.y + bounds.height / 2).toBeCloseTo((height - 48) / 2, 0);
+      for (const control of [close, download]) {
+        const box = (await control.boundingBox())!;
+        expect(box.y + box.height).toBe(height);
+        expect(box.y).toBeGreaterThan(bounds.y + bounds.height);
+      }
+      // The camera itself must zoom, not just the high-resolution DOM image.
+      await image.evaluate((el) => {
+        el.style.visibility = "hidden";
+      });
+      await expect
+        .poll(async () => {
+          const pixel = await sharp(await page.screenshot())
+            .extract({
+              left: width / 2,
+              top: Math.round(bounds.y) + 24,
+              width: 1,
+              height: 1,
+            })
+            .removeAlpha()
+            .raw()
+            .toBuffer();
+          return pixel[0] > 150 && pixel[1] < 110 && pixel[2] < 100;
+        })
+        .toBe(true);
+      await image.evaluate((el) => {
+        el.style.visibility = "";
+      });
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.mouse.click(8, 8);
+    await expect(dialog).toHaveCount(0);
+    await expect(open).toBeFocused();
+    await expect
+      .poll(async () => pixelDifference(before, await graphStrip()))
+      .toBeLessThan(0.1);
+    expect(errors.get(page)).toEqual([]);
+  });
+}
 
 test("Shift changes an ongoing camera drag between orbit and pan without jumps", async ({
   context,
@@ -805,7 +1308,7 @@ test("control typography and spacing stay consistent at desktop and narrow width
 test("orbiting and dragging work, and both modes restore their own camera and layout", async ({
   page,
 }) => {
-  await page.goto(experience);
+  await open2D(page);
   const twoD = mode(page, "2d").locator("canvas").first();
   await expect(twoD).toBeVisible();
   await openSettings(page);
@@ -850,6 +1353,8 @@ test("orbiting and dragging work, and both modes restore their own camera and la
   await page.mouse.move(photo.x + 25, photo.y + 15, { steps: 8 });
   await page.mouse.up();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  // Match the restored view's pointer position, away from the dragged photo.
+  await page.mouse.move(bounds.width * 0.7, bounds.height * 0.7);
   let before3D = await threeD.screenshot({ scale: "css" });
   await expect
     .poll(async () => {
@@ -944,7 +1449,7 @@ test("the saved 100-photo archive renders in both themes and resizes without rel
   expect(errors.get(page)).toEqual([]);
 });
 
-test("2D is default; 3D loads only on activation and is absent from article previews", async ({
+test("3D opens by default on each visit and in the article preview", async ({
   page,
 }) => {
   const chunks: string[] = [];
@@ -952,23 +1457,26 @@ test("2D is default; 3D loads only on activation and is absent from article prev
     if (/PhotoGraph3DRenderer|react-force-graph-3d/.test(request.url()))
       chunks.push(request.url());
   });
-  await page.goto(experience);
-  await expect(mode(page, "2d").locator("canvas").first()).toBeVisible();
-  await openSettings(page);
-  await expect(toggle(page)).not.toBeChecked();
-  expect(chunks).toEqual([]);
+  await page.goto("/write-ups/photo-graph");
+  await page
+    .locator("[data-write-up-preview]")
+    .first()
+    .scrollIntoViewIfNeeded();
+  await expect(mode(page, "3d").locator("canvas").first()).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page.getByLabel("3D", { exact: true })).toHaveCount(0);
+  expect(chunks.length).toBeGreaterThan(0);
+  await enable3D(page);
+  expect(chunks.length).toBeGreaterThan(0);
   await toggle(page).focus();
   await page.keyboard.press("Space");
+  await expect(mode(page, "2d").locator("canvas").first()).toBeVisible();
+  await expect(toggle(page)).toBeFocused();
+  await page.reload();
   await expect(mode(page, "3d").locator("canvas")).toBeVisible({
     timeout: 30_000,
   });
-  expect(chunks.length).toBeGreaterThan(0);
-  await expect(toggle(page)).toBeFocused();
-  await page.reload();
-  await expect(mode(page, "2d").locator("canvas").first()).toBeVisible();
-  await page.goto("/write-ups/photo-graph");
-  await expect(page.getByRole("article")).toBeVisible();
-  await expect(page.getByLabel("3D", { exact: true })).toHaveCount(0);
   expect(errors.get(page)).toEqual([]);
 });
 
@@ -1030,7 +1538,7 @@ test("3D photographs inspect through the shared overlay and settings survive swi
 test("reset stays beside compact in both modes without overlapping narrow controls", async ({
   page,
 }) => {
-  await page.goto(experience);
+  await open2D(page);
   const reset = page.getByRole("button", { name: "Reset", exact: true });
   const compact = page.getByRole("link", {
     name: "Return to project write up",
@@ -1293,6 +1801,7 @@ test("horizontal trackpad scrolling adjusts only the hovered slider in both mode
   });
   const sliders = page.getByRole("slider");
   for (const graphMode of ["2d", "3d"] as const) {
+    if (graphMode === "2d") await toggle(page).uncheck();
     if (graphMode === "3d") {
       await toggle(page).check();
       await expect(mode(page, "3d").locator("canvas")).toBeVisible({
@@ -2052,7 +2561,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
         return Reflect.apply(uniformMatrix, this, args);
       } as typeof uniformMatrix;
     });
-    await page.goto(experience);
+    await open2D(page);
     await expect(
       page.getByRole("button", { name: "Reset", exact: true }),
     ).toBeEnabled();
@@ -2394,8 +2903,6 @@ test("unsupported WebGL falls back without breaking graph controls", async ({
   await openSettings(page);
   const browser = await selectBrowserPhotograph(page);
   await expect(toggle(page)).toBeEnabled();
-  // Failure can reset the checkbox before check() verifies its checked state.
-  await toggle(page).click();
   await expect(page.getByText(/3D is unavailable on this device/)).toBeVisible({
     timeout: 30_000,
   });
@@ -2419,8 +2926,6 @@ test("a failed lazy chunk retains 2D and reports how to retry", async ({
   await openSettings(page);
   const browser = await selectBrowserPhotograph(page);
   await expect(toggle(page)).toBeEnabled();
-  // A fast import rejection can restore 2D before the click finishes.
-  await toggle(page).click();
   await expect(page.getByText(/3D could not load/)).toBeVisible({
     timeout: 30_000,
   });
@@ -2450,7 +2955,7 @@ test("turning off 3D during its download ignores the stale completion", async ({
     const browser = await selectBrowserPhotograph(page);
     await expect(toggle(page)).toBeEnabled();
     const initialRequests = graphRequests.get(page)!.length;
-    await toggle(page).check();
+    await expect(toggle(page)).toBeChecked();
     await expect(
       page.getByText("Loading 3D view…", { exact: true }),
     ).toBeVisible();
@@ -2494,7 +2999,7 @@ test("completing a delayed 3D import does not replace or defocus the browser", a
     await openSettings(page);
     const browser = await selectBrowserPhotograph(page);
     const initialRequests = graphRequests.get(page)!.length;
-    await toggle(page).check();
+    await expect(toggle(page)).toBeChecked();
     await expect(
       page.getByText("Loading 3D view…", { exact: true }),
     ).toBeVisible();

@@ -47,10 +47,14 @@ async function settings(page: Page) {
     .click();
 }
 
-async function enable3D(page: Page) {
+async function chooseMode(page: Page, mode: "2d" | "3d") {
   await settings(page);
-  await page.getByRole("checkbox", { name: "3D", exact: true }).check();
-  await expect(page.locator('[data-graph-mode="3d"] canvas')).toBeVisible({
+  await page
+    .getByRole("checkbox", { name: "3D", exact: true })
+    .setChecked(mode === "3d");
+  await expect(
+    page.locator(`[data-graph-mode="${mode}"] canvas`).first(),
+  ).toBeVisible({
     timeout: 30_000,
   });
 }
@@ -84,8 +88,7 @@ for (const mode of ["2d", "3d"] as const) {
       await page.setViewportSize({ width, height: 390 });
       await page.goto(experience);
       await expect(select(page)).toHaveValue("first");
-      if (mode === "3d") await enable3D(page);
-      else await settings(page);
+      await chooseMode(page, mode);
       await entry(page).click();
       await expect(entry(page).locator("..")).toHaveAttribute("open", "");
 
@@ -160,17 +163,27 @@ for (const mode of ["2d", "3d"] as const) {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(experience);
     await expect(select(page)).toHaveValue("first");
-    if (mode === "3d") {
-      await enable3D(page);
-      await page
-        .getByRole("button", { name: "Close graph controls", exact: true })
-        .click();
-    }
+    await chooseMode(page, mode);
+    await page
+      .getByRole("button", { name: "Close graph controls", exact: true })
+      .click();
     await entry(page).focus();
     await entry(page).press("Enter");
     await openPhoto(page).click();
     await expect(inspector(page)).toBeVisible();
     await page.setViewportSize({ width: 844, height: 320 });
+    // Short landscape phones retain the shared bottom bar.
+    const viewer = inspector(page);
+    await expect(viewer.locator("canvas")).toHaveCount(1);
+    await expect
+      .poll(async () => (await viewer.getByRole("button").boundingBox())?.y)
+      .toBe(273);
+    const photo = (await viewer.locator("img").boundingBox())!;
+    const close = (await viewer.getByRole("button").boundingBox())!;
+    const download = (await viewer.locator("a").boundingBox())!;
+    expect(close.y).toBe(download.y);
+    expect(close.height).toBeGreaterThanOrEqual(44);
+    expect(download.y).toBeGreaterThanOrEqual(photo.y + photo.height);
     const clipped = await openPhoto(page).evaluate((element) => {
       const scroll = element
         .closest("details")!

@@ -1,0 +1,73 @@
+.pulled > [data-border-corner] {
+  visibility: hidden;
+}
+
+.pulled > div::after {
+  border-color: transparent;
+}
+
+.grip {
+  --grab-size: 24px;
+  --grab-inset: calc((1px - var(--grab-size)) / 2);
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: var(--grab-size);
+  height: var(--grab-size);
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  opacity: 0;
+}
+
+@media (pointer: coarse) {
+  .grip {
+    --grab-size: 32px;
+  }
+}
+
+.grip[data-grip^="top"] {
+  top: var(--grab-inset);
+}
+.grip[data-grip^="bottom"] {
+  bottom: var(--grab-inset);
+}
+.grip[data-grip$="left"] {
+  left: var(--grab-inset);
+}
+.grip[data-grip$="right"] {
+  right: var(--grab-inset);
+}
+
+.grip rect {
+  --dash: var(--grip-dash, 1px);
+  stroke-dasharray: var(--dash) calc(7px - var(--dash));
+  stroke-dashoffset: calc(var(--dash) / 2);
+  transition:
+    stroke-dasharray 80ms ease-out,
+    stroke-dashoffset 80ms ease-out;
+}
+
+.grip:is([data-near], :focus-visible, [data-held]) {
+  opacity: 1;
+}
+
+.grip:focus-visible rect {
+  --dash: 5px;
+}
+
+.grip[data-held] {
+  cursor: grabbing;
+}
+
+.grip[data-held] rect {
+  --dash: 7px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grip rect {
+    transition: none;
+  }
+}

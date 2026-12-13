@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { animate } from "framer-motion";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { flushSync } from "react-dom";
 import {
   browserProjects as projectCatalog,
@@ -18,6 +25,109 @@ type ViewTransition = {
 type DocumentWithViewTransition = Document & {
   startViewTransition?: (callback: () => void) => ViewTransition;
 };
+
+type ProjectMotion = "open" | "close";
+
+function clearProjectMotion() {
+  delete document.documentElement.dataset.projectMotion;
+  for (const name of [
+    "caption-height",
+    "scroll-shift",
+    "content-shift",
+    "from",
+    "to",
+    "width",
+    "height",
+  ]) {
+    document.documentElement.style.removeProperty(`--project-${name}`);
+  }
+  document
+    .querySelector("[data-moving-poster]")
+    ?.removeAttribute("data-moving-poster");
+}
+
+function scrollWithPreview(gallery: HTMLElement, transition: ViewTransition) {
+  const root = document.documentElement;
+  const from = window.scrollY;
+  const margin = parseFloat(getComputedStyle(gallery).scrollMarginTop);
+  const destination = from + gallery.getBoundingClientRect().top - margin;
+  const to = Math.max(
+    0,
+    Math.min(root.scrollHeight - root.clientHeight, Math.round(destination)),
+  );
+  // Native shared elements track a moving destination. Lock the endpoint
+  // to the final viewport so upward scrolling can't reverse the poster.
+  const preview = gallery
+    .querySelector(".project-focus-preview--current")
+    ?.getBoundingClientRect();
+  if (preview) {
+    root.style.setProperty(
+      "--project-to",
+      `translate(${preview.left}px, ${preview.top + from - to}px)`,
+    );
+  }
+  if (from === to) return;
+
+  // Keep the outgoing list aligned with the page while it folds up.
+  root.style.setProperty("--project-scroll-shift", `${from - to}px`);
+  const travel = getComputedStyle(root).getPropertyValue("--project-travel");
+  let cancelled = false;
+  let scroll: ReturnType<typeof animate> | undefined;
+  void transition.ready.then(
+    () => {
+      if (cancelled) return;
+      scroll = animate(from, to, {
+        duration: parseFloat(travel) / 1000,
+        ease: [0.32, 0, 0.25, 1],
+        onUpdate: (top) => window.scrollTo({ top, behavior: "instant" }),
+      });
+    },
+    () => {
+      if (!cancelled)
+        gallery.scrollIntoView({ block: "start", behavior: "smooth" });
+    },
+  );
+  return () => {
+    cancelled = true;
+    scroll?.stop();
+  };
+}
+
+function markPoster(gallery: HTMLElement | null, projectId: ProjectId) {
+  const poster = Array.from(
+    gallery?.querySelectorAll<HTMLElement>(
+      `[data-project-id="${projectId}"] [data-project-trigger]`,
+    ) ?? [],
+  ).find((node) => node.getClientRects().length);
+  if (!poster) return;
+  const rect = poster.getBoundingClientRect();
+  if (
+    rect.right <= 0 ||
+    rect.left >= innerWidth ||
+    rect.bottom <= 0 ||
+    rect.top >= innerHeight
+  )
+    return;
+  poster.dataset.movingPoster = "";
+  if (document.documentElement.dataset.projectMotion === "open") {
+    const style = document.documentElement.style;
+    style.setProperty(
+      "--project-from",
+      `translate(${rect.left}px, ${rect.top}px)`,
+    );
+    style.setProperty("--project-width", `${rect.width}px`);
+    style.setProperty("--project-height", `${rect.height}px`);
+  }
+  // The rail caption covers the lower part of the poster; it isn't part of
+  // the moving image. The mobile accordion has no overlapping caption.
+  const caption = poster.nextElementSibling;
+  if (caption?.matches(".project-mini-view-info")) {
+    document.documentElement.style.setProperty(
+      "--project-caption-height",
+      `${Math.max(0, rect.bottom - caption.getBoundingClientRect().top)}px`,
+    );
+  }
+}
 
 function readProjectHash(): ProjectId | null {
   const value = window.location.hash;
@@ -37,9 +147,8 @@ export function useProjectBrowserNavigation({
   const [focusedProjectId, setFocusedProjectId] = useState<ProjectId | null>(
     null,
   );
-  const [returnProjectId, setReturnProjectId] = useState<ProjectId | null>(
-    null,
-  );
+  const railPaused = useRef(false);
+  const opening = useRef(false);
   const [touchInfoKey, setTouchInfoKey] = useState<string | null>(null);
   const [mobileExpandedKey, setMobileExpandedKey] = useState<string | null>(
     null,
@@ -48,12 +157,23 @@ export function useProjectBrowserNavigation({
   const activeViewTransitionRef = useRef<ViewTransition | null>(null);
   const focusedProjectRef = useRef<ProjectId | null>(null);
   const railScrollYRef = useRef(0);
+  const railScrollLeftRef = useRef(0);
   const lastFocusedCardKeyRef = useRef<string | null>(null);
   const restoreRailRef = useRef(false);
   const restoreRailFocusRef = useRef(false);
 
+  const cancelTransition = useCallback(() => {
+    const transition = activeViewTransitionRef.current;
+    if (!transition) return;
+    activeViewTransitionRef.current = null;
+    transition.skipTransition();
+    clearProjectMotion();
+    railPaused.current = false;
+  }, []);
+
   const updateWithTransition = useCallback(
-    (callback: () => void, onFinished?: () => void) => {
+    (callback: () => void, motion?: ProjectMotion, projectId?: ProjectId) => {
+      cancelTransition();
       const documentWithTransition = document as DocumentWithViewTransition;
       const reducedMotion = window.matchMedia(
         "(prefers-reduced-motion: reduce)",
@@ -64,12 +184,56 @@ export function useProjectBrowserNavigation({
         reducedMotion
       ) {
         callback();
-        onFinished?.();
         return;
       }
-      activeViewTransitionRef.current?.skipTransition();
+      if (motion) {
+        railPaused.current = true;
+        document.documentElement.dataset.projectMotion = motion;
+        if (motion === "open" && projectId)
+          markPoster(galleryRef.current, projectId);
+      }
       const transition = documentWithTransition.startViewTransition(() => {
+        if (activeViewTransitionRef.current !== transition) return;
+        const gallery = galleryRef.current;
+        const before = motion && gallery?.getBoundingClientRect();
+        const heading = gallery?.querySelector(".project-heading h2");
+        const previousWidth = heading?.getBoundingClientRect().width;
         flushSync(callback);
+        if (gallery && before) {
+          const after = gallery.getBoundingClientRect();
+          const style = document.documentElement.style;
+          // Opening scrolls the live page. Closing already restored scroll
+          // during the commit, so include that distance in the return path.
+          const shift =
+            motion === "close"
+              ? before.bottom - after.bottom
+              : before.height - after.height;
+          style.setProperty("--project-content-shift", `${shift}px`);
+          if (motion === "close")
+            style.setProperty(
+              "--project-scroll-shift",
+              `${before.top - after.top}px`,
+            );
+        }
+        if (heading && previousWidth) {
+          // Resize the gap between the rules, without stretching the type.
+          const width = heading.getBoundingClientRect().width;
+          heading.animate(
+            [
+              {
+                width: `${previousWidth}px`,
+                clipPath: "inset(0 0 100%)",
+              },
+              {
+                width: `${width}px`,
+                clipPath: "inset(-1em -0.1em)",
+              },
+            ],
+            { duration: 280, easing: "ease-out" },
+          );
+        }
+        if (motion === "close" && projectId)
+          markPoster(galleryRef.current, projectId);
       });
       activeViewTransitionRef.current = transition;
       // Superseded transitions reject ready/updateCallbackDone; cancellation is expected.
@@ -78,37 +242,41 @@ export function useProjectBrowserNavigation({
       void transition.finished
         .catch(() => undefined)
         .finally(() => {
-          if (activeViewTransitionRef.current === transition)
-            activeViewTransitionRef.current = null;
-          onFinished?.();
+          if (activeViewTransitionRef.current !== transition) return;
+          activeViewTransitionRef.current = null;
+          if (motion) clearProjectMotion();
+          railPaused.current = false;
         });
     },
-    [embedded],
+    [cancelTransition, embedded],
   );
 
-  useEffect(
-    () => () => {
-      activeViewTransitionRef.current?.skipTransition();
-      activeViewTransitionRef.current = null;
-    },
-    [],
-  );
+  useEffect(() => cancelTransition, [cancelTransition]);
 
   useEffect(() => {
     if (embedded) return;
     const syncFromHash = () => {
       const projectId = readProjectHash();
-      if (focusedProjectRef.current === projectId) return;
-      if (focusedProjectRef.current && !projectId) {
+      // Back can arrive before the native transition runs its update. In
+      // that case the DOM already matches the URL but the pending update
+      // would reopen the project on the next frame.
+      if (focusedProjectRef.current === projectId) {
+        cancelTransition();
+        return;
+      }
+      const previous = focusedProjectRef.current;
+      if (previous && !projectId) {
         restoreRailRef.current = true;
         restoreRailFocusRef.current = true;
-        const cardKey = lastFocusedCardKeyRef.current;
-        if (cardKey?.startsWith("mobile-table-")) setMobileExpandedKey(cardKey);
       }
-      updateWithTransition(() => {
-        focusedProjectRef.current = projectId;
-        setFocusedProjectId(projectId);
-      });
+      updateWithTransition(
+        () => {
+          focusedProjectRef.current = projectId;
+          setFocusedProjectId(projectId);
+        },
+        previous && !projectId ? "close" : undefined,
+        previous ?? undefined,
+      );
     };
     syncFromHash();
     window.addEventListener("hashchange", syncFromHash);
@@ -117,49 +285,73 @@ export function useProjectBrowserNavigation({
       window.removeEventListener("hashchange", syncFromHash);
       window.removeEventListener("popstate", syncFromHash);
     };
-  }, [embedded, updateWithTransition]);
+  }, [cancelTransition, embedded, updateWithTransition]);
 
-  useEffect(() => {
-    const frame = window.requestAnimationFrame(() => {
-      if (focusedProjectId) {
-        if (!embedded) galleryRef.current?.scrollIntoView({ block: "start" });
-        galleryRef.current
-          ?.querySelector<HTMLElement>(".project-focus-view")
-          ?.focus({ preventScroll: true });
-        return;
-      }
-      if (!restoreRailRef.current) return;
-      restoreRailRef.current = false;
-      const sectionTarget = embedded
-        ? null
-        : document.getElementById(window.location.hash.slice(1));
-      if (sectionTarget) {
-        restoreRailFocusRef.current = false;
-        sectionTarget.scrollIntoView({ block: "start" });
+  // Keep keyboard focus from scrolling ahead of the opening animation.
+  useLayoutEffect(() => {
+    if (focusedProjectId) {
+      const gallery = galleryRef.current;
+      const animateOpen =
+        opening.current &&
+        !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      opening.current = false;
+      gallery
+        ?.querySelector<HTMLElement>(".project-focus-view")
+        ?.focus({ preventScroll: true });
+      if (embedded || !gallery) return;
+      const transition = activeViewTransitionRef.current;
+      if (animateOpen && transition)
+        return scrollWithPreview(gallery, transition);
+      gallery.scrollIntoView({
+        block: "start",
+        behavior: animateOpen ? "smooth" : "instant",
+      });
+      return;
+    }
+    if (!restoreRailRef.current) return;
+    restoreRailRef.current = false;
+    const rail =
+      galleryRef.current?.querySelector<HTMLElement>(".project-rail");
+    if (rail) rail.scrollLeft = railScrollLeftRef.current;
+    const sectionTarget = embedded
+      ? null
+      : document.getElementById(window.location.hash.slice(1));
+    if (sectionTarget) {
+      restoreRailFocusRef.current = false;
+      // History traversal can restore the previous scroll *after* popstate.
+      // Section links are separate destinations, not a return to the rail.
+      const restoreSection = () => {
+        sectionTarget.scrollIntoView({ block: "start", behavior: "instant" });
         if (!sectionTarget.contains(document.activeElement))
           sectionTarget.focus({ preventScroll: true });
+      };
+      if (activeViewTransitionRef.current) {
+        restoreSection();
         return;
       }
-      if (!embedded) window.scrollTo({ top: railScrollYRef.current });
-      if (!restoreRailFocusRef.current) return;
-      restoreRailFocusRef.current = false;
-      const cardKey = lastFocusedCardKeyRef.current;
-      const trigger = cardKey
-        ? galleryRef.current?.querySelector<HTMLElement>(
-            `[data-card-key="${cardKey}"] [data-project-trigger]`,
-          )
-        : null;
-      if (trigger && trigger.getClientRects().length > 0) {
-        if (!embedded)
-          trigger.scrollIntoView({
-            block: "nearest",
-            inline: "nearest",
-            behavior: "instant",
-          });
-        trigger.focus({ preventScroll: true });
-      } else galleryRef.current?.focus({ preventScroll: true });
-    });
-    return () => window.cancelAnimationFrame(frame);
+      const frame = requestAnimationFrame(restoreSection);
+      return () => cancelAnimationFrame(frame);
+    }
+    const cardKey = lastFocusedCardKeyRef.current;
+    if (!embedded) {
+      if (cardKey)
+        window.scrollTo({ top: railScrollYRef.current, behavior: "instant" });
+      else
+        galleryRef.current?.scrollIntoView({
+          block: "start",
+          behavior: "instant",
+        });
+    }
+    if (!restoreRailFocusRef.current) return;
+    restoreRailFocusRef.current = false;
+    const trigger = cardKey
+      ? galleryRef.current?.querySelector<HTMLElement>(
+          `[data-card-key="${cardKey}"] [data-project-trigger]`,
+        )
+      : null;
+    if (trigger && trigger.getClientRects().length > 0) {
+      trigger.focus({ preventScroll: true });
+    } else galleryRef.current?.focus({ preventScroll: true });
   }, [embedded, focusedProjectId]);
 
   useEffect(() => {
@@ -187,10 +379,15 @@ export function useProjectBrowserNavigation({
           "",
           `${getLocationUrl()}${PROJECT_HASH_PREFIX}${projectId}`,
         );
-      updateWithTransition(() => {
-        focusedProjectRef.current = projectId;
-        setFocusedProjectId(projectId);
-      });
+      updateWithTransition(
+        () => {
+          opening.current = mode === "push";
+          focusedProjectRef.current = projectId;
+          setFocusedProjectId(projectId);
+        },
+        mode === "push" ? "open" : undefined,
+        projectId,
+      );
     },
     [embedded, getLocationUrl, updateWithTransition],
   );
@@ -198,17 +395,14 @@ export function useProjectBrowserNavigation({
   const openFocus = useCallback(
     (projectId: ProjectId, cardKey: string) => {
       railScrollYRef.current = window.scrollY;
+      // Native scroll (touch, reduced motion or keyboard focus) is separate
+      // from the looping rail transform and resets when the rail detaches.
+      railScrollLeftRef.current =
+        galleryRef.current?.querySelector(".project-rail")?.scrollLeft ?? 0;
       lastFocusedCardKeyRef.current = cardKey;
-      setTouchInfoKey(null);
-      setMobileExpandedKey(null);
-      const sourceCard = galleryRef.current?.querySelector<HTMLElement>(
-        `[data-card-key="${cardKey}"]`,
-      );
-      if (sourceCard && !embedded)
-        sourceCard.style.viewTransitionName = `project-poster-${projectId}`;
       setProjectHash(projectId);
     },
-    [embedded, setProjectHash],
+    [setProjectHash],
   );
 
   const closeFocus = useCallback(
@@ -222,20 +416,19 @@ export function useProjectBrowserNavigation({
       if (!embedded) window.history.replaceState({}, "", getLocationUrl());
       updateWithTransition(
         () => {
-          if (projectId && projectIndex !== -1) {
-            setReturnProjectId(projectId);
-            setMobileExpandedKey(
-              restoreFocus &&
-                lastFocusedCardKeyRef.current?.startsWith("mobile-table-")
-                ? lastFocusedCardKeyRef.current
-                : `mobile-table-${projectId}-${projectIndex}`,
-            );
-          }
+          setTouchInfoKey(null);
+          if (
+            projectId &&
+            projectIndex !== -1 &&
+            (!restoreFocus ||
+              !lastFocusedCardKeyRef.current?.startsWith("mobile-table-"))
+          )
+            setMobileExpandedKey(`mobile-table-${projectId}-${projectIndex}`);
           focusedProjectRef.current = null;
           setFocusedProjectId(null);
-          if (!embedded) window.scrollTo({ top: railScrollYRef.current });
         },
-        () => setReturnProjectId(null),
+        "close",
+        projectId ?? undefined,
       );
     },
     [embedded, getLocationUrl, updateWithTransition],
@@ -250,7 +443,7 @@ export function useProjectBrowserNavigation({
   return {
     galleryRef,
     focusedProjectId,
-    returnProjectId,
+    railPaused,
     touchInfoKey,
     setTouchInfoKey,
     mobileExpandedKey,

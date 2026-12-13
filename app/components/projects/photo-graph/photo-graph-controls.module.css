@@ -7,6 +7,16 @@
   height: auto;
 }
 
+/* Preserve disclosure state and the keyboard opener underneath the dialog. */
+.inspecting {
+  pointer-events: none;
+}
+
+.inspecting > :not([role="region"]),
+.inspecting .browserDock {
+  opacity: 0;
+}
+
 .standaloneBrowser:not([open]):not(:focus-within)[data-revealed="false"] {
   position: absolute;
   width: 1px;

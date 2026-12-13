@@ -1,59 +1,68 @@
 "use client";
 
 import { Download, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useMotionValue } from "framer-motion";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { ControlAnchor, ControlButton } from "@/app/components/ui/control";
 import { getPhotographDescription } from "@/lib/photo-graph/descriptions";
 
-import {
-  photoGraphControlRowClass,
-  photoGraphControlTextClass,
-  photoGraphIconControlClass,
-  photoGraphModalClass,
-  PHOTO_GRAPH_INSPECT_TRANSITION_MS,
-} from "./config";
+import { photoGraphControlTextClass } from "./config";
 import type { InspectMetadata, InspectTarget } from "./types";
+import {
+  inspectFrame,
+  inspectScale,
+  type InspectViewRef,
+} from "./inspect-view";
+import { bindInspectMotion, origin } from "./inspect-motion";
 import { buildInspectFilename, convertSizeToMb, isAbortError } from "./utils";
 
 type PhotoGraphInspectOverlayProps = {
   target: InspectTarget | null;
+  standalone: boolean;
+  is3D: boolean;
+  inspectViewRef: InspectViewRef;
+  reducedMotion: boolean;
   restoreFocus: () => void;
   onCloseComplete: () => void;
 };
 
 export default function PhotoGraphInspectOverlay({
   target,
+  standalone,
+  is3D,
+  inspectViewRef,
+  reducedMotion,
   restoreFocus,
   onCloseComplete,
 }: PhotoGraphInspectOverlayProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const imageRef = useRef<HTMLImageElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const zoom = useMotionValue(origin);
+  const controller = useRef<ReturnType<typeof bindInspectMotion> | null>(null);
   const restoreFocusRef = useRef(restoreFocus);
-  const [inspectOverlayOpen, setInspectOverlayOpen] = useState(false);
   const [displayUrl, setDisplayUrl] = useState<string | null>(null);
   const [inspectMetadata, setInspectMetadata] =
     useState<InspectMetadata | null>(null);
-  const requestClose = useCallback(() => {
-    setInspectOverlayOpen(false);
-  }, []);
+  const requestClose = () => controller.current?.close();
   useEffect(() => {
     restoreFocusRef.current = restoreFocus;
   }, [restoreFocus]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = dialogRef.current;
 
     if (!target) {
       if (dialog?.open) {
         dialog.close();
       }
-      setInspectOverlayOpen(false);
       setDisplayUrl(null);
       setInspectMetadata(null);
       return;
     }
 
-    setInspectOverlayOpen(false);
     setDisplayUrl(target.previewUrl);
     setInspectMetadata({
       resolution: null,
@@ -63,26 +72,118 @@ export default function PhotoGraphInspectOverlay({
       status: "loading",
     });
 
-    const frame = window.requestAnimationFrame(() => {
-      if (!dialog?.open) {
-        dialog?.showModal();
-      }
-      setInspectOverlayOpen(true);
-      dialogRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
-    });
+    if (standalone) dialog?.showModal();
+    else dialog?.show();
+    dialog?.querySelector("button")?.focus({ preventScroll: true });
 
     return () => {
-      window.cancelAnimationFrame(frame);
       if (dialog?.open) {
         dialog.close();
       }
-
-      restoreFocusRef.current();
     };
+  }, [target, standalone]);
+
+  // Wait until React has removed inert from the underlying preview.
+  useEffect(() => {
+    if (!target) return;
+    return () => restoreFocusRef.current();
   }, [target]);
 
+  useLayoutEffect(() => {
+    const pane = dialogRef.current?.parentElement;
+    if (!target || !pane) return;
+    const controls = bindInspectMotion(
+      pane,
+      target.gesture,
+      reducedMotion,
+      zoom,
+      onCloseComplete,
+    );
+    controller.current = controls;
+    return () => {
+      controller.current = null;
+      controls.destroy();
+    };
+  }, [target, zoom, reducedMotion, onCloseComplete]);
+
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    const image = imageRef.current;
+    const canvas = canvasRef.current;
+    const bar = barRef.current;
+    if (!target || !dialog || !image || !canvas || !bar) return;
+    // The force graph is paused. Coalesce decoded neighbours into one redraw
+    // even after the spring stops, without starting another image demand scan.
+    let redraw = 0;
+    let refresh = 0;
+    const invalidate = () => {
+      if (!redraw)
+        redraw = requestAnimationFrame(() => {
+          redraw = 0;
+          paint(false);
+        });
+    };
+    const view = inspectViewRef.current?.(target.id, invalidate) ?? null;
+    let width = 0,
+      height = 0,
+      barHeight = 0,
+      fit = 1;
+    const paint = (cameraChanged = true) => {
+      if (!dialog.open || !width || !height) return;
+      const movement = zoom.get();
+      const frame = inspectFrame(
+        target,
+        view,
+        width,
+        height,
+        barHeight,
+        movement,
+      );
+      view?.paint(frame, canvas);
+      if (cameraChanged && view && !refresh) {
+        refresh = window.setTimeout(() => {
+          refresh = 0;
+          view.refreshImages();
+        }, 100);
+      }
+      const w = target.w * frame.scale;
+      const h = target.h * frame.scale;
+      image.style.transform = `translate(${frame.x - w / 2}px, ${frame.y - h / 2}px) scale(${frame.scale / fit})`;
+      bar.style.transform = `translateY(${Math.max(0, 1 - movement.bar) * 100}%)`;
+    };
+    const resize = () => {
+      width = dialog.clientWidth;
+      height = dialog.clientHeight;
+      barHeight = bar.offsetHeight;
+      fit = inspectScale(target, width, height, barHeight);
+      image.style.width = `${target.w * fit}px`;
+      image.style.height = `${target.h * fit}px`;
+      paint();
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(dialog);
+    observer.observe(bar);
+    // WebGL clears its buffer when the graph resizes it, which can happen
+    // after the dialog has already repainted at the new viewport dimensions.
+    const buffer = new MutationObserver(() => paint());
+    if (view?.surface) {
+      buffer.observe(view.surface, { attributeFilter: ["width", "height"] });
+    }
+    const unsubscribe = zoom.on("change", () => paint());
+    resize();
+    return () => {
+      cancelAnimationFrame(redraw);
+      clearTimeout(refresh);
+      view?.dispose();
+      observer.disconnect();
+      buffer.disconnect();
+      bar.style.removeProperty("transform");
+      unsubscribe();
+    };
+  }, [inspectViewRef, is3D, target, zoom]);
+
   useEffect(() => {
-    if (!target) {
+    if (!target || !standalone) {
       return;
     }
 
@@ -95,7 +196,7 @@ export default function PhotoGraphInspectOverlay({
       document.body.style.overflow = previousOverflow;
       document.body.style.overscrollBehavior = previousOverscrollBehavior;
     };
-  }, [target]);
+  }, [target, standalone]);
 
   useEffect(() => {
     if (!target) {
@@ -124,6 +225,10 @@ export default function PhotoGraphInspectOverlay({
         }
 
         objectUrl = URL.createObjectURL(blob);
+        const original = new Image();
+        original.src = objectUrl;
+        await original.decode();
+        if (abortController.signal.aborted) return;
         setDisplayUrl(objectUrl);
         setInspectMetadata((current) =>
           current
@@ -141,7 +246,7 @@ export default function PhotoGraphInspectOverlay({
             : current,
         );
       } catch (error) {
-        if (!isAbortError(error)) {
+        if (!abortController.signal.aborted && !isAbortError(error)) {
           console.error(error);
           setInspectMetadata((current) =>
             current
@@ -167,20 +272,6 @@ export default function PhotoGraphInspectOverlay({
     };
   }, [target]);
 
-  useEffect(() => {
-    if (!target || inspectOverlayOpen) {
-      return;
-    }
-
-    const timeout = window.setTimeout(() => {
-      onCloseComplete();
-    }, PHOTO_GRAPH_INSPECT_TRANSITION_MS);
-
-    return () => {
-      window.clearTimeout(timeout);
-    };
-  }, [inspectOverlayOpen, onCloseComplete, target]);
-
   if (!target) {
     return null;
   }
@@ -197,6 +288,35 @@ export default function PhotoGraphInspectOverlay({
       : metadataStatus === "error"
         ? "Unavailable"
         : "Loading...";
+  const photo = (
+    // eslint-disable-next-line @next/next/no-img-element -- Original-size metadata and local object URLs.
+    <img
+      ref={imageRef}
+      crossOrigin="anonymous"
+      draggable={false}
+      src={displayUrl ?? target.previewUrl}
+      alt={
+        getPhotographDescription(target) ??
+        `Photograph ${target.id}; subject description unavailable`
+      }
+      className="absolute top-0 left-0 max-w-none origin-top-left object-contain"
+      onError={(event) => {
+        event.currentTarget.style.opacity = "0";
+      }}
+      onLoad={(event) => {
+        const { naturalWidth, naturalHeight } = event.currentTarget;
+        event.currentTarget.style.opacity = "";
+        setInspectMetadata((current) =>
+          current
+            ? {
+                ...current,
+                resolution: { width: naturalWidth, height: naturalHeight },
+              }
+            : current,
+        );
+      }}
+    />
+  );
 
   return (
     <dialog
@@ -204,9 +324,11 @@ export default function PhotoGraphInspectOverlay({
       aria-label={`Inspect photograph ${target.id}`}
       onKeyDown={(event) => {
         if (["Escape", "ArrowLeft", "ArrowRight"].includes(event.key)) {
-          // Do not let a containing project carousel consume modal keys.
-          // Native Escape still dispatches cancel on this dialog.
           event.stopPropagation();
+          if (event.key === "Escape") {
+            event.preventDefault();
+            requestClose();
+          }
         }
       }}
       onCancel={(event) => {
@@ -218,85 +340,63 @@ export default function PhotoGraphInspectOverlay({
           requestClose();
         }
       }}
-      className={`m-auto h-[min(75dvh,48rem)] max-h-none w-[min(75dvw,68rem)] max-w-none overflow-hidden border border-ink p-0 transition-opacity duration-200 backdrop:bg-canvas/[0.78] motion-reduce:transition-none max-md:m-0 max-md:h-dvh max-md:w-dvw [@media(orientation:landscape)_and_(max-width:1023px)_and_(max-height:500px)]:m-0 [@media(orientation:landscape)_and_(max-width:1023px)_and_(max-height:500px)]:h-dvh [@media(orientation:landscape)_and_(max-width:1023px)_and_(max-height:500px)]:w-dvw ${photoGraphModalClass} ${
-        inspectOverlayOpen ? "opacity-100" : "opacity-0"
-      }`}
+      className={`@container inset-0 z-20 m-0 max-h-none max-w-none touch-none overflow-clip border-0 bg-transparent p-0 text-ink backdrop:bg-transparent ${standalone ? "fixed h-dvh w-dvw" : "absolute size-full"}`}
     >
+      <canvas
+        ref={canvasRef}
+        aria-hidden="true"
+        className={
+          is3D
+            ? "hidden"
+            : "pointer-events-none absolute inset-0 size-full bg-canvas"
+        }
+      />
+      {photo}
       <div
-        className="flex size-full min-h-0 flex-col"
+        ref={barRef}
+        className={`absolute inset-x-0 bottom-0 grid grid-cols-[1fr_auto_1fr] border-t border-ink bg-canvas ${standalone ? "h-[calc(3rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)]" : "h-12"}`}
         onClick={(event) => event.stopPropagation()}
       >
-        <div
-          className={`flex w-full shrink-0 items-stretch justify-between border-b border-ink pt-[env(safe-area-inset-top)] ${photoGraphControlRowClass}`}
-        >
+        <div className="flex">
           <ControlButton
-            className={`shrink-0 border-y-0 border-l-0 focus-visible:-outline-offset-2 ${photoGraphIconControlClass}`}
+            layout="action"
+            className={`h-full min-w-12 shrink-0 border-y-0 border-l-0 px-3 focus-visible:-outline-offset-2 @3xl:px-4 ${photoGraphControlTextClass}`}
             size="sm"
             aria-label="Close inspect overlay"
             onClick={requestClose}
           >
-            <X aria-hidden />
+            <X aria-hidden className="size-4" />
+            <span className="hidden @3xl:inline">Close</span>
           </ControlButton>
-
-          <div
-            aria-live="polite"
-            className={`flex min-w-0 flex-1 items-center justify-end gap-3 overflow-hidden px-3 text-right ${photoGraphControlTextClass}`}
-          >
-            <p className="truncate">
-              <span className="hidden sm:inline">Resolution: </span>
-              {resolutionText}
-            </p>
-            <p className="truncate">
-              <span className="hidden sm:inline">Original Size: </span>
-              {sizeText}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex min-h-0 flex-1 items-center justify-center p-4 max-md:p-2 [@media(orientation:landscape)_and_(max-width:1023px)_and_(max-height:500px)]:p-2">
-          {/* eslint-disable-next-line @next/next/no-img-element -- This inspect overlay needs the raw image element for natural-size reads and unrestricted sizing. */}
-          <img
-            src={displayUrl ?? target.previewUrl}
-            alt={
-              getPhotographDescription(target) ??
-              `Photograph ${target.id}; subject description unavailable`
-            }
-            className={`size-full object-contain transition-opacity duration-200 ease-out motion-reduce:transition-none ${
-              inspectOverlayOpen ? "opacity-100" : "opacity-0"
-            }`}
-            onLoad={(event) => {
-              const { naturalWidth, naturalHeight } = event.currentTarget;
-              setInspectMetadata((current) =>
-                current
-                  ? {
-                      ...current,
-                      resolution: {
-                        width: naturalWidth,
-                        height: naturalHeight,
-                      },
-                    }
-                  : current,
-              );
-            }}
-          />
         </div>
 
         <div
-          className={`flex w-full shrink-0 justify-end border-t border-ink pb-[env(safe-area-inset-bottom)] ${photoGraphControlRowClass}`}
+          aria-live="polite"
+          className={`flex min-w-0 flex-col items-center justify-center overflow-hidden px-2 tabular-nums @sm:flex-row @sm:gap-4 @3xl:gap-6 ${photoGraphControlTextClass}`}
         >
+          <p className="truncate">
+            <span className="sr-only @3xl:not-sr-only">Resolution: </span>
+            {resolutionText}
+          </p>
+          <p className="truncate">
+            <span className="sr-only @3xl:not-sr-only">Original Size: </span>
+            {sizeText}
+          </p>
+        </div>
+        <div className="flex justify-end">
           <ControlAnchor
             href={inspectMetadata?.downloadUrl ?? undefined}
             download={inspectMetadata?.filename}
             layout="action"
             size="md"
-            className={`shrink-0 gap-2 border-y-0 border-r-0 focus-visible:-outline-offset-2 ${photoGraphControlRowClass} ${photoGraphControlTextClass} ${
+            className={`h-full min-w-12 shrink-0 gap-2 border-y-0 border-r-0 focus-visible:-outline-offset-2 ${photoGraphControlTextClass} ${
               inspectMetadata?.downloadUrl
                 ? ""
                 : "pointer-events-none opacity-50"
             }`}
             aria-disabled={!inspectMetadata?.downloadUrl}
           >
-            Download Original
+            <span className="sr-only @3xl:not-sr-only">Download Original</span>
             <Download aria-hidden className="size-4" />
           </ControlAnchor>
         </div>

@@ -227,7 +227,8 @@ test("initial thumbnails precede larger images and all requests use the same bou
   let maximum = 0;
   let release!: () => void;
   const thumbnails = new Promise<void>((resolve) => (release = resolve));
-  await context.route("**/api/photo-graph/graph*", (route) =>
+  // Only the first embedded 2D renderer uses transformed URLs in this fixture.
+  await context.route("**/api/photo-graph/graph?fixture=initial", (route) =>
     route.fulfill({
       json: {
         ...payload,
@@ -260,7 +261,7 @@ test("initial thumbnails precede larger images and all requests use the same bou
     },
   );
   try {
-    await page.goto("/projects/photo-graph/experience");
+    await page.goto("/test-fixtures/photo-graph-keyboard");
     await expect.poll(() => requests.length).toBe(5);
     expect(requests.every(({ width }) => width <= 192)).toBe(true);
     release();

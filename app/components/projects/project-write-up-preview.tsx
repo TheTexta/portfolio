@@ -38,6 +38,7 @@ export default function WriteUpProjectPreview({
         {project.previewKind === "photo-graph" ? (
           <PhotoGraphCanvas
             fitToCanvas
+            allow3D
             showControls={false}
             showNavigation={false}
           />

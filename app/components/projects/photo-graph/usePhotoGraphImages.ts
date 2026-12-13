@@ -13,7 +13,11 @@ import {
   shouldUpgradeWidth,
 } from "@/app/components/projects/photo-graph/imageOptimizer";
 
-import { GRAPH_CONFIG } from "./config";
+import {
+  GRAPH_CONFIG,
+  PHOTO_GRAPH_INSPECT_PREVIEW_QUALITY,
+  PHOTO_GRAPH_INSPECT_PREVIEW_WIDTH,
+} from "./config";
 import { createPhotoGraphImageQueue } from "./image-request-queue";
 import type {
   GraphTransform,
@@ -23,12 +27,14 @@ import type {
 } from "./types";
 import { getCurrentDevicePixelRatio, isAbortError, loadImage } from "./utils";
 import type { PhotoGraphViewSnapshot } from "./view-state";
+import type { InspectFrame } from "./inspect-view";
 
 type UsePhotoGraphImagesArgs = {
   activeDarkMode: boolean;
   dimensions: { width: number; height: number };
   fgRef: RefObject<PhotoGraphInstance | undefined>;
   hideConnections: boolean;
+  hovered: PhotoGraphNode | null;
   nodes: PhotoGraphNode[];
   onNodeMutation: (resortNodes?: boolean) => void;
   initialView?: PhotoGraphViewSnapshot | null;
@@ -44,6 +50,7 @@ export function usePhotoGraphImages({
   dimensions,
   fgRef,
   hideConnections,
+  hovered,
   nodes,
   onNodeMutation,
   initialView,
@@ -56,6 +63,20 @@ export function usePhotoGraphImages({
     typeof createPhotoGraphImageQueue
   > | null>(null);
   const dimensionsRef = useRef(dimensions);
+  const inspection = useRef<{
+    frame: InspectFrame;
+    x: number;
+    y: number;
+    id: string;
+    invalidate: () => void;
+  } | null>(null);
+  const hoverRef = useRef<PhotoGraphNode | null>(null);
+  // Keep just the latest eager preview. Moving across the archive shouldn't
+  // permanently promote every node's resident thumbnail to 1280px.
+  const hoverPreview = useRef<{
+    node: PhotoGraphNode;
+    image: HTMLImageElement;
+  } | null>(null);
   const transformRef = useRef<GraphTransform>({
     k: GRAPH_CONFIG.initialZoom,
     x: 0,
@@ -64,11 +85,13 @@ export function usePhotoGraphImages({
 
   const getNodeTargetWidth = useCallback(
     (node: PhotoGraphNode) =>
-      computeTargetImageWidth(
-        node,
-        transformRef.current.k,
-        getCurrentDevicePixelRatio(),
-      ),
+      node === hoverRef.current
+        ? PHOTO_GRAPH_INSPECT_PREVIEW_WIDTH
+        : computeTargetImageWidth(
+            node,
+            inspection.current?.frame.scale ?? transformRef.current.k,
+            getCurrentDevicePixelRatio(),
+          ),
     [],
   );
 
@@ -112,6 +135,7 @@ export function usePhotoGraphImages({
       node.image = image;
       node.loadedWidth = loadedWidth;
       onNodeMutation(resortNodes);
+      inspection.current?.invalidate();
     },
     [onNodeMutation],
   );
@@ -131,11 +155,15 @@ export function usePhotoGraphImages({
         currentRequest.controller.abort();
       }
 
+      const preview =
+        node === hoverRef.current &&
+        targetWidth === PHOTO_GRAPH_INSPECT_PREVIEW_WIDTH;
+      if (preview && hoverPreview.current?.node === node) return;
       const candidateUrls = buildOptimizedImageCandidates(
         node.storagePath,
         node.sourceUrl,
         targetWidth,
-        undefined,
+        preview ? PHOTO_GRAPH_INSPECT_PREVIEW_QUALITY : undefined,
         node.storageProvider,
       );
       if (candidateUrls.length === 0) {
@@ -156,7 +184,9 @@ export function usePhotoGraphImages({
         let image: HTMLImageElement | null = null;
         let lastError: unknown = null;
 
-        for (const candidateUrl of candidateUrls) {
+        for (const candidateUrl of preview
+          ? candidateUrls.slice(0, 1)
+          : candidateUrls) {
           try {
             image = await loadImage(candidateUrl, controller.signal);
             break;
@@ -184,7 +214,11 @@ export function usePhotoGraphImages({
           return;
         }
 
-        applyLoadedImage(node, image, targetWidth);
+        if (preview) {
+          if (hoverRef.current === node) hoverPreview.current = { node, image };
+        } else {
+          applyLoadedImage(node, image, targetWidth);
+        }
       } catch (error) {
         if (!isAbortError(error)) {
           logNodeImageError(node, error);
@@ -202,16 +236,25 @@ export function usePhotoGraphImages({
   const isNodeVisible = useCallback(
     (node: PhotoGraphNode) => {
       const graph = fgRef.current;
-      const dimensions = dimensionsRef.current;
+      const view = inspection.current;
+      // The selected image is already loaded by the inspector itself.
+      if (view?.id === node.id) return false;
+      const dimensions = view?.frame ?? dimensionsRef.current;
       if (!graph || !dimensions.width || !dimensions.height) {
         return true;
       }
 
-      const { x, y } = graph.graph2ScreenCoords(node.x ?? 0, node.y ?? 0);
+      const scale = view?.frame.scale ?? transformRef.current.k;
+      const { x, y } = view
+        ? {
+            x: view.frame.x + ((node.x ?? 0) - view.x) * scale,
+            y: view.frame.y + ((node.y ?? 0) - view.y) * scale,
+          }
+        : graph.graph2ScreenCoords(node.x ?? 0, node.y ?? 0);
       const bufferX = dimensions.width * GRAPH_CONFIG.viewportBufferRatio;
       const bufferY = dimensions.height * GRAPH_CONFIG.viewportBufferRatio;
-      const halfWidth = (node.w * transformRef.current.k) / 2;
-      const halfHeight = (node.h * transformRef.current.k) / 2;
+      const halfWidth = (node.w * scale) / 2;
+      const halfHeight = (node.h * scale) / 2;
 
       return (
         x + halfWidth >= -bufferX &&
@@ -268,6 +311,15 @@ export function usePhotoGraphImages({
     queueNodes(nodes.filter(isNodeVisible), getNodeTargetWidth);
   }, [getNodeTargetWidth, isNodeVisible, nodes, queueNodes]);
 
+  useEffect(() => {
+    const node =
+      hovered?.storagePath && nodes.includes(hovered) ? hovered : null;
+    hoverRef.current = node;
+    if (node && initialPhaseRef.current === "ready") {
+      queueNodes([node], getNodeTargetWidth);
+    }
+  }, [hovered, nodes, queueNodes, getNodeTargetWidth]);
+
   const getInitialLoadQueue = useCallback(() => {
     const graph = fgRef.current;
     const dimensions = dimensionsRef.current;
@@ -309,6 +361,7 @@ export function usePhotoGraphImages({
   useEffect(() => {
     initialViewAppliedRef.current = false;
     initialPhaseRef.current = "waiting";
+    hoverPreview.current = null;
     errorLogRef.current = new Set();
     transformRef.current = {
       k: GRAPH_CONFIG.initialZoom,
@@ -405,8 +458,12 @@ export function usePhotoGraphImages({
       const left = (node.x ?? 0) - node.w / 2;
       const top = (node.y ?? 0) - node.h / 2;
 
-      if (node.image) {
-        context.drawImage(node.image, left, top, node.w, node.h);
+      const image =
+        hoverPreview.current?.node === node
+          ? hoverPreview.current.image
+          : node.image;
+      if (image) {
+        context.drawImage(image, left, top, node.w, node.h);
         return;
       }
 
@@ -460,6 +517,7 @@ export function usePhotoGraphImages({
   );
 
   return {
+    inspection,
     handleZoom,
     handleZoomEnd,
     linkVisibility,

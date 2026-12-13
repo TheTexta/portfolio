@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 
@@ -17,6 +17,7 @@ import {
 type GrailedPlusPreviewProps = {
   className?: string;
   keepMounted?: boolean;
+  onPreviewReady?: () => void;
 };
 
 const GRAILED_PLUS_HERO_PREVIEW_ROUTE = `${PROJECT_ROUTES.grailedPlus}?view=hero`;
@@ -26,6 +27,7 @@ const NARROW_PREVIEW_BREAKPOINT = 640;
 export default function GrailedPlusPreview({
   className,
   keepMounted = false,
+  onPreviewReady,
 }: GrailedPlusPreviewProps) {
   const frameRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -41,6 +43,10 @@ export default function GrailedPlusPreview({
   const hasMeasuredFrame = previewScale > 0;
   const isNarrowFrame =
     hasMeasuredFrame && frameSize.width < NARROW_PREVIEW_BREAKPOINT;
+
+  useEffect(() => {
+    if (isNarrowFrame) onPreviewReady?.();
+  }, [isNarrowFrame, onPreviewReady]);
 
   return (
     <div
@@ -94,7 +100,11 @@ export default function GrailedPlusPreview({
           onPointerLeave={iframeClick.onPointerLeave}
           onMouseEnter={iframeClick.onMouseEnter}
           onMouseLeave={iframeClick.onMouseLeave}
-          onLoad={iframeClick.onLoad}
+          onLoad={() => {
+            iframeClick.onLoad();
+            onPreviewReady?.();
+          }}
+          onError={onPreviewReady}
           className={cn(
             "absolute top-0 left-0 block border-0 bg-canvas",
             isNarrowFrame && "invisible",

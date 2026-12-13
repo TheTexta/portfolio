@@ -128,10 +128,37 @@ html.dark {
     text-box: trim-both cap alphabetic;
   }
 
-  @supports (-webkit-text-stroke: 1px currentColor) {
-    .outlined-name {
-      -webkit-text-stroke: 1px currentColor;
-      -webkit-text-fill-color: transparent;
+  /* SVG user units: give 1x displays a little more than a pixel of coverage.
+     A non-scaling stroke breaks the pathLength-based entrance. */
+  .name-outline {
+    @apply stroke-[20] sm:stroke-[15.625] lg:stroke-[11.72];
+  }
+
+  .framed-title:has(> canvas[data-painted]) .name-outline {
+    stroke-opacity: 0;
+  }
+
+  @media (resolution >= 2dppx) {
+    .name-outline {
+      @apply stroke-[18] sm:stroke-[14] lg:stroke-[10.42];
+    }
+  }
+
+  /* Drop the dash pattern after drawing so closed contours join cleanly. */
+  @keyframes draw-name {
+    from {
+      stroke-dasharray: 1;
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dasharray: 1;
+      stroke-dashoffset: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .name-outline {
+      animation: draw-name 800ms ease-out backwards;
     }
   }
 
@@ -228,6 +255,189 @@ html.dark {
     ::view-transition-new(*) {
       animation-duration: 0.01ms !important;
     }
+  }
+}
+
+/* Project open/close only. Switching between live previews keeps the
+   existing per-project transition names. */
+html[data-project-motion] {
+  --project-travel: 420ms;
+  --project-departure: 0ms;
+  --project-ease: cubic-bezier(0.32, 0, 0.25, 1);
+  --project-move: var(--project-travel) var(--project-ease)
+    var(--project-departure) both;
+}
+html[data-project-motion="close"] {
+  --project-travel: 290ms;
+  --project-departure: 70ms;
+  --project-ease: var(--ease-out-quint);
+}
+@media (max-width: 639px) {
+  html[data-project-motion] {
+    --project-travel: 320ms;
+  }
+  html[data-project-motion="close"] {
+    --project-travel: 220ms;
+  }
+}
+html[data-project-motion] #projects .project-focus-preview--side {
+  view-transition-name: none !important;
+}
+html[data-project-motion]
+  #projects
+  :is([data-moving-poster], .project-focus-preview--current) {
+  view-transition-name: project-media !important;
+}
+html[data-project-motion] #projects .project-focus-details {
+  view-transition-name: project-details;
+}
+html[data-project-motion] #projects .project-list {
+  view-transition-name: project-list;
+}
+html[data-project-motion] #projects .project-focus-stage {
+  view-transition-name: project-stage;
+}
+/* Move the live sections, not a viewport-sized snapshot that clips content
+   when closing from farther down the page. */
+html[data-project-motion="open"] #projects:has(> .project-focus-view) ~ section,
+html[data-project-motion="close"] #projects:has(> .project-list) ~ section {
+  animation: project-reflow var(--project-move);
+}
+@keyframes project-reflow {
+  from {
+    translate: 0 var(--project-content-shift);
+  }
+}
+/* One live heading follows the page scroll. Only its label and gutters
+   change; the rules never fade with the page or redraw from the centre. */
+#projects .project-heading {
+  view-transition-name: project-heading;
+}
+::view-transition-old(project-heading) {
+  display: none;
+}
+::view-transition-new(project-heading),
+html[data-project-motion="open"]::view-transition-group(project-heading) {
+  animation: none;
+}
+html[data-project-motion="close"]::view-transition-group(project-heading) {
+  animation-delay: var(--project-departure);
+  animation-duration: var(--project-travel);
+  animation-timing-function: var(--project-ease);
+}
+html[data-project-motion]::view-transition {
+  background: rgb(var(--canvas-rgb));
+}
+html[data-project-motion]::view-transition-group(portfolio-header) {
+  z-index: 3;
+}
+html[data-project-motion]::view-transition-group(root),
+html[data-project-motion]::view-transition-new(root),
+html[data-project-motion]::view-transition-group(project-list),
+html[data-project-motion]::view-transition-group(project-stage),
+html[data-project-motion]::view-transition-group(project-details) {
+  animation: none;
+}
+html[data-project-motion]::view-transition-old(root) {
+  display: none;
+}
+html[data-project-motion="open"]::view-transition-group(project-list) {
+  animation: project-pan var(--project-move);
+}
+html[data-project-motion="close"]:has(#projects > .project-list) #landing-page,
+html[data-project-motion="close"]::view-transition-group(project-list) {
+  animation: project-return var(--project-move);
+}
+@keyframes project-pan {
+  to {
+    translate: 0 var(--project-scroll-shift, 0px);
+  }
+}
+@keyframes project-return {
+  from {
+    translate: 0 var(--project-scroll-shift, 0px);
+  }
+}
+/* Crop at the bottom edge so type and images retain their proportions. */
+html[data-project-motion]::view-transition-old(project-list),
+html[data-project-motion]::view-transition-old(project-stage),
+html[data-project-motion]::view-transition-old(project-details),
+html[data-project-motion]::view-transition-old(project-media):only-child {
+  animation: project-fold calc(var(--project-travel) * 0.48) ease-in-out both;
+}
+html[data-project-motion]::view-transition-new(project-list),
+html[data-project-motion]::view-transition-new(project-stage),
+html[data-project-motion]::view-transition-new(project-details),
+html[data-project-motion]::view-transition-new(project-media):only-child {
+  animation: project-fold calc(var(--project-travel) * 0.58) ease-in-out
+    calc(var(--project-travel) * 0.42) reverse both;
+}
+@keyframes project-fold {
+  from {
+    clip-path: inset(0);
+  }
+  to {
+    clip-path: inset(0 0 100%);
+  }
+}
+html[data-project-motion]::view-transition-group(project-media) {
+  z-index: 2;
+  animation-delay: var(--project-departure);
+  animation-duration: var(--project-travel);
+  animation-timing-function: var(--project-ease);
+}
+html[data-project-motion="open"]::view-transition-group(project-media) {
+  animation: project-expand var(--project-move);
+}
+@keyframes project-expand {
+  from {
+    transform: var(--project-from);
+    width: var(--project-width);
+    height: var(--project-height);
+  }
+  to {
+    transform: var(--project-to);
+  }
+}
+html[data-project-motion]::view-transition-image-pair(project-media) {
+  animation: project-uncover var(--project-travel) var(--ease-out-quint) both;
+  overflow: hidden;
+}
+html[data-project-motion="close"]::view-transition-image-pair(project-media) {
+  animation-name: project-cover;
+  animation-delay: var(--project-departure);
+}
+html[data-project-motion]::view-transition-old(project-media),
+html[data-project-motion]::view-transition-new(project-media) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  mix-blend-mode: normal;
+  animation: none;
+}
+html[data-project-motion="close"]::view-transition-old(project-media) {
+  z-index: 1;
+  animation: project-live-fade var(--motion-fast) ease-out both;
+}
+@keyframes project-live-fade {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes project-uncover {
+  from {
+    clip-path: inset(0 0 var(--project-caption-height, 0px));
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes project-cover {
+  from {
+    clip-path: inset(0);
+  }
+  to {
+    clip-path: inset(0 0 var(--project-caption-height, 0px));
   }
 }
 

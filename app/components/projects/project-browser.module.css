@@ -7,6 +7,12 @@
   transform: translateY(0);
 }
 
+:global(html[data-project-motion="close"])
+  .root
+  :global(.project-mini-view-info) {
+  transition: none;
+}
+
 @media (hover: hover) and (pointer: fine) {
   /* Native state cannot latch open when the rail recycles a hovered card. */
   .root
@@ -24,6 +30,41 @@
 
 .root :global(.project-focus-details) {
   container-type: inline-size;
+}
+
+.root :global(.project-focus-meta) {
+  padding-inline-end: 8.5rem;
+}
+
+@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+  .root :global(.project-focus-step) {
+    display: none;
+  }
+
+  .root :global(.project-focus-meta) {
+    padding-inline-end: 3rem;
+  }
+}
+
+.root :global(.project-preview-poster) {
+  transition: opacity var(--motion-fast) ease-out;
+}
+
+.root :global(.project-preview-poster[data-ready="true"]) {
+  opacity: 0;
+}
+
+/* Keep one image throughout the geometry change, even on a cache hit. */
+:global(html[data-project-motion="open"])
+  .root
+  :global(.project-preview-poster) {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root :global(.project-preview-poster) {
+    transition: none;
+  }
 }
 
 @container (min-width: 48rem) {
@@ -63,11 +104,6 @@
     display: none;
   }
 
-  .root :global(.project-focus-header-control) {
-    min-width: 2.75rem;
-    min-height: 2.75rem !important;
-  }
-
   .root :global(.project-rail) {
     overflow-x: auto;
     overscroll-behavior-inline: contain;
@@ -99,5 +135,25 @@
   .root :global(.project-mini-view) :global(.project-mini-view-info--visible) {
     pointer-events: auto;
     opacity: 1;
+  }
+}
+
+.root :global(.project-heading) {
+  container-type: inline-size;
+  transition: padding-inline var(--project-travel, var(--motion-layout))
+    cubic-bezier(0.32, 0, 0.25, 1);
+}
+
+.root :global(.project-heading h2) {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+  text-align: center;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root :global(.project-heading) {
+    transition: none;
   }
 }

@@ -9,6 +9,7 @@ import type {
   PhotoGraphPayloadLink,
   PhotoGraphPayloadNode,
 } from "@/lib/photo-graph/types";
+import type { InspectViewRef, ZoomGesture } from "./inspect-view";
 
 type PhotoGraphNodeRuntimeState = {
   image?: HTMLImageElement;
@@ -61,6 +62,7 @@ export type PhotoGraphCanvasProps = {
   fitToCanvas?: boolean;
   graphUrl?: string;
   onControlsChange?: (controls: GraphControls) => void;
+  onPreviewReady?: () => void;
   showControls?: boolean;
   showNavigation?: boolean;
 };
@@ -72,6 +74,9 @@ export type PhotoGraphRendererProps = {
   activeDarkMode: boolean;
   reducedMotion: boolean;
   onInspect: (node: PhotoGraphNode) => void;
+  onZoomInspect?: (node: PhotoGraphNode, gesture: ZoomGesture) => void;
+  inspecting: boolean;
+  inspectViewRef: InspectViewRef;
   resetViewKey: number;
 };
 
@@ -88,6 +93,9 @@ export type GraphSliderConfig = {
 
 export type InspectTarget = {
   id: string;
+  gesture?: ZoomGesture;
+  w: number;
+  h: number;
   originalUrl: string;
   previewUrl: string;
 };

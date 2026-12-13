@@ -3,13 +3,22 @@
 import {
   useCallback,
   useEffect,
+  useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
 import ForceGraph3D, { type ForceGraphMethods } from "react-force-graph-3d";
-import { PerspectiveCamera, Sprite, SpriteMaterial, Vector2 } from "three";
+import {
+  PerspectiveCamera,
+  Raycaster,
+  ShaderMaterial,
+  Sprite,
+  SpriteMaterial,
+  Vector2,
+  Vector3,
+} from "three";
 import type { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { animate } from "framer-motion";
 
@@ -34,6 +43,10 @@ import {
   fitPhotoGraph3DView,
 } from "./view-state";
 import { usePhotoGraphTextures } from "./usePhotoGraphTextures";
+import { usePhotoGraphHover } from "./usePhotoGraphHover";
+import { LINK_CUT, LINK_STOPS } from "./link-flow";
+import { usePhotoGraphZoomInspect } from "./usePhotoGraphZoomInspect";
+import { wheelPixels } from "./inspect-view";
 import { photoGraphRenderPixelRatio } from "./render-quality";
 import { attachPhotoGraphPanModifier } from "./drag-pan-modifier";
 
@@ -53,6 +66,9 @@ export default function PhotoGraph3DRenderer({
   activeDarkMode,
   reducedMotion,
   onInspect,
+  onZoomInspect,
+  inspecting,
+  inspectViewRef,
   snapshot,
   onSaveSnapshot,
   resetViewKey,
@@ -70,6 +86,96 @@ export default function PhotoGraph3DRenderer({
     [sourceData, restoredSnapshot],
   );
   const spritesRef = useRef(new Map<string, Sprite>());
+  const rootRef = useRef<HTMLDivElement>(null);
+  const pickPhoto = (camera: PerspectiveCamera, x: number, y: number) => {
+    const ray = new Raycaster();
+    ray.setFromCamera(
+      new Vector2(
+        (2 * x) / dimensions.width - 1,
+        1 - (2 * y) / dimensions.height,
+      ),
+      camera,
+    );
+    const hit = ray.intersectObjects(
+      [...spritesRef.current.values()],
+      false,
+    )[0];
+    if (!hit) return null;
+    const node = data.nodes.find(
+      (item) => spritesRef.current.get(item.id) === hit.object,
+    );
+    return node ? { node, hit } : null;
+  };
+  const { touchPreview, onNodeClick } = usePhotoGraphZoomInspect(
+    rootRef,
+    onZoomInspect,
+    onInspect,
+    (x, y, touch) => {
+      const graph = graphRef.current;
+      const camera = graph?.camera();
+      if (!graph || !(camera instanceof PerspectiveCamera)) return null;
+      const orbit = graph.controls() as OrbitControls;
+      if (!touch && (!orbit.enabled || !orbit.enableZoom)) return null;
+      const photo = pickPhoto(camera, x, y);
+      if (!photo) return null;
+      const { node, hit } = photo;
+      const depth = -hit.point.clone().applyMatrix4(camera.matrixWorldInverse)
+        .z;
+      if (depth <= camera.near || depth >= camera.far) return null;
+      const focal =
+        dimensions.height /
+        (2 * Math.tan((camera.getEffectiveFOV() * Math.PI) / 360));
+      // Orbit's normal centre dolly can move a peripheral sprite out from under
+      // the pointer. Aim this wheel step at the hit plane instead.
+      return {
+        node,
+        scale: focal / depth,
+        wheelFactor: (event) =>
+          0.95 ** (wheelPixels(event) * 0.01 * orbit.zoomSpeed),
+        pinch(scale, x, y) {
+          // Reproject the initial midpoint on the photograph's plane, preserving
+          // the orbit orientation while the two fingers pan and zoom together.
+          const distance = focal / Math.max(0.001, scale);
+          const forward = camera.getWorldDirection(new Vector3());
+          const offset = new Vector3(
+            dimensions.width / 2 - x,
+            y - dimensions.height / 2,
+            0,
+          )
+            .multiplyScalar(distance / focal)
+            .applyQuaternion(camera.quaternion);
+          orbit.target.copy(hit.point).add(offset);
+          camera.position
+            .copy(orbit.target)
+            .addScaledVector(forward, -distance);
+          orbit.update();
+        },
+        beforeNativeZoom() {
+          const forward = camera.getWorldDirection(new Vector3());
+          orbit.target.copy(camera.position).addScaledVector(forward, depth);
+          orbit.zoomToCursor = true;
+          const restore = () => {
+            orbit.zoomToCursor = false;
+            orbit.removeEventListener("end", restore);
+          };
+          orbit.addEventListener("end", restore);
+        },
+      };
+    },
+  );
+  const {
+    hovered,
+    getLinkStops,
+    onNodeHover,
+    onNodeDrag,
+    onNodeDragEnd,
+    pointerHandlers,
+  } = usePhotoGraphHover(data, reducedMotion, (x, y) => {
+    const camera = graphRef.current?.camera();
+    return camera instanceof PerspectiveCamera && !inspecting
+      ? (pickPhoto(camera, x, y)?.node ?? null)
+      : null;
+  });
   const [ready, setReady] = useState(false);
   const [interacted, setInteracted] = useState(false);
   const configuredRef = useRef<string | null>(null);
@@ -78,6 +184,117 @@ export default function PhotoGraph3DRenderer({
   const resetAnimationRef = useRef<ReturnType<typeof animate> | null>(null);
   const forceSettings = photoGraphForceSettingsKey(controls);
   const retainLayout = restoredSnapshot?.forceSettings === forceSettings;
+  const [visible, setVisible] = useState(false);
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    let intersecting = false;
+    const sync = () => setVisible(intersecting && !document.hidden);
+    const observer = new IntersectionObserver(([entry]) => {
+      intersecting = entry.isIntersecting && entry.intersectionRatio > 0;
+      sync();
+    });
+    observer.observe(root);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, []);
+
+  const { inspection, refresh } = usePhotoGraphTextures({
+    graphRef,
+    hovered: touchPreview ?? hovered,
+    nodes: data.nodes,
+    spritesRef,
+    dimensions,
+    enabled: ready && visible,
+  });
+
+  useLayoutEffect(() => {
+    const graph = graphRef.current;
+    if (!graph || !ready) return;
+    if (visible && !inspecting) {
+      graph.resumeAnimation();
+      return;
+    }
+    resetAnimationRef.current?.stop();
+    resetAnimationRef.current = null;
+    const orbit = graph.controls() as OrbitControls;
+    orbit.enableDamping = !reducedMotion;
+    graph.pauseAnimation();
+  }, [inspecting, ready, reducedMotion, visible]);
+
+  useImperativeHandle(
+    inspectViewRef,
+    () => (id, invalidate) => {
+      const graph = graphRef.current;
+      const source = graph?.camera();
+      const sprite = spritesRef.current.get(id);
+      if (!graph || !(source instanceof PerspectiveCamera) || !sprite)
+        return null;
+      const renderer = graph.renderer();
+      const camera = source.clone();
+      camera.updateMatrixWorld();
+      const point = sprite.getWorldPosition(new Vector3());
+      const projected = point.clone().project(camera);
+      if (projected.z < -1 || projected.z > 1) return null;
+      const forward = camera.getWorldDirection(new Vector3());
+      const start = camera.quaternion.clone();
+      // Look through the selected photo towards the centre of the whole
+      // cloud. A photo already at the centre needs no change of orientation.
+      const centre = new Vector3();
+      const position = new Vector3();
+      for (const photo of spritesRef.current.values()) {
+        centre.add(photo.getWorldPosition(position));
+      }
+      const inward = centre.divideScalar(spritesRef.current.size).sub(point);
+      const end = start.clone();
+      if (inward.lengthSq() > 1e-8) {
+        end.setFromUnitVectors(forward, inward.normalize()).multiply(start);
+      }
+      const depth = point.clone().sub(camera.position).dot(forward);
+      const focal = 0.5 / Math.tan((camera.getEffectiveFOV() * Math.PI) / 360);
+      const offsetX = projected.x * camera.aspect;
+      return {
+        surface: renderer.domElement,
+        refreshImages: () => refresh.current?.(),
+        dispose() {
+          inspection.current = null;
+          refresh.current?.();
+        },
+        origin: (width, height) => ({
+          x: (width + offsetX * height) / 2,
+          y: ((1 - projected.y) * height) / 2,
+          scale: (height * focal) / depth,
+        }),
+        paint({ width, height, x, y, scale, zoom }) {
+          if (
+            !renderer.domElement.isConnected ||
+            renderer.getContext().isContextLost()
+          )
+            return;
+          // Rotate around the photograph, then invert its projection in that
+          // basis so the sprite stays exactly under the original, even on reversal.
+          camera.aspect = width / height;
+          camera.updateProjectionMatrix();
+          camera.quaternion.slerpQuaternions(
+            start,
+            end,
+            Math.max(0, Math.min(1, zoom)),
+          );
+          camera.position
+            .set(width / 2 - x, y - height / 2, height * focal)
+            .multiplyScalar(1 / scale)
+            .applyQuaternion(camera.quaternion)
+            .add(point);
+          inspection.current = { camera, id, invalidate };
+          renderer.render(graph.scene(), camera);
+        },
+      };
+    },
+    [inspection, refresh],
+  );
 
   const nodeObject = useCallback((node: PhotoGraphNode) => {
     let sprite = spritesRef.current.get(node.id);
@@ -89,6 +306,9 @@ export default function PhotoGraph3DRenderer({
           toneMapped: false,
         }),
       );
+      // three-forcegraph draws links at order 10. Paint sprites afterwards so
+      // even a coplanar link can only change pixels outside the photographs.
+      sprite.renderOrder = 11;
       sprite.scale.set(node.w, node.h, 1);
       spritesRef.current.set(node.id, sprite);
     }
@@ -295,14 +515,6 @@ export default function PhotoGraph3DRenderer({
     };
   }, [data, onSaveSnapshot, sourceData, forceSettings]);
 
-  usePhotoGraphTextures({
-    graphRef,
-    nodes: data.nodes,
-    spritesRef,
-    dimensions,
-    enabled: ready,
-  });
-
   const handleEngineStop = useCallback(() => {
     const graph = graphRef.current;
     if (
@@ -327,14 +539,55 @@ export default function PhotoGraph3DRenderer({
     }
   }, [ready, data.nodes, restoredSnapshot, retainLayout, fitView]);
 
-  const linkColor = useCallback(
+  // The default renderer shares materials by colour, but equal-weight links
+  // can have different hover states. Keep one material per renderer link.
+  const materials = useRef(new WeakMap<PhotoGraphLink, ShaderMaterial>());
+  const linkMaterial = useCallback(
     (link: PhotoGraphLink) => {
-      const value = getPhotoGraphLinkValue(link);
-      return activeDarkMode
-        ? `rgba(255,255,255,${0.72 * value})`
-        : `rgba(0,0,0,${value})`;
+      let material = materials.current.get(link);
+      if (!material) {
+        material = new ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          uniforms: {
+            ink: { value: 0 },
+            strength: { value: 1 },
+            stops: { value: getLinkStops(link) },
+          },
+          // ForceGraph's straight hairlines have two vertices: source, target.
+          // Interpolate alpha on that same line without changing its geometry.
+          vertexShader: `
+            varying float along;
+            void main() {
+              along = float(gl_VertexID);
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `,
+          fragmentShader: `
+            varying float along;
+            uniform float ink, strength;
+            uniform float stops[${LINK_STOPS}];
+            void main() {
+              float p = clamp(along, 0.0, 1.0) * ${LINK_STOPS - 1}.0;
+              int i = min(int(p), ${LINK_STOPS - 2});
+              float t = p - float(i);
+              if (abs(stops[i+1] - stops[i]) > ${LINK_CUT}) t = step(0.5, t);
+              float alpha = mix(stops[i], stops[i+1], t);
+              gl_FragColor = vec4(vec3(ink), strength * alpha);
+            }
+          `,
+        });
+        material.onBeforeRender = function () {
+          this.uniforms.stops.value = getLinkStops(link);
+        };
+        materials.current.set(link, material);
+      }
+      material.uniforms.ink.value = activeDarkMode ? 1 : 0;
+      material.uniforms.strength.value =
+        getPhotoGraphLinkValue(link) * (activeDarkMode ? 0.72 : 1);
+      return material;
     },
-    [activeDarkMode],
+    [activeDarkMode, getLinkStops],
   );
   const linkVisibility = useCallback(
     (link: PhotoGraphLink) =>
@@ -343,7 +596,12 @@ export default function PhotoGraph3DRenderer({
   );
 
   return (
-    <div className="size-full" data-graph-mode="3d">
+    <div
+      ref={rootRef}
+      className="size-full"
+      data-graph-mode="3d"
+      {...pointerHandlers}
+    >
       <ForceGraph3D
         ref={graphRef}
         graphData={ready ? data : EMPTY_GRAPH}
@@ -356,8 +614,7 @@ export default function PhotoGraph3DRenderer({
         numDimensions={3}
         nodeThreeObject={nodeObject}
         nodeLabel={() => ""}
-        linkColor={linkColor}
-        linkOpacity={1}
+        linkMaterial={linkMaterial}
         linkVisibility={linkVisibility}
         linkWidth={0}
         d3AlphaMin={0}
@@ -379,8 +636,13 @@ export default function PhotoGraph3DRenderer({
         cooldownTime={Infinity}
         onEngineStop={handleEngineStop}
         onEngineTick={handleEngineStop}
-        onNodeDrag={() => setInteracted(true)}
-        onNodeClick={onInspect}
+        onNodeDrag={(node) => {
+          setInteracted(true);
+          onNodeDrag(node);
+        }}
+        onNodeDragEnd={onNodeDragEnd}
+        onNodeHover={onNodeHover}
+        onNodeClick={onNodeClick}
         showPointerCursor={(object) => Boolean(object && "sourceUrl" in object)}
       />
     </div>

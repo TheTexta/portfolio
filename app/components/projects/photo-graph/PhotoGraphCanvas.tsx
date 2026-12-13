@@ -41,6 +41,7 @@ import type {
 } from "./types";
 import type { PhotoGraph3DRendererProps } from "./PhotoGraph3DRenderer";
 import type { PhotoGraphViewSnapshot } from "./view-state";
+import type { InspectView, ZoomGesture } from "./inspect-view";
 import { usePhotoGraphData } from "./usePhotoGraphData";
 import styles from "./photo-graph-controls.module.css";
 import loadingStyles from "./photo-graph-loading.module.css";
@@ -132,21 +133,24 @@ function canRestoreFocus(
 }
 
 export default function PhotoGraphCanvas({
-  allow3D = false,
+  allow3D: canUse3D = false,
   controls: controlledControls,
   defaultControls = DEFAULT_GRAPH_CONTROLS,
   forcedDarkMode,
   fitToCanvas = false,
   graphUrl,
   onControlsChange,
+  onPreviewReady,
   showControls = true,
   showNavigation = true,
 }: PhotoGraphCanvasProps) {
   const { darkMode: siteDarkMode } = useTheme();
   const activeDarkMode = forcedDarkMode ?? siteDarkMode;
   const isFullPageRoute = usePathname() === PROJECT_ROUTES.photoGraphExperience;
-  const canUse3D = allow3D && isFullPageRoute;
   const reducedMotion = useReducedMotion();
+  const inspectViewRef = useRef<((id: string) => InspectView | null) | null>(
+    null,
+  );
   const containerRef = useRef<HTMLDivElement>(null);
   const browserEntryRef = useRef<HTMLElement>(null);
   const browserSelectRef = useRef<HTMLSelectElement>(null);
@@ -160,7 +164,6 @@ export default function PhotoGraphCanvas({
     useState<PhotoGraphViewSnapshot | null>(null);
   const [threeDSnapshot, setThreeDSnapshot] =
     useState<PhotoGraphViewSnapshot | null>(null);
-  const modeRequestRef = useRef(0);
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
   const [menuOpen, setMenuOpen] = useState(false);
   const [selectedPhotoId, setSelectedPhotoId] = useState<string | null>(null);
@@ -172,11 +175,14 @@ export default function PhotoGraphCanvas({
   const [inspectTarget, setInspectTarget] = useState<InspectTarget | null>(
     null,
   );
+  const inspecting = inspectTarget !== null;
   const [uncontrolledControls, setUncontrolledControls] = useState({
     ...defaultControls,
   });
   const [hasLocalControlOverride, setHasLocalControlOverride] = useState(false);
-  const [mode, setMode] = useState<"2d" | "loading" | "3d">("2d");
+  const [mode, setMode] = useState<"2d" | "loading" | "3d">(
+    canUse3D ? "loading" : "2d",
+  );
   const [modeMessage, setModeMessage] = useState("");
   const [resetViewKey, setResetViewKey] = useState(0);
   const [ThreeDRenderer, setThreeDRenderer] =
@@ -231,42 +237,36 @@ export default function PhotoGraphCanvas({
     return () => observer.disconnect();
   }, []);
 
-  useEffect(
-    () => () => {
-      modeRequestRef.current += 1;
-    },
-    [],
-  );
+  const changeMode = (enabled: boolean) => {
+    setModeMessage("");
+    setMode(enabled && canUse3D ? (ThreeDRenderer ? "3d" : "loading") : "2d");
+  };
 
-  const changeMode = useCallback(
-    async (enabled: boolean) => {
-      const request = ++modeRequestRef.current;
-      setModeMessage("");
-      if (!enabled || !canUse3D) {
-        setMode("2d");
-        return;
-      }
-      setMode("loading");
-      try {
-        // Import the entire renderer only in a browser event. Its dependencies
-        // access window at module evaluation and must never enter the SSR path.
-        const renderer = await import("./PhotoGraph3DRenderer");
-        if (modeRequestRef.current !== request) return;
+  useEffect(() => {
+    if (mode !== "loading" || !canUse3D) return;
+    // The renderer accesses window at module evaluation. Load on the client;
+    // switching to 2D cancels an outstanding mode change.
+    let cancelled = false;
+    void import("./PhotoGraph3DRenderer").then(
+      (renderer) => {
+        if (cancelled) return;
         setThreeDRenderer(() => renderer.default);
         setMode("3d");
-      } catch {
-        if (modeRequestRef.current !== request) return;
+      },
+      () => {
+        if (cancelled) return;
         setMode("2d");
         setModeMessage(
           "3D could not load. Showing 2D; enable 3D to try again.",
         );
-      }
-    },
-    [canUse3D],
-  );
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [canUse3D, mode]);
 
   const handle3DFailure = useCallback(() => {
-    modeRequestRef.current += 1;
     setMode("2d");
     setModeMessage(
       "3D is unavailable on this device. Showing 2D; you can try 3D again.",
@@ -287,11 +287,18 @@ export default function PhotoGraphCanvas({
   );
 
   const inspectNode = useCallback(
-    (node: PhotoGraphNode, opener?: HTMLButtonElement) => {
+    (
+      node: PhotoGraphNode,
+      opener?: HTMLButtonElement,
+      gesture?: ZoomGesture,
+    ) => {
       inspectOpenerRef.current = { id: node.id, element: opener ?? null };
       setSelectedPhotoId(node.id);
       setInspectTarget({
         id: node.id,
+        gesture,
+        w: node.w,
+        h: node.h,
         originalUrl: node.sourceUrl,
         previewUrl: buildInspectPreviewUrl(node),
       });
@@ -342,11 +349,20 @@ export default function PhotoGraphCanvas({
     (node: PhotoGraphNode) => inspectNode(node),
     [inspectNode],
   );
+  const zoomInspect = !inspectTarget
+    ? (node: PhotoGraphNode, gesture: ZoomGesture) =>
+        inspectNode(node, undefined, gesture)
+    : undefined;
   const is3D = canUse3D && mode === "3d" && ThreeDRenderer !== null;
   const screenStatus =
-    loadStatus === "ready" && !is3D && renderedGraphData !== graphData
+    loadStatus === "ready" &&
+    (mode === "loading" || (!is3D && renderedGraphData !== graphData))
       ? "loading"
       : loadStatus;
+
+  useEffect(() => {
+    if (screenStatus !== "loading") onPreviewReady?.();
+  }, [screenStatus, onPreviewReady]);
 
   return (
     <div
@@ -356,10 +372,11 @@ export default function PhotoGraphCanvas({
       style={
         { "--photo-graph-height": `${dimensions.height}px` } as CSSProperties
       }
-      className={`${styles.shell} static size-full transition-colors ${photoGraphShellClass}`}
+      className={`${styles.shell} relative size-full transition-colors ${photoGraphShellClass}`}
     >
       <div
-        className={`size-full transition-opacity duration-200 motion-reduce:transition-none ${inspectTarget ? "pointer-events-none opacity-35" : "opacity-100"}`}
+        inert={inspecting && !isFullPageRoute}
+        className={`size-full ${inspecting ? styles.inspecting : ""}`}
       >
         {showControls && (
           <PhotoGraphControls
@@ -422,6 +439,8 @@ export default function PhotoGraphCanvas({
           )}
           {dimensions.width > 0 &&
             dimensions.height > 0 &&
+            mode !== "loading" &&
+            (!is3D || loadStatus === "ready") &&
             (is3D ? (
               <PhotoGraphRendererBoundary onFailure={handle3DFailure}>
                 <ThreeDRenderer
@@ -431,6 +450,9 @@ export default function PhotoGraphCanvas({
                   activeDarkMode={activeDarkMode}
                   reducedMotion={reducedMotion}
                   onInspect={inspectCanvasNode}
+                  onZoomInspect={zoomInspect}
+                  inspecting={inspecting}
+                  inspectViewRef={inspectViewRef}
                   snapshot={threeDSnapshot}
                   onSaveSnapshot={setThreeDSnapshot}
                   resetViewKey={resetViewKey}
@@ -445,6 +467,9 @@ export default function PhotoGraphCanvas({
                 activeDarkMode={activeDarkMode}
                 reducedMotion={reducedMotion}
                 onInspect={inspectCanvasNode}
+                onZoomInspect={zoomInspect}
+                inspecting={inspecting}
+                inspectViewRef={inspectViewRef}
                 fitToCanvas={fitToCanvas}
                 browseFocusRequest={browseFocusRequest}
                 snapshot={twoDSnapshot}
@@ -520,7 +545,7 @@ export default function PhotoGraphCanvas({
                 onOpen={inspectNode}
               />
             )}
-            {modeMessage && !menuOpen && (
+            {showControls && modeMessage && !menuOpen && (
               <p
                 role="status"
                 aria-live="polite"
@@ -534,6 +559,10 @@ export default function PhotoGraphCanvas({
       </div>
       <PhotoGraphInspectOverlay
         target={inspectTarget}
+        standalone={isFullPageRoute}
+        inspectViewRef={inspectViewRef}
+        is3D={is3D}
+        reducedMotion={reducedMotion}
         restoreFocus={restoreInspectFocus}
         onCloseComplete={closeInspect}
       />

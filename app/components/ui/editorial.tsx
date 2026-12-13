@@ -199,6 +199,7 @@ export function EditorialSection({
 
 type BorderContainerProps = HTMLAttributes<HTMLDivElement> & {
   centerWidth?: string;
+  interactiveCorners?: boolean;
   topLabel?: ReactNode;
 };
 

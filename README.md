@@ -8,8 +8,8 @@ photography, design and creative-technology projects.
 - Interactive project browser with embedded previews and shared project metadata.
 - Seven MDX engineering write-ups, with version-scoped evidence and local
   interactive examples.
-- Photo Graph: colour-based photograph browsing in 2D, an optional standalone 3D
-  view, keyboard browsing, and authenticated administration with recoverable uploads
+- Photo Graph: colour-based photograph browsing in 3D with a 2D fallback,
+  keyboard browsing, and authenticated administration with recoverable uploads
   and per-photo source, visibility and graph-relationship summaries.
 - Grailed Plus product page and recorded comparison demo; downloadable CV variants.
 
@@ -81,8 +81,13 @@ are in the [development guide](docs/development.md#tests).
 - Monochrome, editorial, square-edged UI; project media provides the colour.
   Shared motion respects reduced-motion preferences.
 - Photo Graph separates versioned colour/graph processing from its renderers.
-  Retained 2D previews pause offscreen, and thumbnail-first image loading uses a
-  bounded request queue.
+  The standalone viewer, homepage and write-up previews start in 3D with a 2D
+  fallback. Retained previews pause offscreen. Both renderers pull link opacity
+  inward towards the hovered or dragged photograph. Hover or touch loads a larger preview.
+  Click, tap, wheel or pinch to inspect a photograph within the graph pane
+  using a temporary camera. In 3D it lines the photograph up with the centre of the cluster.
+  Both image queues upgrade visible neighbours at the inspection scale.
+  Zoom gestures carry momentum into centring and can reverse mid-transition.
   Supabase supplies metadata/Auth; provider-aware media delivery supports R2 and
   legacy Supabase paths. Privileged operations stay server-side.
 

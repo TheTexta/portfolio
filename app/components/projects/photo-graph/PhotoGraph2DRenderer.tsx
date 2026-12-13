@@ -7,16 +7,15 @@ import {
   type MutableRefObject,
   useCallback,
   useEffect,
+  useEffectEvent,
+  useImperativeHandle,
   useRef,
   useState,
   useMemo,
   useLayoutEffect,
 } from "react";
 
-import {
-  getPhotoGraphLinkValue,
-  sortPhotoGraphNodesForRender,
-} from "@/lib/photo-graph/force-graph";
+import { sortPhotoGraphNodesForRender } from "@/lib/photo-graph/force-graph";
 
 import {
   GRAPH_CONFIG,
@@ -31,8 +30,11 @@ import type {
   PhotoGraphNode,
 } from "./types";
 import { usePhotoGraphForces } from "./usePhotoGraphForces";
+import { usePhotoGraphHover } from "./usePhotoGraphHover";
+import { usePhotoGraphZoomInspect } from "./usePhotoGraphZoomInspect";
 import { usePhotoGraphImages } from "./usePhotoGraphImages";
 import { usePhotoGraphIntro } from "./usePhotoGraphIntro";
+import { photoGraphRenderPixelRatio } from "./render-quality";
 import {
   createRendererData,
   snapshotPositions,
@@ -154,6 +156,9 @@ export default function PhotoGraph2DRenderer({
   fitToCanvas = false,
   browseFocusRequest,
   onInspect,
+  onZoomInspect,
+  inspecting,
+  inspectViewRef,
   snapshot,
   onSaveSnapshot,
   resetViewKey,
@@ -178,12 +183,12 @@ export default function PhotoGraph2DRenderer({
   const connectionIntroStartedRef = useRef(false);
   const connectionIntroRunningRef = useRef(false);
   const connectionIntroAnchorRef = useRef<ConnectionIntroAnchor | null>(null);
-  const connectionRevealProgressRef = useRef(0);
   const connectionIntroElapsedRef = useRef(0);
   const connectionRevealAnimationRef = useRef<ReturnType<
     typeof animate
   > | null>(null);
   const fitToCanvasAppliedRef = useRef(false);
+  const inspectionSize = useRef<DOMRect | null>(null);
   const resetRef = useRef(resetViewKey);
   const connectionRevealProgress = useMotionValue(0);
 
@@ -310,7 +315,7 @@ export default function PhotoGraph2DRenderer({
     if (!graphMounted || !graph || !root) return;
     let intersecting = false;
     const syncActivity = () => {
-      const active = intersecting && !document.hidden;
+      const active = intersecting && !document.hidden && !inspecting;
       renderActiveRef.current = active;
       if (active) {
         resumeConnectionIntro();
@@ -331,13 +336,15 @@ export default function PhotoGraph2DRenderer({
     // after invoking callbacks).
     syncActivity();
     return () => {
+      // ResizeObserver may deliver the final resize after the dialog closes.
+      if (inspecting) inspectionSize.current = root.getBoundingClientRect();
       renderActiveRef.current = false;
       observer.disconnect();
       document.removeEventListener("visibilitychange", syncActivity);
       suspendConnectionIntro();
       graph.pauseAnimation();
     };
-  }, [graphMounted, resumeConnectionIntro, suspendConnectionIntro]);
+  }, [graphMounted, inspecting, resumeConnectionIntro, suspendConnectionIntro]);
 
   useEffect(() => {
     reducedMotionRef.current = reducedMotion;
@@ -430,16 +437,11 @@ export default function PhotoGraph2DRenderer({
   ]);
 
   useEffect(() => {
-    const unsubscribe = connectionRevealProgress.on("change", (value) => {
-      connectionRevealProgressRef.current = value;
-    });
-
     return () => {
-      unsubscribe();
       connectionRevealAnimationRef.current?.stop();
       connectionRevealAnimationRef.current = null;
     };
-  }, [connectionRevealProgress]);
+  }, []);
 
   const handleNodeMutation = useCallback(
     (resortNodes = false) => {
@@ -453,7 +455,58 @@ export default function PhotoGraph2DRenderer({
     [preparedGraphData.nodes, reinitializeCollisionForce],
   );
 
+  const pickPhoto = (point: { x: number; y: number }) =>
+    preparedGraphData.nodes.findLast(
+      (item) =>
+        item.x != null &&
+        item.y != null &&
+        Math.abs(point.x - item.x) <= item.w / 2 &&
+        Math.abs(point.y - item.y) <= item.h / 2,
+    ) ?? null;
+  const { touchPreview, onNodeClick } = usePhotoGraphZoomInspect(
+    rootRef,
+    onZoomInspect,
+    onInspect,
+    (x, y) => {
+      const graph = fgRef.current;
+      if (!graph) return null;
+      const point = graph.screen2GraphCoords(x, y);
+      const node = pickPhoto(point);
+      if (!node) return null;
+      return {
+        node,
+        scale: graph.zoom(),
+        wheelFactor(event) {
+          // Match d3-zoom's wheel units, including trackpad pinch.
+          const unit =
+            event.deltaMode === 1 ? 0.05 : event.deltaMode ? 1 : 0.002;
+          return 2 ** (-event.deltaY * unit * (event.ctrlKey ? 10 : 1));
+        },
+        pinch(scale, x, y) {
+          graph.zoom(scale);
+          graph.centerAt(
+            point.x + (dimensions.width / 2 - x) / graph.zoom(),
+            point.y + (dimensions.height / 2 - y) / graph.zoom(),
+          );
+        },
+        limit: GRAPH_CONFIG.zoomExtent[1],
+      };
+    },
+  );
+
   const {
+    hovered,
+    getLinkStops,
+    onNodeHover,
+    onNodeDrag,
+    onNodeDragEnd,
+    pointerHandlers,
+  } = usePhotoGraphHover(preparedGraphData, reducedMotion, (x, y) => {
+    const point = fgRef.current?.screen2GraphCoords(x, y);
+    return point && !inspecting ? pickPhoto(point) : null;
+  });
+  const {
+    inspection,
     handleZoom,
     handleZoomEnd,
     linkVisibility,
@@ -466,6 +519,7 @@ export default function PhotoGraph2DRenderer({
     dimensions,
     fgRef,
     hideConnections: activeControls.hideConnections,
+    hovered: touchPreview ?? hovered,
     nodes: preparedGraphData.nodes,
     onNodeMutation: handleNodeMutation,
     initialView: retainLayout ? restoredSnapshot : null,
@@ -473,29 +527,93 @@ export default function PhotoGraph2DRenderer({
 
   useEffect(() => {
     fitToCanvasAppliedRef.current = retainLayout;
-  }, [
-    dimensions.height,
-    dimensions.width,
-    preparedGraphData.nodes,
-    fitToCanvas,
-    restoredSnapshot,
-    retainLayout,
-  ]);
+  }, [preparedGraphData.nodes, fitToCanvas, restoredSnapshot, retainLayout]);
 
-  const linkColor = useCallback(
-    (link: PhotoGraphLink) => {
-      const alpha = getPhotoGraphLinkValue(link);
-
-      return activeDarkMode
-        ? `rgba(255, 255, 255, ${0.72 * alpha})`
-        : `rgba(0, 0, 0, ${alpha})`;
-    },
-    [activeDarkMode],
-  );
-  const { linkCanvasObject } = usePhotoGraphIntro({
-    revealProgressRef: connectionRevealProgressRef,
-    linkColor,
+  // A viewport resize during inspection belongs to the temporary camera.
+  // Do not refit the user's panned or zoomed graph when it resumes.
+  const refitAfterResize = useEffectEvent(() => {
+    if (inspecting) return;
+    const size = inspectionSize.current;
+    inspectionSize.current = null;
+    if (
+      size &&
+      dimensions.width === Math.round(size.width) &&
+      dimensions.height === Math.round(size.height)
+    )
+      return;
+    fitToCanvasAppliedRef.current = retainLayout;
   });
+  useEffect(() => {
+    refitAfterResize();
+  }, [dimensions.height, dimensions.width]);
+
+  const { linkCanvasObject } = usePhotoGraphIntro({
+    revealProgress: connectionRevealProgress,
+    getLinkStops,
+    activeDarkMode,
+  });
+
+  useImperativeHandle(
+    inspectViewRef,
+    () => (id, invalidate) => {
+      const graph = fgRef.current;
+      const bounds = rootRef.current?.getBoundingClientRect();
+      const node = preparedGraphData.nodes.find((item) => item.id === id);
+      if (!graph || !bounds || node?.x == null || node.y == null) return null;
+      const { x, y } = node;
+      const point = graph.graph2ScreenCoords(x, y);
+      const scale = graph.zoom();
+      return {
+        refreshImages: queueVisibleImages,
+        dispose() {
+          inspection.current = null;
+          queueVisibleImages();
+        },
+        origin(width, height) {
+          return {
+            x: point.x + (width - bounds.width) / 2,
+            y: point.y + (height - bounds.height) / 2,
+            scale,
+          };
+        },
+        // Both the paused graph and the inspection camera use pane-local pixels.
+        paint(frame, canvas) {
+          inspection.current = { id, x, y, frame, invalidate };
+          const { width, height, scale } = frame;
+          const ratio = photoGraphRenderPixelRatio(
+            width,
+            height,
+            window.devicePixelRatio,
+          );
+          const w = Math.round(width * ratio);
+          const h = Math.round(height * ratio);
+          if (canvas.width !== w) canvas.width = w;
+          if (canvas.height !== h) canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return;
+          ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+          ctx.clearRect(0, 0, width, height);
+          ctx.translate(frame.x, frame.y);
+          ctx.scale(scale, scale);
+          ctx.translate(-x, -y);
+          for (const link of preparedGraphData.links) {
+            if (linkVisibility(link)) linkCanvasObject(link, ctx, scale);
+          }
+          for (const photo of preparedGraphData.nodes) {
+            nodeCanvasObject(photo, ctx);
+          }
+        },
+      };
+    },
+    [
+      preparedGraphData,
+      linkCanvasObject,
+      linkVisibility,
+      nodeCanvasObject,
+      inspection,
+      queueVisibleImages,
+    ],
+  );
 
   const handleRenderFramePost = useCallback(() => {
     if (
@@ -602,7 +720,12 @@ export default function PhotoGraph2DRenderer({
   ]);
 
   return (
-    <div ref={rootRef} className="size-full" data-graph-mode="2d">
+    <div
+      ref={rootRef}
+      className="size-full touch-none"
+      data-graph-mode="2d"
+      {...pointerHandlers}
+    >
       <ForceGraph2D
         ref={fgRef as MutableRefObject<PhotoGraphInstance | undefined>}
         graphData={preparedGraphData}
@@ -636,13 +759,17 @@ export default function PhotoGraph2DRenderer({
         nodeCanvasObjectMode={() => "replace"}
         nodeCanvasObject={nodeCanvasObject}
         nodePointerAreaPaint={nodePointerAreaPaint}
-        linkColor={linkColor}
         linkCanvasObjectMode={() => "replace"}
         linkCanvasObject={linkCanvasObject}
         linkVisibility={linkVisibility}
         showPointerCursor={showPointerCursor}
-        onNodeClick={onInspect}
-        onNodeDrag={() => setInteracted(true)}
+        onNodeHover={onNodeHover}
+        onNodeClick={onNodeClick}
+        onNodeDrag={(node) => {
+          setInteracted(true);
+          onNodeDrag(node);
+        }}
+        onNodeDragEnd={onNodeDragEnd}
         onEngineStop={queueVisibleImages}
         onZoom={handleZoom}
         onZoomEnd={handleZoomEnd}

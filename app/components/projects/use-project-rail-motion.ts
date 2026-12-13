@@ -1,6 +1,6 @@
 "use client";
 
-import { type RefObject, useLayoutEffect } from "react";
+import { type RefObject, useLayoutEffect, useRef } from "react";
 
 import { getRailAutoplayWeight } from "./project-rail-scroll";
 
@@ -17,6 +17,7 @@ type ProjectRailMotionOptions = {
   allowManualScroll: boolean;
   containerRef: RefObject<HTMLDivElement | null>;
   enabled: boolean;
+  paused: RefObject<boolean>;
   rails: readonly RailMotionConfig[];
 };
 
@@ -59,8 +60,10 @@ export function useProjectRailMotion({
   allowManualScroll,
   containerRef,
   enabled,
+  paused,
   rails,
 }: ProjectRailMotionOptions) {
+  const savedPositions = useRef<number[]>([]);
   useLayoutEffect(() => {
     if (!enabled) {
       return;
@@ -80,7 +83,11 @@ export function useProjectRailMotion({
     const finePointerQuery = window.matchMedia(FINE_POINTER_QUERY);
     const reducedMotionQuery = window.matchMedia(REDUCED_MOTION_QUERY);
     const travelWidths = configs.map(() => 0);
+    const positions = savedPositions.current;
     const railOffsets = configs.map(() => 0);
+    // Recycling moves whole cards in the DOM. Keep their distance as well
+    // as the visible translate so a remount can reconstruct the same order.
+    const recycled = configs.map(() => 0);
     const initialChildren = configs.map(({ groupRef }) =>
       groupRef.current ? Array.from(groupRef.current.children) : [],
     );
@@ -123,6 +130,7 @@ export function useProjectRailMotion({
         }
 
         railOffsets[index] += cardSpan;
+        recycled[index] -= cardSpan;
         group.prepend(lastCard);
       }
 
@@ -135,6 +143,7 @@ export function useProjectRailMotion({
         }
 
         railOffsets[index] -= cardSpan;
+        recycled[index] += cardSpan;
         group.append(firstCard);
         firstCard = group.firstElementChild as HTMLElement | null;
       }
@@ -177,8 +186,9 @@ export function useProjectRailMotion({
 
         if (previousWidth > 0 && measured > 0 && previousWidth !== measured) {
           railOffsets[index] *= measured / previousWidth;
+          recycled[index] *= measured / previousWidth;
         } else if (previousWidth === 0 && measured > 0) {
-          railOffsets[index] = measured * offsetRatio;
+          railOffsets[index] = measured * (positions[index] ?? offsetRatio);
         }
       });
 
@@ -209,7 +219,7 @@ export function useProjectRailMotion({
       );
       lastTimestamp = timestamp;
 
-      if (focusInside) {
+      if (focusInside || paused.current) {
         currentSpeed = 0;
         autoplayWeight = 1;
         targetAutoplayWeight = 1;
@@ -283,6 +293,7 @@ export function useProjectRailMotion({
     const handleWheel = (event: WheelEvent) => {
       if (
         !shouldAnimate() ||
+        paused.current ||
         focusInside ||
         referenceTravelWidth <= 0 ||
         event.defaultPrevented ||
@@ -420,6 +431,12 @@ export function useProjectRailMotion({
 
     return () => {
       stop();
+      travelWidths.forEach((width, index) => {
+        if (width > 0) {
+          positions[index] =
+            ((recycled[index] + railOffsets[index]) % width) / width;
+        }
+      });
       resizeObserver.disconnect();
       container.removeEventListener("pointerenter", handlePointerEnter);
       container.removeEventListener("pointerleave", handlePointerLeave);
@@ -438,5 +455,5 @@ export function useProjectRailMotion({
         initialChildren[index].forEach((child) => group.append(child));
       });
     };
-  }, [allowManualScroll, containerRef, enabled, rails]);
+  }, [allowManualScroll, containerRef, enabled, paused, rails]);
 }

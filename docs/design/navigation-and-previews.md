@@ -69,6 +69,24 @@ buttons separated by 1px rules. At 390×844 the first three rows fit below
 the introduction, ending at y=820. Opening a row shows the poster,
 slash-separated technologies and synopsis.
 
+Opening a homepage project pauses the rail and moves only its poster into the
+preview. The page scrolls to the Projects inset over the same interval as the
+poster expands. Keyboard focus moves without jumping ahead of that scroll.
+The Projects heading stays mounted: its label changes to the catalogue title
+and its rules extend to the viewport edges. Closing restores the section label
+and gutters. The list, side previews and details unfold from their top edge
+and collapse upward. The sections below move by the change in gallery height.
+The preview sits directly below the heading. The close button
+and, when side previews are hidden, previous/next buttons sit beside the
+metadata below the preview. The poster fades to the live preview once the
+opening finishes and the iframe loads, the narrow Grailed panel mounts, or
+Photo Graph leaves its loading state. On close the live view fades back to
+the poster as it returns to the list.
+Closing restores both the recycled rail position and native horizontal scroll
+before autoplay resumes. With no visible destination the preview collapses in place.
+Reduced motion skips travel, folding and fades. `tests/e2e/project-transition.spec.ts`
+checks the loading handoff and return geometry on desktop and mobile.
+
 The [About design guide](homepage-about.md) documents the biography/write-up list.
 Shared editorial motion uses `app/hooks/use-reduced-motion.ts`: the server and
 first client render agree, then follow live preference changes.
@@ -166,7 +184,10 @@ Expanded settings and browsing sit beside each other where they fit, or use
 separate bounded scroll areas on narrow screens, so neither covers the other's
 focused controls.
 
-Inspection uses a native modal dialog. Closing returns to its valid browser
+On desktop and mobile, [inspection zooms into the node](photo-graph-viewer.md#inspection)
+with controls at the bottom of the graph. Standalone inspection is modal.
+Embedded previews use a non-modal dialog within the pane so the surrounding
+page remains interactive. Closing returns to its valid browser
 trigger, current selector/entry, or graph region; canvas-origin inspection returns
 to the graph rather than unrelated settings. Focus return skips controls clipped
 by their scroll area after a resize or rotation. Escape belongs to the native select,

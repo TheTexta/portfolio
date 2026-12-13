@@ -14,6 +14,7 @@ type HtmlProjectPreviewProps = {
   mobilePreviewScale?: number;
   interaction?: "launch" | "native";
   allowPointerLock?: boolean;
+  onPreviewReady?: () => void;
   allowAutoplay?: boolean;
 };
 
@@ -46,6 +47,7 @@ export default function HtmlProjectPreview({
   mobilePreviewScale = 1,
   interaction = "launch",
   allowPointerLock = false,
+  onPreviewReady,
   allowAutoplay = false,
 }: HtmlProjectPreviewProps) {
   const shellRef = useRef<HTMLDivElement>(null);
@@ -95,8 +97,12 @@ export default function HtmlProjectPreview({
         onLoad={() => {
           iframeClick.onLoad();
           setFailedSrc(null);
+          onPreviewReady?.();
         }}
-        onError={() => setFailedSrc(previewSrc)}
+        onError={() => {
+          setFailedSrc(previewSrc);
+          onPreviewReady?.();
+        }}
       />
       {failedSrc === previewSrc ? (
         <p

@@ -200,6 +200,9 @@ test("selection is camera-neutral standalone and preserves embedded recentering"
       return [transform.a, transform.d, transform.e, transform.f];
     });
   await page.goto(experience);
+  await page.getByRole("button", { name: "Open graph controls" }).click();
+  await page.getByRole("checkbox", { name: "3D", exact: true }).uncheck();
+  await page.getByRole("button", { name: "Close graph controls" }).click();
   await browse(page);
   const standaloneCanvas = page
     .locator('[data-graph-mode="2d"] canvas')
@@ -429,8 +432,8 @@ test("original metadata loading, failure and local download retain dialog keyboa
   }
 });
 
-async function click2DPhotograph(page: Page, root: Page | Locator = page) {
-  const canvas = root.locator('[data-graph-mode="2d"] canvas').first();
+async function clickPreviewPhotograph(page: Page, root: Locator) {
+  const canvas = root.locator('[data-graph-mode="3d"] canvas').first();
   const documentOrigin = () => page.evaluate(() => performance.timeOrigin);
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const origin = await documentOrigin();
@@ -468,10 +471,15 @@ async function click2DPhotograph(page: Page, root: Page | Locator = page) {
   );
 }
 
-test("real 2D clicks restore graph focus and modal keys do not escape into the host project carousel", async ({
+test("real 3D preview clicks restore graph focus and modal keys do not escape into the host project carousel", async ({
   page,
   context,
 }) => {
+  // Compiling the adjacent project's iframe can trigger a dev-server reload
+  // between the canvas click and Escape, destroying the focused dialog.
+  await context.route("**/grailed-plus?view=hero", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<p>Product preview</p>" }),
+  );
   await context.route("**/api/photo-graph/graph*", (route) =>
     route.fulfill({ json: graphPayload(["first"]) }),
   );
@@ -482,8 +490,21 @@ test("real 2D clicks restore graph focus and modal keys do not escape into the h
   });
   await expect(host).toBeVisible();
   await expect(host).toBeFocused();
-  await click2DPhotograph(page, host);
+  await clickPreviewPhotograph(page, host);
   await expect(inspect(page)).toBeVisible();
+  const bounds = await host.locator('[data-graph-mode="3d"]').boundingBox();
+  expect(await inspect(page).boundingBox()).toEqual(bounds);
+  expect(
+    await inspect(page).evaluate((element) => element.matches(":modal")),
+  ).toBe(false);
+  const photo = (await inspect(page).locator("img").boundingBox())!;
+  expect(photo.x + photo.width / 2).toBeCloseTo(
+    bounds!.x + bounds!.width / 2,
+    0,
+  );
+  expect(photo.y + photo.height).toBeLessThanOrEqual(
+    bounds!.y + bounds!.height - 48,
+  );
   await page.keyboard.press("ArrowRight");
   await expect(host).toBeVisible();
   await expect(page).toHaveURL(/#project-photo-graph$/);

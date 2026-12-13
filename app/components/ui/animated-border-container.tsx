@@ -10,6 +10,7 @@ import { motion, useInView } from "framer-motion";
 
 import { useReducedMotion } from "@/app/hooks/use-reduced-motion";
 import { cn } from "@/lib/cn";
+import { ElasticCorners } from "./elastic-corners";
 
 const borderLineTransition = {
   duration: 0.65,
@@ -26,17 +27,17 @@ const cornerClassNames: Record<BorderCorner, string> = {
 };
 
 const horizontalClassNames: Record<BorderCorner, string> = {
-  "top-left": "-bottom-px origin-right",
-  "top-right": "-bottom-px origin-left",
-  "bottom-left": "-top-px origin-right",
-  "bottom-right": "-top-px origin-left",
+  "top-left": "-bottom-px left-[var(--corner-offset,0px)] origin-right",
+  "top-right": "right-[var(--corner-offset,0px)] -bottom-px origin-left",
+  "bottom-left": "-top-px left-[var(--corner-offset,0px)] origin-right",
+  "bottom-right": "-top-px right-[var(--corner-offset,0px)] origin-left",
 };
 
 const verticalClassNames: Record<BorderCorner, string> = {
-  "top-left": "-right-px origin-bottom",
-  "top-right": "-left-px origin-bottom",
-  "bottom-left": "-right-px origin-top",
-  "bottom-right": "-left-px origin-top",
+  "top-left": "top-[var(--corner-offset,0px)] -right-px origin-bottom",
+  "top-right": "top-[var(--corner-offset,0px)] -left-px origin-bottom",
+  "bottom-left": "-right-px bottom-[var(--corner-offset,0px)] origin-top",
+  "bottom-right": "bottom-[var(--corner-offset,0px)] -left-px origin-top",
 };
 
 type AnimatedBorderCornerProps = {
@@ -53,6 +54,7 @@ function AnimatedBorderCorner({
   return (
     <span
       aria-hidden
+      data-border-corner={corner}
       className={cn(
         "pointer-events-none relative min-w-0",
         cornerClassNames[corner],
@@ -82,6 +84,7 @@ function AnimatedBorderCorner({
 
 type AnimatedBorderContainerProps = HTMLAttributes<HTMLDivElement> & {
   centerWidth?: string;
+  interactiveCorners?: boolean;
   topLabel?: ReactNode;
   children: ReactNode;
 };
@@ -90,6 +93,7 @@ export function AnimatedBorderContainer({
   className,
   children,
   centerWidth = "70%",
+  interactiveCorners = false,
   topLabel,
   style,
   ...props
@@ -140,6 +144,12 @@ export function AnimatedBorderContainer({
           </div>
         ) : null}
         {children}
+        {interactiveCorners && (
+          <ElasticCorners
+            frameRef={containerRef}
+            reducedMotion={shouldReduceMotion}
+          />
+        )}
       </div>
       <AnimatedBorderCorner
         corner="bottom-left"

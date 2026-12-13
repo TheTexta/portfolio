@@ -1,18 +1,23 @@
 "use client";
 
-import { useEffect, type RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import {
   NearestFilter,
   SRGBColorSpace,
   Texture,
   Vector3,
+  type PerspectiveCamera,
   type Sprite,
 } from "three";
 import type { ForceGraphMethods } from "react-force-graph-3d";
 
 import { sizePhotoGraphNode } from "@/lib/photo-graph/force-graph";
 import { buildOptimizedImageCandidates } from "./imageOptimizer";
-import { GRAPH_CONFIG } from "./config";
+import {
+  GRAPH_CONFIG,
+  PHOTO_GRAPH_INSPECT_PREVIEW_QUALITY,
+  PHOTO_GRAPH_INSPECT_PREVIEW_WIDTH,
+} from "./config";
 import type { PhotoGraphLink, PhotoGraphNode } from "./types";
 import { loadImage } from "./utils";
 import {
@@ -36,6 +41,7 @@ type Props = {
     ForceGraphMethods<PhotoGraphNode, PhotoGraphLink> | undefined
   >;
   nodes: PhotoGraphNode[];
+  hovered: PhotoGraphNode | null;
   spritesRef: RefObject<Map<string, PhotoSprite>>;
   dimensions: { width: number; height: number };
   enabled: boolean;
@@ -44,16 +50,31 @@ type Props = {
 export function usePhotoGraphTextures({
   graphRef,
   nodes,
+  hovered,
   spritesRef,
   dimensions,
   enabled,
 }: Props) {
+  const hoverRef = useRef<PhotoGraphNode | null>(null);
+  const refresh = useRef<(() => void) | null>(null);
+  const inspection = useRef<{
+    camera: PerspectiveCamera;
+    id: string;
+    invalidate: () => void;
+  } | null>(null);
+  useEffect(() => {
+    const previous = hoverRef.current;
+    hoverRef.current = hovered?.storagePath ? hovered : null;
+    if (previous !== hoverRef.current) refresh.current?.();
+  }, [hovered]);
+
   useEffect(() => {
     const graph = graphRef.current;
     if (!enabled || !graph) return;
     const sprites = spritesRef.current;
     const abort = new AbortController();
     const failed = new Set<string>();
+    const failedPreviews = new Set<string>();
     const pending = new Set<string>();
     let queue: { node: PhotoGraphNode; width: number }[] = [];
     let visible = new Set<string>();
@@ -64,7 +85,6 @@ export function usePhotoGraphTextures({
       graph.renderer().capabilities.maxTextureSize,
     );
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const camera = graph.camera();
     const center = new Vector3();
     const edge = new Vector3();
     const right = new Vector3();
@@ -135,19 +155,24 @@ export function usePhotoGraphTextures({
         loadedAt: performance.now(),
         bytes,
       };
+      inspection.current?.invalidate();
     };
 
     const load = async (node: PhotoGraphNode, width: number) => {
       const sprite = sprites.get(node.id);
       if (!sprite) return;
+      const preview =
+        node === hoverRef.current &&
+        !failedPreviews.has(node.id) &&
+        width <= PHOTO_GRAPH_INSPECT_PREVIEW_WIDTH;
       const candidates = buildOptimizedImageCandidates(
         node.storagePath,
         node.sourceUrl,
         width,
-        undefined,
+        preview ? PHOTO_GRAPH_INSPECT_PREVIEW_QUALITY : undefined,
         node.storageProvider,
       );
-      for (const url of candidates) {
+      for (const url of preview ? candidates.slice(0, 1) : candidates) {
         try {
           const image = await loadImage(url, abort.signal);
           if (abort.signal.aborted) return;
@@ -177,7 +202,8 @@ export function usePhotoGraphTextures({
           if (abort.signal.aborted) return;
         }
       }
-      failed.add(node.id);
+      if (preview) failedPreviews.add(node.id);
+      else failed.add(node.id);
     };
 
     const pump = () => {
@@ -193,7 +219,10 @@ export function usePhotoGraphTextures({
         void load(request.node, request.width).finally(() => {
           active -= 1;
           pending.delete(request.node.id);
-          if (!abort.signal.aborted) pump();
+          if (abort.signal.aborted) return;
+          if (request.width < (allocations.get(request.node.id)?.width ?? 0)) {
+            refresh.current?.();
+          } else pump();
         });
       }
     };
@@ -201,6 +230,8 @@ export function usePhotoGraphTextures({
     const update = () => {
       timer = undefined;
       if (abort.signal.aborted) return;
+      const view = inspection.current;
+      const camera = view?.camera ?? graph.camera();
       camera.updateMatrixWorld();
       right.setFromMatrixColumn(camera.matrixWorld, 0);
       const pixelRatio = graph.renderer().getPixelRatio();
@@ -230,10 +261,18 @@ export function usePhotoGraphTextures({
         visible.add(node.id);
         const sprite = sprites.get(node.id);
         if (!sprite) continue;
-        const desired = halfWidth * dimensions.width * pixelRatio;
+        // The original is composited above the selected sprite. Reserve the
+        // larger texture allocations for its exposed neighbours.
+        const desired =
+          view?.id === node.id
+            ? (sprite.userData.loadedWidth ?? GRAPH_CONFIG.initialImageMaxWidth)
+            : halfWidth * dimensions.width * pixelRatio;
         projected.push({
           node,
-          width: desired,
+          width:
+            node === hoverRef.current && !failedPreviews.has(node.id)
+              ? Math.max(desired, PHOTO_GRAPH_INSPECT_PREVIEW_WIDTH)
+              : desired,
           distance: Math.hypot(center.x, center.y),
         });
       }
@@ -276,12 +315,19 @@ export function usePhotoGraphTextures({
         )
         .sort(
           (a, b) =>
-            b.residentWidth - a.residentWidth || a.distance - b.distance,
+            Number(b.node === hoverRef.current) -
+              Number(a.node === hoverRef.current) ||
+            b.residentWidth - a.residentWidth ||
+            a.distance - b.distance,
         );
       pump();
     };
     const schedule = () => {
       timer ??= setTimeout(update, 150);
+    };
+    refresh.current = () => {
+      clearTimeout(timer);
+      update();
     };
     // OrbitControls emits change for pan, orbit, pinch and wheel; the force
     // engine also moves nodes without a camera change.
@@ -293,6 +339,7 @@ export function usePhotoGraphTextures({
     const interval = setInterval(schedule, 500);
     schedule();
     return () => {
+      refresh.current = null;
       abort.abort();
       clearTimeout(timer);
       clearInterval(interval);
@@ -308,4 +355,5 @@ export function usePhotoGraphTextures({
     dimensions.height,
     enabled,
   ]);
+  return { inspection, refresh };
 }

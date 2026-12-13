@@ -86,7 +86,7 @@ for (const colorScheme of ["light", "dark"] as const) {
                   resolve({
                     faded,
                     canvasReady: Boolean(
-                      graph.querySelector('[data-graph-mode="2d"] canvas'),
+                      graph.querySelector('[data-graph-mode="3d"] canvas'),
                     ),
                   });
                   return;

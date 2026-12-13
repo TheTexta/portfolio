@@ -32,11 +32,13 @@ type ProjectLivePreviewProps = {
   compact?: boolean;
   keepMounted?: boolean;
   showControls?: boolean;
+  onPreviewReady?: () => void;
 };
 
 type ProjectPreviewRendererProps = {
   compact: boolean;
   keepMounted: boolean;
+  onPreviewReady?: () => void;
 };
 
 type ProjectPreviewRenderer = (props: ProjectPreviewRendererProps) => ReactNode;
@@ -63,8 +65,9 @@ const PROJECT_PREVIEW_RENDERERS: Record<ProjectId, ProjectPreviewRenderer> = {
   ),
   "tvm-discord-bot": () => <StaticProjectPreview projectId="tvm-discord-bot" />,
   "bot-or-not": () => <StaticProjectPreview projectId="bot-or-not" />,
-  bur1alrites: () => (
+  bur1alrites: ({ onPreviewReady }) => (
     <HtmlProjectPreview
+      onPreviewReady={onPreviewReady}
       title="bur1alrites"
       previewSrc={PROJECT_ROUTES.bur1alritesLive}
       projectHref={PROJECT_ROUTES.bur1alritesLive}
@@ -72,21 +75,32 @@ const PROJECT_PREVIEW_RENDERERS: Record<ProjectId, ProjectPreviewRenderer> = {
       mobilePreviewScale={0.75}
     />
   ),
-  "grailed-plus": ({ keepMounted }) => (
-    <GrailedPlusPreview keepMounted={keepMounted} />
+  "grailed-plus": ({ keepMounted, onPreviewReady }) => (
+    <GrailedPlusPreview
+      keepMounted={keepMounted}
+      onPreviewReady={onPreviewReady}
+    />
   ),
-  "photo-graph": () => (
-    <PhotoGraphCanvas fitToCanvas showNavigation={false} showControls={false} />
+  "photo-graph": ({ onPreviewReady }) => (
+    <PhotoGraphCanvas
+      fitToCanvas
+      allow3D
+      showNavigation={false}
+      showControls={false}
+      onPreviewReady={onPreviewReady}
+    />
   ),
-  nepobabiesruntheunderground: () => (
+  nepobabiesruntheunderground: ({ onPreviewReady }) => (
     <HtmlProjectPreview
+      onPreviewReady={onPreviewReady}
       title="nepobabiesruntheunderground"
       previewSrc={PROJECT_ROUTES.nepobabiesPreview}
       projectHref={PROJECT_ROUTES.nepobabiesLive}
     />
   ),
-  elliotmairet: () => (
+  elliotmairet: ({ onPreviewReady }) => (
     <HtmlProjectPreview
+      onPreviewReady={onPreviewReady}
       title={elliotMairet.title}
       previewSrc={elliotMairet.liveHref!}
       projectHref={elliotMairet.liveHref!}
@@ -102,6 +116,7 @@ export default function ProjectLivePreview({
   compact = false,
   keepMounted = false,
   showControls = false,
+  onPreviewReady,
 }: ProjectLivePreviewProps) {
   return (
     <div
@@ -113,7 +128,7 @@ export default function ProjectLivePreview({
       {/* Photo Graph handles dragging, zooming, and inspection in the preview.
           Other previews keep their own click-to-open navigation. */}
       <div className="relative min-h-0 flex-1 overflow-hidden">
-        {renderProjectPreview(project.id, compact, keepMounted)}
+        {renderProjectPreview(project.id, compact, keepMounted, onPreviewReady)}
       </div>
       {showControls && !compact ? (
         <ProjectPreviewControls
@@ -133,8 +148,9 @@ function renderProjectPreview(
   projectId: ProjectId,
   compact: boolean,
   keepMounted: boolean,
+  onPreviewReady?: () => void,
 ) {
   const renderer = PROJECT_PREVIEW_RENDERERS[projectId];
 
-  return renderer?.({ compact, keepMounted });
+  return renderer?.({ compact, keepMounted, onPreviewReady });
 }

@@ -4,6 +4,7 @@ import {
   HomeProjectBrowser,
   HomeSectionFocus,
 } from "@/app/components/home-page-interactions";
+import HomeName from "@/app/components/home-name";
 import WriteUpList from "@/app/components/projects/write-up-list";
 import { projectCatalog } from "@/app/components/projects/project-catalog";
 import {
@@ -47,12 +48,11 @@ export default function HomePageContent() {
             Software development + interactive media
           </HomeEditorialRule>
           <BorderContainer
+            interactiveCorners
             centerWidth="min(calc(100% - 1rem), 40.5rem)"
             className="mx-auto h-auto min-h-43.5 max-w-200 grid-rows-[minmax(2.875rem,1fr)_auto_minmax(2.875rem,1fr)] sm:min-h-82.5 sm:py-12"
           >
-            <h1 className="framed-title outlined-name px-1 pb-3 sm:pb-5">
-              <span>Dexter Young</span>
-            </h1>
+            <HomeName />
           </BorderContainer>
           <HomeEditorialRule>
             Multimedia webworks, browser extensions and interactive image

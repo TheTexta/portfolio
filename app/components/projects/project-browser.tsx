@@ -9,6 +9,7 @@ import {
   useCallback,
   useMemo,
   useRef,
+  useState,
 } from "react";
 import { useProjectBrowserNavigation } from "./use-project-browser-navigation";
 
@@ -29,7 +30,6 @@ import { cn } from "@/lib/cn";
 import {
   ActionLink,
   EditorialGutter,
-  EditorialHeaderBar,
   AnimatedHorizontalRule,
   EditorialRuleHeading,
   EDITORIAL_HEADER_CONTROL_CLASS,
@@ -43,9 +43,9 @@ const RAIL_ONE = projectCatalog;
 const MOTION_EASE = [0.22, 1, 0.36, 1] as const;
 const MOTION_DURATION = 0.65;
 const SIDE_PREVIEW_VIEWPORT_WIDTH = 1024;
-const FOCUS_HEADER_CONTROL_CLASS = cn(
+const FOCUS_CONTROL_CLASS = cn(
   EDITORIAL_HEADER_CONTROL_CLASS,
-  "project-focus-header-control cursor-pointer appearance-none justify-center gap-2 bg-transparent max-md:min-h-11! max-md:min-w-11",
+  "size-11 cursor-pointer appearance-none justify-center bg-transparent",
 );
 
 function getStandardTransition(
@@ -59,7 +59,6 @@ type RailProps = {
   projects: readonly ProjectDefinition[];
   direction: "forward" | "reverse";
   railLabel: string;
-  returnProjectId: ProjectId | null;
   groupRef: RefObject<HTMLDivElement | null>;
   trackRef: RefObject<HTMLDivElement | null>;
   touchInfoKey: string | null;
@@ -75,7 +74,6 @@ type ProjectCardProps = {
   project: ProjectDefinition;
   cardKey: string;
   layout: "rail" | "stack";
-  returnProjectId: ProjectId | null;
   infoVisible: boolean;
   onTouchInfoChange: (cardKey: string | null) => void;
   onFocusProject: (projectId: ProjectId, cardKey: string) => void;
@@ -85,7 +83,6 @@ function ProjectCard({
   project,
   cardKey,
   layout,
-  returnProjectId,
   infoVisible,
   onTouchInfoChange,
   onFocusProject,
@@ -104,10 +101,6 @@ function ProjectCard({
         {
           "--aspect": project.posterAspectRatio,
           "--project-hover-transition": projectHoverCssTransition,
-          viewTransitionName:
-            returnProjectId === project.id
-              ? `project-poster-${project.id}`
-              : undefined,
         } as React.CSSProperties
       }
     >
@@ -205,7 +198,6 @@ function ProjectRail({
   projects,
   direction,
   railLabel,
-  returnProjectId,
   groupRef,
   trackRef,
   touchInfoKey,
@@ -231,7 +223,6 @@ function ProjectRail({
                 project={project}
                 cardKey={cardKey}
                 layout="rail"
-                returnProjectId={returnProjectId}
                 infoVisible={touchInfoKey === cardKey}
                 onTouchInfoChange={onTouchInfoChange}
                 onFocusProject={onFocusProject}
@@ -247,13 +238,11 @@ function ProjectRail({
 function MobileProjectTable({
   projects,
   expandedKey,
-  returnProjectId,
   onToggle,
   onFocusProject,
 }: {
   projects: readonly ProjectDefinition[];
   expandedKey: string | null;
-  returnProjectId: ProjectId | null;
   onToggle: (cardKey: string | null) => void;
   onFocusProject: (projectId: ProjectId, cardKey: string) => void;
 }) {
@@ -307,9 +296,9 @@ function MobileProjectTable({
                 <motion.div
                   id={`${cardKey}-preview`}
                   className="relative overflow-hidden"
-                  initial={{ height: 0, opacity: shouldReduceMotion ? 1 : 0 }}
-                  animate={{ height: "auto", opacity: 1 }}
-                  exit={{ height: 0, opacity: shouldReduceMotion ? 1 : 0 }}
+                  initial={{ height: 0 }}
+                  animate={{ height: "auto" }}
+                  exit={{ height: 0 }}
                   transition={previewTransition}
                 >
                   <div className="min-h-0 overflow-hidden px-4 pb-4">
@@ -318,14 +307,6 @@ function MobileProjectTable({
                       role="button"
                       data-project-trigger
                       className="relative block aspect-[358/204] w-full overflow-hidden focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
-                      style={
-                        {
-                          viewTransitionName:
-                            returnProjectId === project.id
-                              ? `project-poster-${project.id}`
-                              : undefined,
-                        } as React.CSSProperties
-                      }
                       aria-label={`Open ${project.title} focus view`}
                       onClick={(event) => {
                         if (
@@ -390,9 +371,6 @@ function FocusCarousel({
   const current = getProject(projectId);
   const shouldReduceMotion = useReducedMotion();
   const detailTransition = getStandardTransition(shouldReduceMotion);
-  const currentIndex = projectCatalog.findIndex(
-    (project) => project.id === projectId,
-  );
 
   const selectPrevious = useCallback(
     () => onChange(previous.id),
@@ -433,50 +411,6 @@ function FocusCarousel({
       tabIndex={-1}
       onKeyDown={handleKeyDown}
     >
-      <EditorialHeaderBar
-        ariaLabel={`${current.title} focus controls`}
-        leading={
-          <Eyebrow className="text-muted">
-            <span className="sm:hidden">
-              {(currentIndex + 1).toString().padStart(2, "0")} /{" "}
-              {projectCatalog.length.toString().padStart(2, "0")}
-            </span>
-            <span className="hidden sm:inline">
-              {(currentIndex + 1).toString().padStart(2, "0")} /{" "}
-              {projectCatalog.length.toString().padStart(2, "0")}
-            </span>
-          </Eyebrow>
-        }
-      >
-        <button
-          type="button"
-          className={cn(FOCUS_HEADER_CONTROL_CLASS, "sm:hidden")}
-          onClick={selectPrevious}
-          aria-label={`Show ${previous.title}`}
-        >
-          <ArrowLeft aria-hidden className="size-4" />
-          <span className="max-[359px]:sr-only">Prev</span>
-        </button>
-        <button
-          type="button"
-          className={cn(FOCUS_HEADER_CONTROL_CLASS, "sm:hidden")}
-          onClick={selectNext}
-          aria-label={`Show ${next.title}`}
-        >
-          <span className="max-[359px]:sr-only">Next</span>
-          <ArrowRight aria-hidden className="size-4" />
-        </button>
-        <button
-          type="button"
-          className={FOCUS_HEADER_CONTROL_CLASS}
-          onClick={(event) => onClose(event.detail === 0)}
-          aria-label="Close project focus"
-        >
-          <span className="max-[359px]:sr-only">Close</span>
-          <X aria-hidden className="size-4" />
-        </button>
-      </EditorialHeaderBar>
-
       <div className="project-focus-stage relative mx-auto w-full overflow-hidden p-2 md:p-[clamp(0.5rem,1.25vw,1.25rem)]">
         {projectCatalog.map((project) => {
           const position =
@@ -508,6 +442,32 @@ function FocusCarousel({
 
       <EditorialGutter className="project-focus-details relative border-b border-ink py-4">
         <AnimatedHorizontalRule edge="top" />
+        <div className="absolute top-0 right-5 z-10 flex sm:right-8 lg:right-12">
+          <button
+            type="button"
+            className={cn(FOCUS_CONTROL_CLASS, "project-focus-step")}
+            onClick={selectPrevious}
+            aria-label={`Show ${previous.title}`}
+          >
+            <ArrowLeft aria-hidden className="size-4" />
+          </button>
+          <button
+            type="button"
+            className={cn(FOCUS_CONTROL_CLASS, "project-focus-step")}
+            onClick={selectNext}
+            aria-label={`Show ${next.title}`}
+          >
+            <ArrowRight aria-hidden className="size-4" />
+          </button>
+          <button
+            type="button"
+            className={FOCUS_CONTROL_CLASS}
+            onClick={(event) => onClose(event.detail === 0)}
+            aria-label="Close project focus"
+          >
+            <X aria-hidden className="size-4" />
+          </button>
+        </div>
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={current.id}
@@ -517,8 +477,8 @@ function FocusCarousel({
             exit={{ opacity: shouldReduceMotion ? 1 : 0 }}
             transition={detailTransition}
           >
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div className="min-h-20 min-w-0">
+              <div className="project-focus-meta flex flex-wrap items-center gap-x-4 gap-y-2">
                 <Eyebrow>
                   {current.number} / {current.eyebrow}
                 </Eyebrow>
@@ -526,14 +486,6 @@ function FocusCarousel({
                   {current.technologies.join(" / ")}
                 </span>
               </div>
-              <ProjectTitle
-                as="h2"
-                className="mt-2 wrap-anywhere"
-                context="focus"
-                treatment={current.titleTreatment}
-              >
-                {current.title}
-              </ProjectTitle>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">
                 {current.summary}
               </p>
@@ -582,6 +534,8 @@ function FocusPreviewContent({
   position: "previous" | "current" | "next" | "hidden";
 }) {
   const frameRef = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState(false);
+  const reveal = useCallback(() => setReady(true), []);
   const { width, height } = useElementSize(frameRef, {
     preserveLastNonZero: true,
   });
@@ -593,7 +547,7 @@ function FocusPreviewContent({
     <div ref={frameRef} className="relative size-full overflow-hidden">
       {isMeasured ? (
         <div
-          className="absolute top-0 left-0 origin-top-left"
+          className="absolute top-0 left-0 isolate origin-top-left"
           style={{
             left: 0,
             width: current ? "100%" : SIDE_PREVIEW_VIEWPORT_WIDTH,
@@ -605,9 +559,21 @@ function FocusPreviewContent({
             project={project}
             compact={!current}
             keepMounted
+            onPreviewReady={reveal}
           />
         </div>
       ) : null}
+      {position !== "hidden" && (
+        <Image
+          src={project.posterSrc}
+          alt=""
+          fill
+          loading="eager"
+          sizes="(max-width: 639px) calc(100vw - 2rem), calc(clamp(16rem, 26vw, 24rem) * 2)"
+          className="project-preview-poster pointer-events-none object-cover"
+          data-ready={ready}
+        />
+      )}
     </div>
   );
 }
@@ -695,7 +661,7 @@ export default function ProjectBrowser({
   const {
     galleryRef,
     focusedProjectId,
-    returnProjectId,
+    railPaused,
     touchInfoKey,
     setTouchInfoKey,
     mobileExpandedKey,
@@ -704,6 +670,7 @@ export default function ProjectBrowser({
     closeFocus,
     changeFocusedProject,
   } = useProjectBrowserNavigation({ embedded, onFocusChange });
+  const focusedProject = focusedProjectId ? getProject(focusedProjectId) : null;
   const railAreaRef = useRef<HTMLDivElement>(null);
   const firstRailTrackRef = useRef<HTMLDivElement>(null);
   const firstRailGroupRef = useRef<HTMLDivElement>(null);
@@ -724,6 +691,7 @@ export default function ProjectBrowser({
     allowManualScroll: !embedded,
     containerRef: railAreaRef,
     enabled: focusedProjectId === null,
+    paused: railPaused,
     rails: railMotion,
   });
 
@@ -734,7 +702,6 @@ export default function ProjectBrowser({
           projects={RAIL_ONE}
           direction="forward"
           railLabel="Projects"
-          returnProjectId={returnProjectId}
           groupRef={firstRailGroupRef}
           trackRef={firstRailTrackRef}
           touchInfoKey={touchInfoKey}
@@ -743,7 +710,7 @@ export default function ProjectBrowser({
         />
       </div>
     ),
-    [openFocus, returnProjectId, touchInfoKey, setTouchInfoKey],
+    [openFocus, touchInfoKey, setTouchInfoKey],
   );
 
   return (
@@ -765,9 +732,26 @@ export default function ProjectBrowser({
         }
       }}
     >
-      {!focusedProjectId ? (
-        <EditorialRuleHeading>Projects</EditorialRuleHeading>
-      ) : null}
+      <EditorialRuleHeading
+        className={cn("project-heading", focusedProject && "sm:px-0 lg:px-0")}
+      >
+        {focusedProject ? (
+          <ProjectTitle
+            context="focus"
+            treatment={focusedProject.titleTreatment}
+            className={cn(
+              "block shrink-0",
+              focusedProject.titleTreatment === "nepo"
+                ? "text-[min(var(--medium-text-size),6.6cqi)]"
+                : "text-[min(var(--medium-text-size),9cqi)]",
+            )}
+          >
+            {focusedProject.title}
+          </ProjectTitle>
+        ) : (
+          "Projects"
+        )}
+      </EditorialRuleHeading>
 
       {focusedProjectId ? (
         <FocusCarousel
@@ -777,12 +761,11 @@ export default function ProjectBrowser({
           onClose={closeFocus}
         />
       ) : (
-        <div className="pt-4">
+        <div className="project-list pt-4">
           <div className="sm:hidden">
             <MobileProjectTable
               projects={projectCatalog}
               expandedKey={mobileExpandedKey}
-              returnProjectId={returnProjectId}
               onToggle={setMobileExpandedKey}
               onFocusProject={openFocus}
             />

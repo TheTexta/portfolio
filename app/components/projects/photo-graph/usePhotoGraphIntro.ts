@@ -1,14 +1,17 @@
 "use client";
 
-import { type RefObject, useCallback } from "react";
+import type { MotionValue } from "framer-motion";
+import { useCallback } from "react";
 
 import { getPhotoGraphLinkValue } from "@/lib/photo-graph/force-graph";
 
+import { LINK_CUT } from "./link-flow";
 import type { PhotoGraphLink, PhotoGraphNode } from "./types";
 
 type UsePhotoGraphIntroArgs = {
-  revealProgressRef: RefObject<number>;
-  linkColor: (link: PhotoGraphLink) => string;
+  revealProgress: MotionValue<number>;
+  getLinkStops: (link: PhotoGraphLink) => Float32Array;
+  activeDarkMode: boolean;
 };
 
 function resolveNode(node: string | PhotoGraphNode) {
@@ -16,8 +19,9 @@ function resolveNode(node: string | PhotoGraphNode) {
 }
 
 export function usePhotoGraphIntro({
-  revealProgressRef,
-  linkColor,
+  revealProgress,
+  getLinkStops,
+  activeDarkMode,
 }: UsePhotoGraphIntroArgs) {
   const linkCanvasObject = useCallback(
     (
@@ -25,7 +29,9 @@ export function usePhotoGraphIntro({
       context: CanvasRenderingContext2D,
       globalScale: number,
     ) => {
-      if (getPhotoGraphLinkValue(link) <= 0) {
+      const strength =
+        getPhotoGraphLinkValue(link) * (activeDarkMode ? 0.72 : 1);
+      if (strength <= 0) {
         return;
       }
 
@@ -42,7 +48,7 @@ export function usePhotoGraphIntro({
         return;
       }
 
-      const progress = revealProgressRef.current;
+      const progress = revealProgress.get();
       if (progress <= 0) {
         return;
       }
@@ -66,12 +72,38 @@ export function usePhotoGraphIntro({
         targetX + (midpointX - targetX) * progress,
         targetY + (midpointY - targetY) * progress,
       );
-      context.strokeStyle = linkColor(link);
+      const stops = getLinkStops(link);
+      const ink = activeDarkMode ? "255,255,255" : "0,0,0";
+      if (stops.every((alpha) => alpha === stops[0])) {
+        context.strokeStyle = `rgba(${ink},${strength * stops[0]})`;
+      } else {
+        const gradient = context.createLinearGradient(
+          sourceX,
+          sourceY,
+          targetX,
+          targetY,
+        );
+        stops.forEach((alpha, index) => {
+          // Only the ends of a constant-opacity run need gradient stops.
+          if (alpha === stops[index - 1] && alpha === stops[index + 1]) return;
+          const previous = stops[index - 1];
+          if (index > 0 && Math.abs(alpha - previous) > LINK_CUT) {
+            const cut = (index - 0.5) / (stops.length - 1);
+            gradient.addColorStop(cut, `rgba(${ink},${strength * previous})`);
+            gradient.addColorStop(cut, `rgba(${ink},${strength * alpha})`);
+          }
+          gradient.addColorStop(
+            index / (stops.length - 1),
+            `rgba(${ink},${strength * alpha})`,
+          );
+        });
+        context.strokeStyle = gradient;
+      }
       context.lineWidth = 1 / Math.max(globalScale, Number.EPSILON);
       context.stroke();
       context.restore();
     },
-    [linkColor, revealProgressRef],
+    [getLinkStops, revealProgress, activeDarkMode],
   );
 
   return { linkCanvasObject };
