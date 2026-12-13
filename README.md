@@ -110,6 +110,10 @@ does not inspect services or repair anything. `verify` runs `check`, tests and
 font substitutes and blocked Node networking, not a deployable production build.
 Normal CI retains its stronger build, Auth and browser checks.
 
+Run `npx --no-install vitest run --coverage` for V8 coverage of the Vitest
+suite only. Keep running `npm test` separately for the Photo Graph algorithm
+checks. Compare reports only with matching production files and coverage settings.
+
 `check` validates tracked paths, ESLint, TypeScript and Prettier. Unit/algorithm
 tests use local fixtures, not production services. For a local production server,
 run `npm run build`, then `npm start`. Browser-test setup and isolated Auth checks
