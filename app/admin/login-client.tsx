@@ -57,9 +57,6 @@ export default function AdminLoginClient() {
           onSubmit={handleSubmit}
           className="mx-auto mt-6 grid max-w-sm gap-4"
         >
-          <p className="cms-note">
-            Use your administrator account to open your workspace.
-          </p>
           <Field label="Email">
             <input
               id="admin-email"

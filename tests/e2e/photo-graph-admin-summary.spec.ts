@@ -45,9 +45,12 @@ const graph: AdminPhotoGraphResponse = {
 };
 
 function summaryFor(page: Page, id: string) {
-  return page.locator("details").filter({
-    has: page.getByText(`Usage & source for node ${id}`, { exact: true }),
-  });
+  return page
+    .getByRole("dialog", { name: `Node ${id}`, exact: true })
+    .locator("details")
+    .filter({
+      has: page.getByText("Usage & source", { exact: true }),
+    });
 }
 
 async function openPhoto(page: Page, id: string) {
@@ -92,6 +95,10 @@ test("delete review identifies retained neighbours and cancels without a write",
   const trigger = detail.getByRole("button", { name: "Delete", exact: true });
   await trigger.click();
   const dialog = page.getByRole("dialog", { name: "Delete photo 10?" });
+  await expect(dialog).toContainText(
+    "This removes the public photo and its graph connections.",
+  );
+  await expect(dialog).toContainText("You cannot undo this here.");
   await expect(dialog).toContainText("Connected photos: 30.");
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toHaveCount(0);
@@ -127,7 +134,7 @@ test("source, visibility and relationships use loaded metadata, not preview sett
   await page.keyboard.press("Enter");
   await expect(first).toHaveAttribute("open", "");
   await expect(first).toContainText("R2 original");
-  await expect(first).toContainText("Included in the public database graph.");
+  await expect(first).toContainText("Public database graph.");
   await expect(first).toContainText("1 connection · node IDs 30");
   await expect(first).toContainText("Mean colour recorded. Oklab v1 recorded.");
   await expect(first).toContainText("1600 × 1200 px");
@@ -143,7 +150,7 @@ test("source, visibility and relationships use loaded metadata, not preview sett
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
 
   for (const [id, source] of [
-    ["20", "Supabase original (legacy provider default)"],
+    ["20", "Supabase original"],
     ["30", "External URL"],
     ["40", "No source recorded"],
   ]) {
@@ -185,7 +192,7 @@ test("static fallback membership does not claim live catalogue visibility", asyn
   const details = summaryFor(page, "10");
   await details.locator("summary").click();
   await expect(details).toContainText(
-    "Included in the static fallback; live catalogue membership unconfirmed.",
+    "Static fallback; live catalogue membership unconfirmed.",
   );
   await expect(dialog.getByRole("button", { name: "Delete" })).toBeDisabled();
 });
@@ -304,7 +311,44 @@ test("signed-out visitors do not receive the node summaries", async ({
   await expect(page.getByRole("region", { name: "Manage Photos" })).toHaveCount(
     0,
   );
-  await expect(page.getByText(/Usage & source for node/)).toHaveCount(0);
+  await expect(page.getByText("Usage & source", { exact: true })).toHaveCount(
+    0,
+  );
+});
+
+test("login keeps labels and errors without account boilerplate", async ({
+  page,
+  context,
+}, info) => {
+  await context.clearCookies();
+  await page.route("**/api/admin/photo-graph/graph", (route) =>
+    route.fulfill({ json: graph }),
+  );
+  await page.goto("/admin");
+  const form = page.locator("main form");
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(form.locator(".cms-note")).toHaveCount(0);
+  await page.getByLabel("Email", { exact: true }).fill("admin@example.test");
+  const password = page.getByLabel("Password", { exact: true });
+  await password.fill("incorrect");
+  await form.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(form.getByRole("alert")).toHaveText(
+    "Unable to sign in with this account.",
+  );
+  await expect(password).toHaveAttribute("aria-invalid", "true");
+  await expect(password).toHaveAttribute(
+    "aria-describedby",
+    "admin-login-error",
+  );
+  await page.screenshot({
+    path: info.outputPath("admin-login-error.png"),
+    fullPage: true,
+  });
+  await password.fill("test-password");
+  await form.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(
+    page.getByRole("link", { name: "Graph preview" }),
+  ).toHaveAttribute("aria-current", "page");
 });
 
 test("refresh activity rows remain unique when timestamps and random values coincide", async ({

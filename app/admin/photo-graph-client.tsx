@@ -1125,7 +1125,7 @@ export default function PhotoGraphAdminClient({
             <p>
               {graphLoadError
                 ? `Graph refresh failed: ${graphLoadError} ${graphSource ? "Previous metadata is still shown. " : ""}Writes are disabled. Refresh to retry.`
-                : "Supabase photo graph persistence is currently unavailable. Preview still works, but saving defaults, uploading, and deleting are disabled until the database connection is restored."}
+                : "Database unavailable. Preview works; saving defaults, uploads and deletion are disabled. Refresh to retry."}
             </p>
             <button
               type="button"
@@ -1312,9 +1312,8 @@ export default function PhotoGraphAdminClient({
                   <span className="pg-caption">Layout &amp; collision</span>
                 </summary>
                 <p className="pg-note">
-                  These values seed the public graph controls at load time.
-                  Visitors can still change the visible controls locally after
-                  the graph loads. Collision tuning stays admin-only.
+                  Sets the public graph&apos;s initial controls. Visitors can
+                  adjust them locally; collision tuning is admin-only.
                 </p>
 
                 <div className="mt-5 space-y-4">
@@ -1349,10 +1348,6 @@ export default function PhotoGraphAdminClient({
 
                   <div className="border-t border-ink pt-4">
                     <div className="admin-label">Admin Collision Tuning</div>
-                    <p className="mt-2 text-xs leading-5 opacity-60">
-                      These values affect the layout solver directly and apply
-                      to the public graph when you save them as defaults.
-                    </p>
                   </div>
 
                   {GRAPH_COLLISION_SLIDERS.map((config) => (
@@ -1433,11 +1428,6 @@ export default function PhotoGraphAdminClient({
                     <p className="admin-label">Preview Status</p>
                     <p className="mt-2 text-sm font-medium">
                       {previewStatusLabel}
-                    </p>
-                    <p className="mt-1 text-xs opacity-65">
-                      Model preview refresh is debounced by{" "}
-                      {PREVIEW_UPDATE_DEBOUNCE_MS} ms. Graph and collision
-                      controls apply live.
                     </p>
                   </div>
                 </div>
@@ -1691,9 +1681,9 @@ export default function PhotoGraphAdminClient({
                 : graphSource === "static"
                   ? "Static fallback, not the full live catalogue."
                   : "Graph metadata has not loaded."}{" "}
-              {graphNodes.length} total node(s). Connections describe this
-              snapshot, not the unsaved preview. Original availability and usage
-              outside Photo Graph are not checked.
+              Connections reflect this snapshot, not the unsaved preview.
+              Original availability and usage outside Photo Graph are not
+              checked.
             </p>
             <div className="pg-actions">
               <Action

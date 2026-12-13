@@ -129,7 +129,7 @@ test("Media separates in-use uploads, protected files and explicit one-file dele
   const gallery = media.getByRole("group", { name: "In-use graph assets" });
   await expect(gallery.getByRole("button")).toHaveCount(1);
   await expect(media).toContainText(
-    "There are no editor-managed stored derivatives",
+    "there are no stored derivatives to delete here",
   );
   await page.screenshot({
     path: info.outputPath("photo-graph-media.png"),
@@ -196,7 +196,9 @@ test("Media separates in-use uploads, protected files and explicit one-file dele
   await gallery.getByRole("button", { name: "View photo 10" }).click();
   await expect(
     page.getByRole("dialog", { name: "Node 10", exact: true }),
-  ).toContainText("Catalogue withdrawal, not unused-file cleanup.");
+  ).toContainText(
+    "Removes the photo from the graph. Review file cleanup in Media.",
+  );
 });
 
 test("failed refresh preserves read-only readings and authorization denial clears them", async ({
@@ -382,7 +384,7 @@ for (const deleteEnabled of [false, undefined]) {
     const media = page.getByRole("region", { name: "Media", exact: true });
     await expect(media).toHaveAttribute("aria-busy", "false");
     await expect(media.locator("> [role='status']")).toContainText(
-      "Media is inspection-only",
+      "Inspection only. File deletion and cleanup reconciliation are disabled.",
     );
     await expect(
       media.getByRole("button", { name: "Refresh media" }),
@@ -393,7 +395,7 @@ for (const deleteEnabled of [false, undefined]) {
       deleteEnabled === undefined ? "R2 HEAD confirmed absence" : "123 bytes",
     );
     await expect(detail).toContainText(
-      "Permanent file cleanup and cleanup reconciliation are disabled",
+      "File deletion and cleanup reconciliation are disabled",
     );
     await expect(
       detail.getByRole("button", {

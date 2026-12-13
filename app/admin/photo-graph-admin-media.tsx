@@ -159,15 +159,15 @@ export function PhotoGraphAdminPhotoDetail({
         <PhotoGraphAdminImage node={node} large />
       </div>
       <details className="pg-photo-details">
-        <summary>Usage &amp; source for node {node.id}</summary>
+        <summary>Usage &amp; source</summary>
         <dl>
           <div>
-            <dt>Source reference</dt>
+            <dt>Source</dt>
             <dd>
               {node.storagePath
                 ? node.storageProvider === "r2"
                   ? "R2 original"
-                  : "Supabase original (legacy provider default)"
+                  : "Supabase original"
                 : node.url
                   ? "External URL"
                   : "No source recorded"}
@@ -177,15 +177,15 @@ export function PhotoGraphAdminPhotoDetail({
             )}
           </div>
           <div>
-            <dt>Graph visibility</dt>
+            <dt>Visibility</dt>
             <dd>
               {graphSource === "database"
-                ? "Included in the public database graph. In use."
-                : "Included in the static fallback; live catalogue membership unconfirmed."}
+                ? "Public database graph."
+                : "Static fallback; live catalogue membership unconfirmed."}
             </dd>
           </div>
           <div>
-            <dt>Graph relationships</dt>
+            <dt>Connections</dt>
             <dd>
               {connectionIds.length
                 ? `${connectionIds.length} ${connectionIds.length === 1 ? "connection" : "connections"} · node IDs ${connectionIds.join(", ")}`
@@ -199,7 +199,7 @@ export function PhotoGraphAdminPhotoDetail({
             </dd>
           </div>
           <div>
-            <dt>Processing metadata</dt>
+            <dt>Processing</dt>
             <dd>
               {node.feature
                 ? "Mean colour recorded."
@@ -216,8 +216,7 @@ export function PhotoGraphAdminPhotoDetail({
           </div>
         </dl>
         <p className="pg-note">
-          This is loaded graph metadata, not an original availability check.
-          Usage outside Photo Graph is not tracked.
+          Original availability and usage outside Photo Graph are not checked.
         </p>
       </details>
       {error && (
@@ -229,8 +228,7 @@ export function PhotoGraphAdminPhotoDetail({
         Delete
       </Action>
       <p className="pg-note">
-        Catalogue withdrawal, not unused-file cleanup. Review queued originals
-        separately in Media.
+        Removes the photo from the graph. Review file cleanup in Media.
       </p>
     </PhotoGraphAdminDialog>
   );

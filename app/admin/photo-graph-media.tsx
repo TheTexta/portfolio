@@ -21,7 +21,7 @@ const statusLabels = {
 };
 
 const INSPECTION_ONLY_MESSAGE =
-  "Media is inspection-only. Permanent file cleanup and cleanup reconciliation are disabled. You can still inspect uploads; Photos withdrawal is a separate existing workflow.";
+  "Inspection only. File deletion and cleanup reconciliation are disabled.";
 
 export default function PhotoGraphMedia({
   nodes,
@@ -168,8 +168,8 @@ export default function PhotoGraphMedia({
         </Action>
       </div>
       <p className="pg-note">
-        Editor-managed Photo Graph uploads only. Repository assets and external
-        embeds are excluded. No bucket-wide scan or age-based deletion.
+        Photo Graph uploads only. Repository assets and external embeds are
+        excluded.
       </p>
       {!deleteEnabled && (
         <p role="status" className="pg-message">
@@ -213,18 +213,15 @@ export default function PhotoGraphMedia({
       {recoveryPending && (
         <p className="pg-message" role="status">
           Upload recovery is pending or unreadable on this device. Resolve it in
-          Uploads before permanent cleanup. Staged and active originals are
-          protected.
+          Uploads before permanent cleanup.
         </p>
       )}
       <div className="pg-photo-maintenance">
         <h3>Withdrawn uploads · queued cleanup</h3>
         <p className="pg-note">
-          Only known R2 deletion jobs can qualify as unused. Fresh server checks
-          protect catalogue, static fallback and unfinished-upload references
-          again at confirmation. Unknown files and all private staging are
-          retained. This is not an original-availability or whole-bucket
-          inventory.
+          Known R2 cleanup jobs only, not a full storage inventory or
+          original-availability check. Catalogue, static fallback and unfinished
+          uploads are protected. Unknown files and private staging are retained.
         </p>
         {snapshot?.hasMore && (
           <p role="status" className="pg-note">
@@ -259,7 +256,7 @@ export default function PhotoGraphMedia({
                 ? "Cleanup inventory unavailable."
                 : snapshot.assets.length
                   ? "No cleanup candidates match your filters."
-                  : "No queued originals. This does not prove other files are unused."}
+                  : "No queued originals; other files may still be in use."}
           </p>
         )}
       </div>
@@ -267,12 +264,11 @@ export default function PhotoGraphMedia({
         <h3>In-use graph assets</h3>
         <p className="pg-note">
           {graphSource === "database"
-            ? "In use in the last loaded database graph."
+            ? "Last loaded database graph."
             : graphSource === "static"
-              ? "Static fallback references; live catalogue membership is unconfirmed."
+              ? "Static fallback; live catalogue membership unconfirmed."
               : "Graph references have not loaded; do not infer non-use."}{" "}
-          Select a photo to inspect its usage in Photos. Catalogue withdrawal is
-          a separate action, not unused-file cleanup.
+          Open a photo in Photos to inspect or withdraw it.
         </p>
         {inUse.length ? (
           <PhotoGraphGallery
@@ -287,12 +283,9 @@ export default function PhotoGraphMedia({
       <div className="pg-photo-maintenance">
         <h3>Derivatives &amp; recovery originals</h3>
         <p className="pg-note">
-          Photo Graph transforms are generated on demand by the shared image
-          Worker or legacy Storage. There are no editor-managed stored
-          derivatives to delete here. CDN copies can outlive original cleanup;
-          this does not purge caches. Unjournaled, staged, active and legacy
-          Supabase originals have no verified-unused cleanup flow and cannot be
-          deleted from Media.
+          Transforms are generated on demand; there are no stored derivatives to
+          delete here. Cleanup does not purge cached copies. Unjournaled,
+          staged, active and legacy Supabase originals cannot be deleted here.
         </p>
       </div>
       {selected && (
