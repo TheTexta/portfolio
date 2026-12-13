@@ -58,7 +58,7 @@ function timestamp(value: unknown) {
 function identifier(value: unknown) {
   if (typeof value !== "string" || !uuid.test(value))
     throw Error("Invalid account");
-  return value;
+  return value.toLowerCase();
 }
 
 // A collector cannot place raw logs, arbitrary URLs or customer names in the UI.
@@ -121,9 +121,9 @@ export function readOperations(input: unknown) {
         item.action === "project_registered"
           ? "Project registered"
           : item.action === "access_granted"
-            ? "Access granted"
+            ? "Shared membership granted"
             : item.action === "access_revoked"
-              ? "Access revoked"
+              ? "Shared membership revoked"
               : "Change",
       user: item.user_id == null ? null : identifier(item.user_id),
     })),

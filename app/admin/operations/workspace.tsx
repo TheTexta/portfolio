@@ -17,9 +17,62 @@ const sections = ["Operations", "Projects", "Access"] as const;
 type Section = (typeof sections)[number];
 const labels = {
   register: "Register project",
-  grant: "Grant access",
-  revoke: "Revoke access",
+  grant: "Grant shared membership",
+  revoke: "Revoke shared membership",
 };
+
+type Result = { change: Change; success: boolean; text: string };
+
+function accountRef(user: string) {
+  return `Account ${user.slice(0, 8)}…${user.slice(-6)}`;
+}
+
+function Account({ user }: { user: string }) {
+  return (
+    <details className="ops-account">
+      <summary>{accountRef(user)}</summary>
+      <span className="ops-id">{user}</span>
+    </details>
+  );
+}
+
+function ChangeResult({
+  result,
+  unverified,
+}: {
+  result: Result;
+  unverified: boolean;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.focus({ preventScroll: true });
+    ref.current?.scrollIntoView({ block: "nearest" });
+  }, [result]);
+  const { change, success, text } = result;
+  return (
+    <div
+      className="cms-notice ops-result"
+      role={success ? "status" : "alert"}
+      ref={ref}
+      tabIndex={-1}
+    >
+      <strong>
+        {projects[change.project]} · {labels[change.action]}
+      </strong>
+      {"user" in change && <p className="ops-id">{change.user}</p>}
+      <p>{text}</p>
+      {unverified && (
+        <p>The list is out of date. Refresh before making another change.</p>
+      )}
+    </div>
+  );
+}
+
+function membershipScope(action: "grant" | "revoke") {
+  return action === "revoke"
+    ? "Site access is not verified. If the site uses its own access list, remove this account there too."
+    : "Site access is not verified. This grants editor access only where the site uses shared permissions.";
+}
 
 function time(iso: string) {
   return new Date(iso).toLocaleString(undefined, {
@@ -33,12 +86,24 @@ export default function Operations({ graph }: { graph: boolean }) {
   const [data, setData] = useState<Summary>();
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [result, setResult] = useState<Result>();
+  const [checkedAt, setCheckedAt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [review, setReview] = useState<Change>();
   const [now, setNow] = useState(0);
   const pending = useRef<AbortController | null>(null);
   const writing = useRef(false);
+  const grantForm = useRef<HTMLFormElement | null>(null);
+
+  const clearAccess = useCallback(() => {
+    setData(undefined);
+    setCheckedAt(0);
+    setReview(undefined);
+    setResult(undefined);
+    grantForm.current = null;
+    setError("Owner access could not be verified. Sign in again to continue.");
+  }, []);
 
   const refresh = useCallback(async () => {
     pending.current?.abort();
@@ -53,23 +118,28 @@ export default function Operations({ graph }: { graph: boolean }) {
           AbortSignal.timeout(15000),
         ]),
       });
+      if (controller.signal.aborted) return;
+      if (response.status === 401 || response.status === 403) {
+        clearAccess();
+        return "denied";
+      }
       if (!response.ok) throw Error();
       const snapshot: Summary = await response.json();
       if (controller.signal.aborted) return;
       setData(snapshot);
-      setNow(Date.now());
+      const checked = Date.now();
+      setNow(checked);
+      setCheckedAt(checked);
       setError("");
     } catch {
       if (!controller.signal.aborted) {
-        setData(undefined);
-        setError(
-          "Could not verify project access or health. Check your session and the operations database, then refresh.",
-        );
+        setNow(Date.now());
+        setError("Refresh failed. Try again to verify the latest data.");
       }
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
-  }, []);
+  }, [clearAccess]);
 
   useEffect(() => {
     const start = window.setTimeout(() => void refresh(), 0);
@@ -85,35 +155,73 @@ export default function Operations({ graph }: { graph: boolean }) {
     };
   }, [refresh, section]);
 
-  async function apply() {
-    if (!review || writing.current) return;
-    writing.current = true;
-    setBusy(true);
-    setMessage("");
+  const locked = loading || busy || !!error;
+
+  async function submit(change: Change): Promise<Result | undefined> {
     try {
       const response = await fetch(route, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(review),
+        body: JSON.stringify(change),
         signal: AbortSignal.timeout(20000),
       });
-      if (!response.ok || (await response.json()).ok !== true) throw Error();
-      setMessage(
-        `${projects[review.project]}: ${review.action === "register" ? "project registered" : review.action === "grant" ? "membership granted" : "membership revoked"}.`,
-      );
+      if (response.status === 401 || response.status === 403) {
+        clearAccess();
+        return;
+      }
+      const body = await response.json().catch(() => null);
+      if (response.ok && body?.ok === true) {
+        return {
+          change,
+          success: true,
+          text:
+            change.action === "register"
+              ? "Project registered. No editors were added."
+              : `Shared membership ${change.action === "grant" ? "granted" : "revoked"}. ${membershipScope(change.action)}`,
+        };
+      } else if ([400, 409, 415].includes(response.status)) {
+        return {
+          change,
+          success: false,
+          text:
+            body?.reason === "unknown_account"
+              ? "No account matches this ID. Check the full Supabase user ID."
+              : body?.reason === "self_grant"
+                ? "You cannot grant yourself shared membership."
+                : "Request rejected. Check the project and account details before trying again.",
+        };
+      } else throw Error();
     } catch {
-      setMessage(
-        "Change unconfirmed. Check the account, current membership and history before trying again.",
-      );
+      return {
+        change,
+        success: false,
+        text:
+          change.action === "register"
+            ? "Registration unconfirmed. Check the project list before trying again."
+            : "Change unconfirmed. Check shared memberships and recent changes before trying again.",
+      };
+    }
+  }
+
+  async function apply() {
+    if (!review || writing.current || locked || !data) return;
+    writing.current = true;
+    setBusy(true);
+    setResult(undefined);
+    try {
+      const outcome = await submit(review);
+      if (outcome && (await refresh()) !== "denied") {
+        if (outcome.success && review.action === "grant")
+          grantForm.current?.reset();
+        setResult(outcome);
+      }
     } finally {
       setReview(undefined);
-      await refresh();
       writing.current = false;
       setBusy(false);
     }
   }
 
-  const locked = loading || busy;
   async function logout() {
     setBusy(true);
     try {
@@ -148,6 +256,7 @@ export default function Operations({ graph }: { graph: boolean }) {
               onClick={() => {
                 setSection(tab);
                 setMessage("");
+                setResult(undefined);
               }}
             >
               {tab}
@@ -164,20 +273,32 @@ export default function Operations({ graph }: { graph: boolean }) {
               {section === "Operations"
                 ? "Website and service reports"
                 : section === "Projects"
-                  ? "Register an existing site for monitoring and access management. This creates no accounts or hosting resources."
-                  : "Editor access applies only to the selected site where shared permissions are enabled. It never grants access to Operations."}
+                  ? "Register existing sites for monitoring and shared membership."
+                  : "Shared memberships apply to one site, never to Operations. Check site-specific access separately."}
             </p>
             <button
               className="cms-link"
-              disabled={locked}
-              onClick={() => void refresh()}
+              aria-disabled={busy || loading}
+              onClick={() => {
+                if (!busy && !loading) void refresh();
+              }}
             >
               {loading ? "Refreshing…" : "Refresh"}
             </button>
           </div>
         )}
         {message && <Notice>{message}</Notice>}
-        {error && <Notice error>{error}</Notice>}
+        {error && (
+          <Notice error>
+            {error}
+            {checkedAt > 0 && (
+              <p>
+                Read-only · Unverified snapshot from{" "}
+                {time(new Date(checkedAt).toISOString())}.
+              </p>
+            )}
+          </Notice>
+        )}
         {data &&
           section === "Projects" &&
           projectKeys.map((project) => {
@@ -198,6 +319,7 @@ export default function Operations({ graph }: { graph: boolean }) {
                     </time>
                   ) : (
                     <Action
+                      aria-label={`Register project: ${projects[project]}`}
                       disabled={locked}
                       onClick={() => setReview({ action: "register", project })}
                     >
@@ -205,6 +327,9 @@ export default function Operations({ graph }: { graph: boolean }) {
                     </Action>
                   )}
                 </div>
+                {result?.change.project === project && (
+                  <ChangeResult result={result} unverified={!!error} />
+                )}
               </section>
             );
           })}
@@ -212,7 +337,13 @@ export default function Operations({ graph }: { graph: boolean }) {
           <Notice>Register an existing site in Projects to get started.</Notice>
         )}
         {data && section === "Operations" && (
-          <Directory data={data} now={now} loading={locked} refresh={refresh} />
+          <Directory
+            data={data}
+            now={now}
+            loading={loading || busy}
+            unverified={!!error}
+            refresh={refresh}
+          />
         )}
         {data && section === "Access" && (
           <>
@@ -235,20 +366,21 @@ export default function Operations({ graph }: { graph: boolean }) {
                     <p className="cms-note">
                       {data.members.length >= 1000
                         ? "No memberships in this sample."
-                        : "No central memberships."}
+                        : "No shared memberships."}
                     </p>
                   )}
                   {members.map(({ user }) => (
                     <div key={user} className="cms-row">
-                      <span className="ops-id">{user}</span>
+                      <Account user={user} />
                       <Action
                         tone="danger"
+                        aria-label={`Revoke shared membership: ${projects[project]}, ${user}`}
                         disabled={locked}
                         onClick={() =>
                           setReview({ action: "revoke", project, user })
                         }
                       >
-                        Revoke access
+                        Revoke shared membership
                       </Action>
                     </div>
                   ))}
@@ -261,8 +393,22 @@ export default function Operations({ graph }: { graph: boolean }) {
                       )
                         .trim()
                         .toLowerCase();
-                      if (!locked && uuid.test(user))
-                        setReview({ action: "grant", project, user });
+                      if (locked || !uuid.test(user)) return;
+                      const change = {
+                        action: "grant",
+                        project,
+                        user,
+                      } as const;
+                      if (members.some((member) => member.user === user)) {
+                        setResult({
+                          change,
+                          success: false,
+                          text: "This account already has a shared membership here.",
+                        });
+                        return;
+                      }
+                      grantForm.current = event.currentTarget;
+                      setReview(change);
                     }}
                   >
                     <Field
@@ -270,6 +416,7 @@ export default function Operations({ graph }: { graph: boolean }) {
                     >
                       <input
                         name="user"
+                        disabled={locked}
                         required
                         autoComplete="off"
                         maxLength={36}
@@ -277,10 +424,17 @@ export default function Operations({ graph }: { graph: boolean }) {
                         title="Enter the UUID of an existing user"
                       />
                     </Field>
-                    <Action type="submit" disabled={locked}>
+                    <Action
+                      type="submit"
+                      disabled={locked}
+                      aria-label={`Review grant: ${projects[project]}`}
+                    >
                       Review grant
                     </Action>
                   </form>
+                  {result?.change.project === project && (
+                    <ChangeResult result={result} unverified={!!error} />
+                  )}
                 </section>
               );
             })}
@@ -291,9 +445,10 @@ export default function Operations({ graph }: { graph: boolean }) {
             {data.audit.map((item, i) => (
               <div key={`${item.created}-${i}`} className="cms-entry">
                 <div className="cms-row">
-                  <span>
-                    {projects[item.project]} · {item.action} {item.user}
-                  </span>
+                  <div>
+                    {projects[item.project]} · {item.action}
+                    {item.user && <Account user={item.user} />}
+                  </div>
                   <time className="cms-note" dateTime={item.created}>
                     {time(item.created)}
                   </time>
@@ -315,12 +470,22 @@ export default function Operations({ graph }: { graph: boolean }) {
               <p>Register this site without assigning any editors.</p>
             ) : (
               <>
-                <p className="ops-id">{review.user}</p>
+                <div>
+                  <strong>{accountRef(review.user)}</strong>
+                  <p className="ops-id">{review.user}</p>
+                </div>
                 <p>
-                  This account will{" "}
-                  {review.action === "grant" ? "gain" : "lose"} editor access to{" "}
-                  {projects[review.project]} only. This change is recorded and
-                  takes effect where shared permissions are enabled.
+                  Shared memberships shown:{" "}
+                  {data?.members
+                    .filter(({ user }) => user === review.user)
+                    .map(({ project }) => projects[project])
+                    .join(", ") || "None"}
+                  .
+                </p>
+                <p>{membershipScope(review.action)}</p>
+                <p className="cms-note">
+                  Only {projects[review.project]} is affected. Changes are
+                  recorded.
                 </p>
               </>
             )}

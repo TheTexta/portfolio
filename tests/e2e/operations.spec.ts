@@ -33,7 +33,7 @@ test("reports stay in project order across refresh and never imply missing readi
       project: "bur1alrites",
       observed: new Date(Date.now() - 480000).toISOString(),
       status: "ok",
-      siteStatus: 200,
+      siteStatus: 503,
     },
     { project: "arnaud", observed, status: "ok", siteStatus: 200 },
     { project: "portfolio", observed, status: "ok", siteStatus: 200 },
@@ -42,30 +42,56 @@ test("reports stay in project order across refresh and never imply missing readi
     project,
     registered: observed,
   }));
+  let failure = 0;
   await page.route("**/api/admin/operations", (route) =>
-    route.fulfill({ json: { reports, projects, members: [], audit: [] } }),
+    route.fulfill(
+      failure
+        ? { status: failure, json: null }
+        : { json: { reports, projects, members: [], audit: [] } },
+    ),
   );
   await page.setViewportSize({
     width: info.project.name === "mobile" ? 320 : 1010,
     height: 844,
   });
   await page.goto("/admin/operations");
-  await expect(page.getByRole("status")).toHaveText("5 sites · 1 stale report");
+  await expect(page.getByRole("status")).toHaveText(
+    "5 sites · 1 stale report · 1 previously critical",
+  );
   const rows = page.locator(".ops-directory").getByRole("button");
   await expect(rows).toHaveText([
     /Photo Graph.*Online/,
     /Anya.*Processing/,
     /Arnaud.*Online/,
     /Elliot.*Online/,
-    /bur1alrites.*Stale/,
+    /bur1alrites.*Stale.*Last: Critical/,
   ]);
   await rows.nth(1).click();
-  await expect(page.getByText("Website responding · HTTP 200")).toBeVisible();
-  await expect(
-    page.getByText("Deployment and storage data unavailable."),
-  ).toBeVisible();
+  const metrics = page.locator(".ops-metrics");
+  await expect(metrics.getByText("HTTP 200")).toBeVisible();
+  await expect(metrics.locator("dd")).toHaveText([
+    "HTTP 200",
+    "ok",
+    "1",
+    "1",
+    "48 GiB",
+    "8 GiB",
+    "ok",
+    "0",
+    "unknown",
+    "unknown",
+  ]);
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: info.outputPath("directory.png") });
+  const refresh = page.getByRole("button", { name: "Refresh", exact: true });
+  failure = 503;
+  await refresh.click();
+  const alert = page.getByRole("main").getByRole("alert");
+  await expect(alert).toContainText("Unverified snapshot");
+  await expect(metrics.getByText("HTTP 200")).toBeVisible();
+  await expect(rows.nth(1)).toContainText("Last: Processing");
+  await page.screenshot({ path: info.outputPath("unverified.png") });
+  failure = 0;
   reports.pop();
   reports.reverse();
   await page.getByRole("button", { name: "Refresh" }).click();
@@ -74,6 +100,79 @@ test("reports stay in project order across refresh and never imply missing readi
   await rows.first().click();
   await expect(page.getByText("Waiting for the first report.")).toBeVisible();
   await expect(rows.nth(1)).toHaveAttribute("aria-expanded", "false");
+  failure = 403;
+  await refresh.click();
+  await expect(alert).toContainText("Sign in again");
+  await expect(rows).toHaveCount(0);
+});
+
+test("a failed change stays in view and an unverified snapshot locks writes", async ({
+  page,
+  context,
+}, info) => {
+  await context.route(
+    (url) => !["localhost", "127.0.0.1"].includes(url.hostname),
+    (route) => route.abort(),
+  );
+  await context.request.post("/api/admin/photo-graph/login", {
+    data: { email: "admin@example.test", password: "test-password" },
+  });
+  await page.setViewportSize({
+    width: info.project.name === "mobile" ? 320 : 1010,
+    height: 740,
+  });
+  const ids = ["portfolio", "anya", "arnaud", "elliot", "bur1alrites"];
+  const snapshot = {
+    reports: [],
+    audit: [],
+    projects: ids.map((project) => ({
+      project,
+      registered: new Date().toISOString(),
+    })),
+    members: ids.map((project, i) => ({
+      project,
+      user: `22222222-2222-4222-8222-22222222222${i}`,
+    })),
+  };
+  let offline = false;
+  let writes = 0;
+  await page.route("**/api/admin/operations", (route) => {
+    if (route.request().method() === "POST") {
+      writes++;
+      offline = true;
+    }
+    return route.fulfill(
+      offline ? { status: 503, json: null } : { json: snapshot },
+    );
+  });
+  await page.goto("/admin/operations");
+  await page.getByRole("button", { name: "Access", exact: true }).click();
+  const revoke = page.getByRole("button", {
+    name: /Revoke shared membership: bur1alrites/,
+  });
+  await revoke.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Site access is not verified");
+  await dialog
+    .getByRole("button", { name: "Revoke shared membership" })
+    .click();
+  const result = page.locator(".ops-result");
+  await expect(result).toBeFocused();
+  await expect(result).toBeInViewport();
+  await expect(result).toContainText(snapshot.members[4].user);
+  await expect(result).toContainText("Change unconfirmed");
+  await expect(revoke).toBeDisabled();
+  await page.screenshot({ path: info.outputPath("inline-error.png") });
+  offline = false;
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(revoke).toBeEnabled();
+  await page
+    .getByLabel(/Existing Supabase user ID for bur1alrites/)
+    .fill(snapshot.members[4].user);
+  await page.getByRole("button", { name: "Review grant: bur1alrites" }).click();
+  await expect(result).toContainText("already has a shared membership");
+  await expect(dialog).toHaveCount(0);
+  expect(writes).toBe(1);
 });
 
 test("owner reviews a project grant, cancels without writing and confirms once", async ({
@@ -140,10 +239,10 @@ test("owner reviews a project grant, cancels without writing and confirms once",
   const anya = directory.getByRole("button", { name: /Anya/ });
   await anya.click();
   await expect(directory.getByText(/Last known/)).toBeVisible();
-  await expect(directory.getByText(/Jobs: 0/)).toBeVisible();
-  await expect(
-    directory.getByText(/Deployment and storage data unavailable/),
-  ).toBeVisible();
+  await expect(directory.locator("dt:has-text('Jobs') + dd")).toHaveText("0");
+  await expect(directory.locator("dt:has-text('Deployment') + dd")).toHaveText(
+    "unknown",
+  );
   await anya.press("1");
   await expect(anya).toHaveAttribute("aria-expanded", "false");
   const first = directory.getByRole("button").first();
@@ -193,17 +292,24 @@ test("owner reviews a project grant, cancels without writing and confirms once",
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(320);
-  await page.getByRole("button", { name: "Grant access", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Grant shared membership", exact: true })
+    .click();
+  await expect(page.locator(".ops-result")).toContainText(
+    "Shared membership granted",
+  );
+  await expect(page.locator(".ops-result")).toBeInViewport();
+  await expect(page.getByLabel(/existing supabase user id/i)).toHaveValue("");
   await expect(
-    page.getByRole("button", { name: "Revoke access" }),
+    page.getByRole("button", { name: "Revoke shared membership" }),
   ).toBeVisible();
   expect(changes).toEqual([{ project: "anya", action: "grant", user: member }]);
-  await page.getByRole("button", { name: "Revoke access" }).click();
+  await page.getByRole("button", { name: "Revoke shared membership" }).click();
   await page
     .getByRole("dialog")
-    .getByRole("button", { name: "Revoke access" })
+    .getByRole("button", { name: "Revoke shared membership" })
     .click();
-  await expect(page.getByText("No central memberships.")).toBeVisible();
+  await expect(page.getByText("No shared memberships.")).toBeVisible();
   expect(changes.slice(1)).toEqual([
     { project: "anya", action: "revoke", user: member },
   ]);

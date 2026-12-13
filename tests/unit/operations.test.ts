@@ -66,6 +66,25 @@ it("derives actor on every write and supports relinquishing site membership", as
   expect((await send(grant)).status).toBe(403);
   expect(mocks.rpc).toHaveBeenCalledTimes(2);
 });
+it("distinguishes operator denial, known rejection and uncertain writes without exposing RPC errors", async () => {
+  mocks.rpc.mockResolvedValue({ error: { code: "42501" } });
+  expect((await GET()).status).toBe(403);
+  expect((await send(grant)).status).toBe(403);
+  mocks.rpc.mockResolvedValue({
+    error: {
+      code: "22023",
+      message: "CMS target user does not exist",
+      details: "private",
+    },
+  });
+  const rejected = await send(grant);
+  expect(rejected.status).toBe(409);
+  expect(await rejected.json()).toEqual({ reason: "unknown_account" });
+  mocks.rpc.mockResolvedValue({ error: { message: "private" } });
+  const uncertain = await send(grant);
+  expect(uncertain.status).toBe(503);
+  expect(await uncertain.json()).toBeNull();
+});
 it("redacts reports, preserves measured zero and distinguishes stale from missing", async () => {
   const observed = new Date(Date.now() - 360000).toISOString();
   mocks.rpc.mockResolvedValue({
@@ -99,7 +118,7 @@ it("redacts reports, preserves measured zero and distinguishes stale from missin
   expect(response.headers.get("cache-control")).toContain("no-store");
   const body = await response.json();
   expect(JSON.stringify(body)).not.toContain("private");
-  expect(body.audit[0].action).toBe("Access granted");
+  expect(body.audit[0].action).toBe("Shared membership granted");
   expect(body.reports[0].queueDepth).toBe(0);
   expect(body.reports[0].leased).toBeUndefined();
   expect(reportStatus(body.reports[0], Date.now())).toBe("stale");

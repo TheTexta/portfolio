@@ -84,8 +84,16 @@ against existing Supabase user UUIDs. Granting oneself access is prohibited.
 Membership writes govern only clients already using the shared authority; in
 legacy or shadow mode also use the site's own procedure for any urgent revocation.
 The dashboard shows up to 1,000 current memberships and 200 recent changes.
-Reports come from the separately installed `cms_reporter` and are stale after five
-minutes. To disable operations, remove the operator setting and redeploy through
+Expand a shortened account reference to compare the full UUID. Reviews list
+memberships from this snapshot, not an Auth directory. For an unconfirmed
+change, refresh and check the project, membership and history before retrying.
+The UI never retries a write automatically.
+
+Reports from `cms_reporter` become stale after five minutes. The directory
+shows their last condition separately from current incidents. On transient
+refresh failures the last successful snapshot stays in memory, marked
+unverified and read-only. Refresh to unlock changes. An authorization denial
+clears the snapshot. To disable operations, remove the operator setting and redeploy through
 the approved release procedure. Preserve the membership and audit records.
 
 ## Required schema

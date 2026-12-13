@@ -21,12 +21,19 @@ function age(minutes: number) {
   return `${Math.floor(minutes / 1440)}d`;
 }
 
-function condition(report: Report | undefined, now: number) {
-  const state = reportStatus(report, now);
-  if (state !== "ok") return state;
-  if (!report?.siteStatus) return "unknown";
-  if (report.siteStatus < 200 || report.siteStatus >= 400) return "critical";
-  if (report.siteStatus >= 300) return "warning";
+// Evaluate the observation separately from whether it is still current.
+function condition(report: Report) {
+  const { siteStatus, status, worker, cleanup, deploy } = report;
+  const states = [status, worker, cleanup];
+  if (
+    states.includes("critical") ||
+    deploy === "error" ||
+    (siteStatus && (siteStatus < 200 || siteStatus >= 400))
+  )
+    return "critical";
+  if (states.includes("warning") || (siteStatus && siteStatus >= 300))
+    return "warning";
+  if (!siteStatus || status === "unknown") return "unknown";
   if (report.leased) return "processing";
   if (report.queueDepth) return "queued";
   return "online";
@@ -39,61 +46,52 @@ const labels = {
   unknown: "Unknown",
   warning: "Warning",
   critical: "Critical",
-  stale: "Stale",
   unregistered: "Not registered",
 };
 
 function Observation({
   report,
-  stale,
-  minutes,
+  historical,
 }: {
   report: Report;
-  stale: boolean;
-  minutes: number;
+  historical: boolean;
 }) {
   const { siteStatus, deploy, revision, storageBytes, project } = report;
   const encoder = project === "anya" || project === "bur1alrites";
-  const deployment = deploy && deploy !== "unknown" ? deploy : undefined;
+  const metrics = [
+    ["Website", siteStatus ? `HTTP ${siteStatus}` : "Unknown"],
+    ...(encoder
+      ? [
+          ["Encoder", report.worker ?? "unknown"],
+          ["Jobs", report.queueDepth ?? "unknown"],
+          ["Leased", report.leased ?? "unknown"],
+          ["Free space", size(report.freeBytes)],
+          ["Reserved", size(report.reserveBytes)],
+        ]
+      : []),
+    ...(project === "anya"
+      ? [
+          ["Film cleanup", report.cleanup ?? "unknown"],
+          ["Stream failures", report.streamFailures ?? "unknown"],
+        ]
+      : []),
+    ["Deployment", [deploy ?? "unknown", revision].filter(Boolean).join(" · ")],
+    ["Stored media", size(storageBytes)],
+  ];
   return (
     <>
-      {stale && <p>No fresh report in {minutes} minutes.</p>}
-      <p>
-        {stale && "Last known: "}
-        {siteStatus
-          ? `${siteStatus >= 200 && siteStatus < 300 ? "Website responding" : "Website"} · HTTP ${siteStatus}`
-          : "Website status unavailable"}
-      </p>
-      {encoder && (
-        <>
-          <p>
-            Encoder {report.worker ?? "unknown"} · Jobs:{" "}
-            {report.queueDepth ?? "unknown"} · Leased:{" "}
-            {report.leased ?? "unknown"}
-          </p>
-          <p>
-            Free: {size(report.freeBytes)} · Reserved:{" "}
-            {size(report.reserveBytes)}
-          </p>
-        </>
-      )}
-      {project === "anya" && (
-        <p>
-          Film cleanup: {report.cleanup ?? "unknown"} · Stream failures:{" "}
-          {report.streamFailures ?? "unknown"}
-        </p>
-      )}
-      {!deployment && !revision && storageBytes === undefined ? (
-        <p>Deployment and storage data unavailable.</p>
-      ) : (
-        <p>
-          Deployment: {deployment ?? "unknown"} {revision} · Stored media:{" "}
-          {size(storageBytes)}
-        </p>
-      )}
       <time dateTime={report.observed}>
-        Observed {new Date(report.observed).toLocaleString()}
+        {historical ? "Last known" : "Observed"} ·{" "}
+        {new Date(report.observed).toLocaleString()}
       </time>
+      <dl className="ops-metrics">
+        {metrics.map(([name, value]) => (
+          <div key={name}>
+            <dt>{name}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
     </>
   );
 }
@@ -103,11 +101,13 @@ export function Directory({
   now,
   refresh,
   loading,
+  unverified,
 }: {
   data: Summary;
   now: number;
   refresh: () => void;
   loading: boolean;
+  unverified: boolean;
 }) {
   const [open, setOpen] = useState<Project>();
   const rows = projectKeys.map((project) => {
@@ -117,24 +117,38 @@ export function Directory({
       : undefined;
     const observed = report ? Date.parse(report.observed) : NaN;
     const minutes = Math.floor((now - observed) / 60000);
-    const state = registered ? condition(report, now) : "unregistered";
-    return { project, report, state, minutes, observed } as const;
+    const stale = reportStatus(report, now) === "stale";
+    const state = !registered
+      ? "unregistered"
+      : report && observed <= now + 30000
+        ? condition(report)
+        : "unknown";
+    return { project, report, state, stale, minutes, observed } as const;
   });
   const latest = Math.max(
     ...rows.map(({ observed }) =>
       observed <= now + 30000 ? observed : -Infinity,
     ),
   );
-  const stale = rows.filter((row) => row.state === "stale").length;
-  const attention = rows.filter((row) =>
-    ["critical", "warning"].includes(row.state),
+  const stale = rows.filter((row) => row.stale).length;
+  const lastCritical = rows.filter(
+    (row) => row.stale && row.state === "critical",
   ).length;
-  const unknown = rows.filter((row) => row.state === "unknown").length;
+  const attention = rows.filter(
+    (row) => !row.stale && ["critical", "warning"].includes(row.state),
+  ).length;
+  const unknown = rows.filter(
+    (row) => !row.stale && row.state === "unknown",
+  ).length;
   const missing = rows.length - data.projects.length;
   const summary = [
     `${rows.length} sites`,
-    attention && `${attention} need${attention === 1 ? "s" : ""} attention`,
+    attention &&
+      (unverified
+        ? `${attention} needed attention`
+        : `${attention} need${attention === 1 ? "s" : ""} attention`),
     stale && `${stale} stale report${stale === 1 ? "" : "s"}`,
+    lastCritical && `${lastCritical} previously critical`,
     unknown && `${unknown} unknown`,
     missing && `${missing} not registered`,
   ].filter(Boolean);
@@ -143,12 +157,18 @@ export function Directory({
     <>
       <div className="cms-row ops-summary">
         <strong role="status">{summary.join(" · ")}</strong>
-        <button className="cms-link" disabled={loading} onClick={refresh}>
+        <button
+          className="cms-link"
+          aria-disabled={loading}
+          onClick={() => {
+            if (!loading) refresh();
+          }}
+        >
           {loading ? "Refreshing…" : "Refresh"}
         </button>
       </div>
       <div className="ops-directory">
-        {rows.map(({ project, report, minutes, state, observed }) => {
+        {rows.map(({ project, report, minutes, state, stale, observed }) => {
           const expanded = open === project;
           const id = `report-${project}`;
           return (
@@ -176,8 +196,22 @@ export function Directory({
                   }}
                 >
                   <span>{projects[project]}</span>
-                  <span className="ops-status" data-state={state}>
-                    {labels[state]}
+                  <span
+                    className="ops-status"
+                    data-state={stale ? "stale" : state}
+                  >
+                    {stale ? (
+                      <span>Stale</span>
+                    ) : unverified && report ? (
+                      `Last: ${labels[state]}`
+                    ) : (
+                      labels[state]
+                    )}
+                    {stale && (
+                      <span className="ops-previous">
+                        Last: {labels[state]}
+                      </span>
+                    )}
                   </span>
                   <span className="ops-age">
                     {observed <= now + 30000 ? age(minutes) : "—"}
@@ -190,8 +224,7 @@ export function Directory({
                   (report ? (
                     <Observation
                       report={report}
-                      minutes={minutes}
-                      stale={state === "stale"}
+                      historical={stale || unverified}
                     />
                   ) : (
                     <p>

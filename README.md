@@ -54,9 +54,15 @@ Operations footer opens the portfolio homepage in a new tab.
 
 Operations lists the five projects in a fixed order, with missing or stale reports called out
 above the directory. Open one row at a time; while a row has focus, keys 1–5
-select a project and Escape collapses it. The displayed website response is
-separate from deployment and storage readings. Access changes require a review
-of the project and full account ID before submission.
+select a project and Escape collapses it. Each row separates freshness from the
+last known condition. Expand it for dated website, worker, deployment and storage
+readings. A temporary refresh failure leaves the last snapshot read-only until
+verification succeeds. Losing owner access clears the snapshot.
+
+In Access, expand an account reference for its full ID. Review the ID, project
+and memberships before confirming a change. Results appear beside the project.
+Shared membership is not proof of effective site access; check the site's own
+access list when it uses legacy or shadow mode.
 
 ## Checks
 
