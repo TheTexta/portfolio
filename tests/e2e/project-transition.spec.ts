@@ -63,6 +63,37 @@ test("Back before the first preview frame cancels the pending open", async ({
   await expect(page.locator(".project-focus-view")).toHaveCount(0);
 });
 
+test("switching an open preview keeps its position on the page", async ({
+  page,
+  isMobile,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.route("https://**/*", (route) => route.abort());
+  await page.route("**/api/photo-graph/graph", (route) =>
+    route.fulfill({ json: { nodes: [], links: [] } }),
+  );
+  await page.goto("/#project-photo-graph");
+  const preview = page.locator(".project-focus-preview--current");
+  await expect(preview).toBeVisible();
+  await page.evaluate(() => document.activeViewTransition?.finished);
+  const top = await preview.evaluate((element) => {
+    window.scrollBy({ top: 96, behavior: "instant" });
+    return element.getBoundingClientRect().top;
+  });
+  await page
+    .getByRole("button", {
+      name: isMobile ? "Show Elliot Mairet" : "Center Elliot Mairet",
+      exact: true,
+    })
+    .click();
+  await expect(preview).toHaveAttribute(
+    "data-project-preview-id",
+    "elliotmairet",
+  );
+  await page.evaluate(() => document.activeViewTransition?.finished);
+  expect((await preview.boundingBox())!.y).toBe(top);
+});
+
 test("the poster stays visible until the live preview loads and returns to its original bounds", async ({
   page,
 }, info) => {

@@ -40,6 +40,7 @@ export function bindInspectMotion(
   let goal = origin;
   let tracking = false;
   let inward = true;
+  let pullingBack = false;
   let release: number;
   let span = gesture?.span;
   let midpoint = gesture && span ? { x: gesture.x, y: gesture.y } : null;
@@ -57,6 +58,7 @@ export function bindInspectMotion(
       velocity[axis] = done ? 0 : (channel.velocity?.(elapsed) ?? 0);
       if (!done) settled = false;
     }
+    if (settled && goal === fitted) pullingBack = false;
     motion.set(current);
     if (!settled) frame.update(tick);
     else if (goal === origin) onClose();
@@ -65,6 +67,7 @@ export function bindInspectMotion(
   function move(next: InspectMotion, physics: typeof follow) {
     goal = next;
     if (reducedMotion) {
+      if (next === fitted) pullingBack = false;
       motion.set(next);
       if (next === origin) onClose();
       return;
@@ -101,6 +104,10 @@ export function bindInspectMotion(
     const nextInward = amount === 0 ? inward : amount > 0;
     if (!tracking || inward !== nextInward) {
       goal = motion.get();
+      // Only a gesture leaving a centred photo takes over the camera.
+      // A reversal before centring still retraces the unfinished approach.
+      if (amount < 0 && goal.centre >= 0.999 && goal.zoom >= 0.999)
+        pullingBack = true;
     }
     tracking = true;
     inward = nextInward;
@@ -200,6 +207,9 @@ export function bindInspectMotion(
   pane.addEventListener("wheel", wheel, options);
   for (const type of events) pane.addEventListener(type, touch, options);
   return {
+    get pullingBack() {
+      return pullingBack;
+    },
     close() {
       inward = false;
       settle();

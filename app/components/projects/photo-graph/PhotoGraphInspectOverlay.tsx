@@ -138,6 +138,7 @@ export default function PhotoGraphInspectOverlay({
         height,
         barHeight,
         movement,
+        is3D && controller.current?.pullingBack,
       );
       view?.paint(frame, canvas);
       if (cameraChanged && view && !refresh) {

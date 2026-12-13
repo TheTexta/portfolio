@@ -148,7 +148,7 @@ export function useProjectBrowserNavigation({
     null,
   );
   const railPaused = useRef(false);
-  const opening = useRef(false);
+  const opening = useRef<"animate" | "instant" | null>(null);
   const [touchInfoKey, setTouchInfoKey] = useState<string | null>(null);
   const [mobileExpandedKey, setMobileExpandedKey] = useState<string | null>(
     null,
@@ -271,6 +271,7 @@ export function useProjectBrowserNavigation({
       }
       updateWithTransition(
         () => {
+          opening.current = projectId && !previous ? "instant" : null;
           focusedProjectRef.current = projectId;
           setFocusedProjectId(projectId);
         },
@@ -287,18 +288,19 @@ export function useProjectBrowserNavigation({
     };
   }, [cancelTransition, embedded, updateWithTransition]);
 
-  // Keep keyboard focus from scrolling ahead of the opening animation.
+  // Move focus on every selection, but scroll only when entering the preview.
   useLayoutEffect(() => {
     if (focusedProjectId) {
       const gallery = galleryRef.current;
-      const animateOpen =
-        opening.current &&
-        !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      opening.current = false;
+      const entry = opening.current;
+      opening.current = null;
       gallery
         ?.querySelector<HTMLElement>(".project-focus-view")
         ?.focus({ preventScroll: true });
-      if (embedded || !gallery) return;
+      if (embedded || !gallery || !entry) return;
+      const animateOpen =
+        entry === "animate" &&
+        !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const transition = activeViewTransitionRef.current;
       if (animateOpen && transition)
         return scrollWithPreview(gallery, transition);
@@ -381,7 +383,7 @@ export function useProjectBrowserNavigation({
         );
       updateWithTransition(
         () => {
-          opening.current = mode === "push";
+          opening.current = mode === "push" ? "animate" : null;
           focusedProjectRef.current = projectId;
           setFocusedProjectId(projectId);
         },

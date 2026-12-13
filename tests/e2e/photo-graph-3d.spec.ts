@@ -743,6 +743,7 @@ for (const renderer of ["2d", "3d"] as const) {
     await page.mouse.wheel(100, 0);
     await twoFrames(page);
     await expect(dialog).toBeVisible();
+    const centred = await cameraView(page);
     // Grab the returning photo mid-spring, after the wheel release timeout.
     const interrupted = await image.evaluate(async (image) => {
       const wheel = (deltaY: number) =>
@@ -754,17 +755,31 @@ for (const renderer of ["2d", "3d"] as const) {
       const top = bar.getBoundingClientRect().top;
       wheel(100);
       await new Promise((resolve) => setTimeout(resolve, 115));
-      const shrink = start.width - image.getBoundingClientRect().width;
+      const smaller = image.getBoundingClientRect();
+      const shrink = start.width - smaller.width;
       const slide = bar.getBoundingClientRect().top - top;
       wheel(-100);
-      return { shrink, slide };
+      return { shrink, slide, x: smaller.x + smaller.width / 2 };
     });
     expect(interrupted.shrink).toBeGreaterThan(10);
     expect(interrupted.slide).toBeGreaterThan(4);
+    if (renderer === "3d") expect(interrupted.x).toBeCloseTo(640, 0);
     await expect.poll(centre).toBe(640);
     expect(originals).toHaveLength(1);
     await page.mouse.wheel(0, 100);
     await expect(dialog).toHaveCount(0);
+    if (renderer === "3d") {
+      // Wait for the live orbit camera to take over from the inspector.
+      await twoFrames(page);
+      const after = await cameraView(page);
+      expect(difference(orientation(centred), orientation(after))).toBeLessThan(
+        0.001,
+      );
+      expect(after[14]).toBeLessThan(centred[14] - 1);
+      // The left-hand photo at (-350, 0, 0) stays on the optical axis.
+      expect(after[12] - 350 * after[0]).toBeCloseTo(0, 2);
+      expect(after[13] - 350 * after[1]).toBeCloseTo(0, 2);
+    }
     await expect(
       page.getByRole("region", { name: "Interactive photograph graph" }),
     ).toBeFocused();

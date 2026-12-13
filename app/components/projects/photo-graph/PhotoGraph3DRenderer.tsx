@@ -11,6 +11,7 @@ import {
 } from "react";
 import ForceGraph3D, { type ForceGraphMethods } from "react-force-graph-3d";
 import {
+  Matrix4,
   PerspectiveCamera,
   Raycaster,
   ShaderMaterial,
@@ -248,10 +249,13 @@ export default function PhotoGraph3DRenderer({
       for (const photo of spritesRef.current.values()) {
         centre.add(photo.getWorldPosition(position));
       }
-      const inward = centre.divideScalar(spritesRef.current.size).sub(point);
+      centre.divideScalar(spritesRef.current.size);
       const end = start.clone();
-      if (inward.lengthSq() > 1e-8) {
-        end.setFromUnitVectors(forward, inward.normalize()).multiply(start);
+      if (centre.distanceToSquared(point) > 1e-8) {
+        // Match OrbitControls' world-up basis so resuming cannot undo a roll.
+        end.setFromRotationMatrix(
+          new Matrix4().lookAt(point, centre, camera.up),
+        );
       }
       const depth = point.clone().sub(camera.position).dot(forward);
       const focal = 0.5 / Math.tan((camera.getEffectiveFOV() * Math.PI) / 360);
@@ -268,7 +272,7 @@ export default function PhotoGraph3DRenderer({
           y: ((1 - projected.y) * height) / 2,
           scale: (height * focal) / depth,
         }),
-        paint({ width, height, x, y, scale, zoom }) {
+        paint({ width, height, x, y, scale, zoom, pullingBack }) {
           if (
             !renderer.domElement.isConnected ||
             renderer.getContext().isContextLost()
@@ -281,13 +285,25 @@ export default function PhotoGraph3DRenderer({
           camera.quaternion.slerpQuaternions(
             start,
             end,
-            Math.max(0, Math.min(1, zoom)),
+            pullingBack ? 1 : Math.max(0, Math.min(1, zoom)),
           );
           camera.position
             .set(width / 2 - x, y - height / 2, height * focal)
             .multiplyScalar(1 / scale)
             .applyQuaternion(camera.quaternion)
             .add(point);
+          if (pullingBack && zoom === 0) {
+            // Commit only the completed exit. Clear any residual pan/orbit
+            // inertia before handing the final frame to the live controls.
+            const orbit = graph.controls() as OrbitControls;
+            const damping = orbit.enableDamping;
+            orbit.enableDamping = false;
+            orbit.update();
+            orbit.enableDamping = damping;
+            source.position.copy(camera.position);
+            orbit.target.copy(point);
+            orbit.update();
+          }
           inspection.current = { camera, id, invalidate };
           renderer.render(graph.scene(), camera);
         },

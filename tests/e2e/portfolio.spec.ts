@@ -699,6 +699,10 @@ test("keyboard close restores the originating project after changing projects", 
     name: "Photo Node-Gallery focus view",
   });
   await expect(focusView).toBeFocused();
+  const previewScroll = await page.evaluate(() => {
+    window.scrollBy({ top: 96, behavior: "instant" });
+    return window.scrollY;
+  });
   await focusView.press("ArrowRight");
   const nextProject =
     browserProjects[
@@ -707,9 +711,12 @@ test("keyboard close restores the originating project after changing projects", 
         browserProjects.length
     ];
   await expect(page).toHaveURL(new RegExp(`#project-${nextProject.id}$`));
-  await page
-    .getByRole("region", { name: `${nextProject.title} focus view` })
-    .press("Escape");
+  const nextView = page.getByRole("region", {
+    name: `${nextProject.title} focus view`,
+  });
+  await expect(nextView).toBeFocused();
+  expect(await page.evaluate(() => window.scrollY)).toBe(previewScroll);
+  await nextView.press("Escape");
   await expect(trigger).toBeFocused();
 });
 

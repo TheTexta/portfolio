@@ -70,8 +70,8 @@ springs to the node, or opens immediately with reduced motion. The whole
 photograph fits above a 48px bottom bar with Close, resolution, original file
 size and **Download Original**. The decoded original replaces the preview in
 place. If the request fails the preview stays visible and download is disabled.
-Close, Escape, scrolling out or a click outside the photograph and controls
-reverses the zoom and restores focus.
+Close, Escape or a click outside the photograph and controls reverses the
+zoom to the previous view. All exits restore focus.
 
 Wheel, trackpad zoom or spreading two fingers over a photograph reveals the bar
 at 60% of the fitted scale, or at the 2D zoom limit for smaller photos. The
@@ -87,16 +87,19 @@ the graph pane and leaves page navigation and scrolling available outside it.
 Narrow panes use labelled icon buttons and stacked metadata. The standalone
 bar also reserves the device's bottom safe area.
 
-The camera is temporary: the 2D renderer repaints its nodes and lines
+The 2D renderer repaints its nodes and lines
 in the dialog using coordinates relative to the pane. The
 3D renderer turns a clone of its perspective camera to place the centre of
 the whole photo cloud behind the selected photograph. The turn follows zoom
-progress and reverses on dismissal. A photo already at the centre keeps the
-current orientation. Both use `inspectFrame` to align the original to the node.
+progress. A photo already at the centre keeps the current orientation.
+Scrolling or pinching out from a centred 3D photo moves the camera back
+without rotating. The live graph continues at that angle, orbiting around
+the selected photo. Reversing before centring returns to the previous view.
+Both renderers use `inspectFrame` to align the original to the node.
 The image queues measure the temporary view every 100ms during motion and
 once after settling. Decoded neighbours trigger a redraw even when the
 simulation and camera are still.
-Normal zoom limits, camera position, orbit target and layout survive closing.
+Normal zoom limits and graph layout survive closing.
 
 ## Renderer boundaries
 

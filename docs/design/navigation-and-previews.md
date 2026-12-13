@@ -77,6 +77,8 @@ slash-separated technologies and synopsis.
 Opening a homepage project pauses the rail and moves only its poster into the
 preview. The page scrolls to the Projects inset over the same interval as the
 poster expands. Keyboard focus moves without jumping ahead of that scroll.
+Switching projects inside the open preview keeps the page at its current
+scroll position, including when using the arrow keys.
 The Projects heading stays mounted: its label changes to the catalogue title
 and its rules extend to the viewport edges. Closing restores the section label
 and gutters. The list, side previews and details unfold from their top edge

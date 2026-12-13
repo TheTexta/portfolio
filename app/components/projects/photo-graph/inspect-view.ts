@@ -24,6 +24,7 @@ export function wheelPixels(event: WheelEvent) {
 
 export type InspectFrame = {
   zoom: number;
+  pullingBack?: boolean;
   x: number;
   y: number;
   scale: number;
@@ -69,12 +70,27 @@ export function inspectFrame(
   width: number,
   height: number,
   barHeight: number,
-  { zoom, centre, dx, dy }: InspectMotion,
+  { zoom, centre, bar, dx, dy }: InspectMotion,
+  pullingBack = false,
 ): InspectFrame {
   const scale = inspectScale(photo, width, height, barHeight);
   const x = width / 2;
   const y = Math.max(1, height - barHeight) / 2;
   const start = view?.origin(width, height) ?? { x, y, scale };
+  if (pullingBack) {
+    // Keep the photo centred in the space above the receding controls,
+    // even if the pointer or pinch midpoint was originally off-axis.
+    const farScale = Math.min(start.scale, scale * 0.6);
+    return {
+      zoom,
+      pullingBack,
+      width,
+      height,
+      x,
+      y: (height - barHeight * bar) / 2,
+      scale: farScale + (scale - farScale) * zoom,
+    };
+  }
   // Only the uncentred part of the zoom is anchored to the pointer. At
   // either end the offset vanishes, including after reversing mid-spring.
   const anchor = photo.gesture ?? start;

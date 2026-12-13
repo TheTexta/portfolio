@@ -95,6 +95,7 @@ are in the [development guide](docs/development.md#tests).
   inward towards the hovered or dragged photograph. Hover or touch loads a larger preview.
   Click, tap, wheel or pinch to inspect a photograph within the graph pane
   using a temporary camera. In 3D it lines the photograph up with the centre of the cluster.
+  Scroll or pinch out from a centred 3D photograph to keep that viewing angle.
   Both image queues upgrade visible neighbours at the inspection scale.
   Zoom gestures carry momentum into centring and can reverse mid-transition.
   Supabase supplies metadata/Auth; provider-aware media delivery supports R2 and
