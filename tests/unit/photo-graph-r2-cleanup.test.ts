@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   admin: vi.fn(),
@@ -70,6 +70,8 @@ function request(
 }
 beforeEach(() => {
   vi.resetAllMocks();
+  // Existing removal fixtures opt in explicitly; production/default remains off.
+  vi.stubEnv("CMS_MEDIA_DELETE_ENABLED", "true");
   mocks.admin.mockResolvedValue({ id: "admin" });
   mocks.load.mockResolvedValue(job);
   mocks.referenced.mockResolvedValue(false);
@@ -79,6 +81,7 @@ beforeEach(() => {
   mocks.object.mockResolvedValue(object);
   mocks.reviewedRemove.mockResolvedValue({ alreadyAbsent: false });
 });
+afterEach(() => vi.unstubAllEnvs());
 
 describe("R2 Photo Graph deletion cleanup", () => {
   it("removes only unreferenced canonical objects and records completion afterward", async () => {
@@ -171,6 +174,7 @@ describe("R2 Photo Graph deletion cleanup", () => {
     expect(read.headers.get("cache-control")).toBe("private, no-store");
     expect(await read.json()).toMatchObject({
       assets: [{ status: "unused", storagePath: path }],
+      deleteEnabled: true,
     });
     expect(mocks.remove).not.toHaveBeenCalled();
     mocks.admin.mockResolvedValueOnce(null);
@@ -280,5 +284,44 @@ describe("R2 Photo Graph deletion cleanup", () => {
     });
     expect(mocks.complete).not.toHaveBeenCalled();
     expect(mocks.remove).not.toHaveBeenCalled();
+  });
+
+  it.each([undefined, "", "false", "1", "TRUE", " true "])(
+    "keeps Media inspection-only unless explicitly enabled: %s",
+    async (value) => {
+      vi.stubEnv("CMS_MEDIA_DELETE_ENABLED", value);
+      const read = await GET();
+      expect(read.status).toBe(200);
+      expect(await read.json()).toMatchObject({
+        deleteEnabled: false,
+        assets: [{ storagePath: path, object }],
+      });
+      const response = await POST(request());
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({
+        error: expect.stringContaining("inspection-only"),
+      });
+      expect(mocks.load).not.toHaveBeenCalled();
+      expect(mocks.reviewedRemove).not.toHaveBeenCalled();
+      expect(mocks.remove).not.toHaveBeenCalled();
+      expect(mocks.complete).not.toHaveBeenCalled();
+    },
+  );
+
+  it("rechecks the server flag after an earlier enabled inspection", async () => {
+    expect(await (await GET()).json()).toMatchObject({ deleteEnabled: true });
+    vi.stubEnv("CMS_MEDIA_DELETE_ENABLED", undefined);
+    expect((await POST(request())).status).toBe(403);
+    expect(mocks.load).not.toHaveBeenCalled();
+    expect(mocks.reviewedRemove).not.toHaveBeenCalled();
+    expect(mocks.complete).not.toHaveBeenCalled();
+  });
+
+  it("does not gate pre-existing Photos cleanup when Media removal is disabled", async () => {
+    vi.stubEnv("CMS_MEDIA_DELETE_ENABLED", undefined);
+    await processPhotoGraphR2CleanupJob(3);
+    expect(mocks.remove).toHaveBeenCalledWith(path);
+    expect(mocks.complete).toHaveBeenCalledWith(3);
+    expect(mocks.reviewedRemove).not.toHaveBeenCalled();
   });
 });

@@ -181,6 +181,8 @@ const child = spawn(
       SUPABASE_ADMIN_USER_IDS: adminId,
       CMS_OPERATOR_USER_ID: adminId,
       CMS_ACCESS_MODE: "legacy",
+      // UI opt-in fixtures stub the capability and POST; never enable real cleanup.
+      CMS_MEDIA_DELETE_ENABLED: "",
     },
     stdio: "inherit",
   },

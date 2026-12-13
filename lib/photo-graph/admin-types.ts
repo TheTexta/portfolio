@@ -92,6 +92,7 @@ export type PhotoGraphCleanupAsset = {
 export type PhotoGraphMediaResponse = {
   assets: PhotoGraphCleanupAsset[];
   hasMore: boolean;
+  deleteEnabled: boolean;
 };
 
 export type PhotoGraphUploadRegistration = {

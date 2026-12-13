@@ -20,6 +20,9 @@ const statusLabels = {
   uncertain: "Uncertain",
 };
 
+const INSPECTION_ONLY_MESSAGE =
+  "Media is inspection-only. Permanent file cleanup and cleanup reconciliation are disabled. You can still inspect uploads; Photos withdrawal is a separate existing workflow.";
+
 export default function PhotoGraphMedia({
   nodes,
   graphSource,
@@ -47,6 +50,7 @@ export default function PhotoGraphMedia({
   const [review, setReview] = useState<PhotoGraphCleanupAsset | null>(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
+  const deleteEnabled = snapshot?.deleteEnabled === true;
 
   useEffect(() => {
     onBusyChange(loading || deleting);
@@ -90,6 +94,7 @@ export default function PhotoGraphMedia({
   const permanentDelete = async (asset: PhotoGraphCleanupAsset) => {
     if (
       !verified ||
+      !deleteEnabled ||
       blocked ||
       recoveryPending ||
       deleting ||
@@ -166,6 +171,11 @@ export default function PhotoGraphMedia({
         Editor-managed Photo Graph uploads only. Repository assets and external
         embeds are excluded. No bucket-wide scan or age-based deletion.
       </p>
+      {!deleteEnabled && (
+        <p role="status" className="pg-message">
+          {INSPECTION_ONLY_MESSAGE}
+        </p>
+      )}
       <div className="pg-media-filters">
         <label>
           Find an upload
@@ -290,6 +300,9 @@ export default function PhotoGraphMedia({
           title={`Cleanup original · node ${selected.nodeId}`}
           onClose={() => setSelected(null)}
         >
+          {!deleteEnabled && (
+            <p className="pg-note">{INSPECTION_ONLY_MESSAGE}</p>
+          )}
           {isPhotoGraphR2PublishedKey(selected.storagePath) && (
             <PhotoGraphGallery
               label="Queued original preview"
@@ -325,8 +338,7 @@ export default function PhotoGraphMedia({
                 </>
               ) : (
                 <p>
-                  R2 HEAD confirmed absence. Reconciliation will not delete a
-                  file.
+                  R2 HEAD confirmed absence. No file is available to delete.
                 </p>
               )}
               <p className="pg-source-path">
@@ -340,24 +352,27 @@ export default function PhotoGraphMedia({
             </p>
           )}
           <p className="pg-note">
-            A preview is not proof of original availability. Permanent deletion
-            affects this original only; it does not withdraw another catalogue
-            photo.
+            A preview is not proof of original availability.{" "}
+            {deleteEnabled
+              ? "Permanent deletion affects this original only; it does not withdraw another catalogue photo."
+              : null}
           </p>
-          <Action
-            tone="danger"
-            disabled={
-              locked || selected.status !== "unused" || !selected.object
-            }
-            onClick={() => setReview(selected)}
-          >
-            {selected.object?.exists === false
-              ? "Review cleanup reconciliation"
-              : "Review permanent deletion"}
-          </Action>
+          {deleteEnabled && (
+            <Action
+              tone="danger"
+              disabled={
+                locked || selected.status !== "unused" || !selected.object
+              }
+              onClick={() => setReview(selected)}
+            >
+              {selected.object?.exists === false
+                ? "Review cleanup reconciliation"
+                : "Review permanent deletion"}
+            </Action>
+          )}
         </PhotoGraphAdminDialog>
       )}
-      {review && (
+      {review && deleteEnabled && (
         <Review
           title={
             review.object?.exists === false

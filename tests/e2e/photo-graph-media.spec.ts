@@ -8,6 +8,7 @@ const original = "photography-images/999.png";
 const fingerprint = `${"a".repeat(64)}:${"b".repeat(64)}`;
 const inventory: PhotoGraphMediaResponse = {
   hasMore: false,
+  deleteEnabled: true,
   assets: [
     {
       id: 1,
@@ -298,6 +299,7 @@ test("missing identity blocks deletion and confirmed absence reconciles without 
       return route.fulfill({
         json: {
           hasMore: false,
+          deleteEnabled: true,
           assets: completed
             ? []
             : [
@@ -347,3 +349,92 @@ test("missing identity blocks deletion and confirmed absence reconciles without 
   ).toContainText("No file was deleted.");
   expect(writes).toBe(1);
 });
+
+for (const deleteEnabled of [false, undefined]) {
+  test(`inspection-only Media has no cleanup controls when capability is ${deleteEnabled}`, async ({
+    page,
+    context,
+  }, info) => {
+    let writes = 0;
+    await page.route("**/api/admin/photo-graph/cleanup", (route) => {
+      if (route.request().method() !== "GET") {
+        writes++;
+        return route.abort();
+      }
+      return route.fulfill({
+        json: {
+          ...inventory,
+          deleteEnabled,
+          assets:
+            deleteEnabled === undefined
+              ? [
+                  {
+                    ...inventory.assets[0],
+                    object: { exists: false, fingerprint },
+                  },
+                  ...inventory.assets.slice(1),
+                ]
+              : inventory.assets,
+        },
+      });
+    });
+    await page.goto("/admin#media");
+    const media = page.getByRole("region", { name: "Media", exact: true });
+    await expect(media).toHaveAttribute("aria-busy", "false");
+    await expect(media.locator("> [role='status']")).toContainText(
+      "Media is inspection-only",
+    );
+    await expect(
+      media.getByRole("button", { name: "Refresh media" }),
+    ).toBeEnabled();
+    const detail = await inspect(page);
+    await expect(detail).toContainText(fingerprint);
+    await expect(detail).toContainText(
+      deleteEnabled === undefined ? "R2 HEAD confirmed absence" : "123 bytes",
+    );
+    await expect(detail).toContainText(
+      "Permanent file cleanup and cleanup reconciliation are disabled",
+    );
+    await expect(
+      detail.getByRole("button", {
+        name: /Review permanent deletion|Review cleanup reconciliation/,
+      }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("dialog", { name: "Permanently delete unused original?" }),
+    ).toHaveCount(0);
+    await detail.screenshot({
+      path: info.outputPath("media-inspection-only.png"),
+    });
+    await detail.getByRole("button", { name: "Close" }).click();
+    await media
+      .getByRole("group", { name: "In-use graph assets" })
+      .getByRole("button", { name: "View photo 10" })
+      .click();
+    await expect(
+      page
+        .getByRole("dialog", { name: "Node 10", exact: true })
+        .getByRole("button", { name: "Delete", exact: true }),
+    ).toBeEnabled();
+    // This request reaches only the isolated local fixture (not the page stub).
+    // Its server flag stays off, so even a forged enabled client cannot remove a file.
+    const response = await context.request.post(
+      "/api/admin/photo-graph/cleanup",
+      {
+        headers: { origin: new URL(page.url()).origin },
+        data: {
+          id: 1,
+          storagePath: original,
+          fingerprint,
+          confirmation: "PERMANENTLY DELETE UNUSED",
+          deleteEnabled: true,
+        },
+      },
+    );
+    expect(response.status()).toBe(403);
+    expect(await response.json()).toMatchObject({
+      error: expect.stringContaining("inspection-only"),
+    });
+    expect(writes).toBe(0);
+  });
+}

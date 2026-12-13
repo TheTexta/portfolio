@@ -18,12 +18,19 @@ function reply(data: unknown, status = 200) {
   });
 }
 
+function mediaDeleteEnabled() {
+  return process.env.CMS_MEDIA_DELETE_ENABLED === "true";
+}
+
 export async function GET() {
   if (!(await getAdminUser())) {
     return reply({ error: "Unauthorized" }, 401);
   }
   try {
-    return reply(await inspectPhotoGraphR2CleanupJobs());
+    return reply({
+      ...(await inspectPhotoGraphR2CleanupJobs()),
+      deleteEnabled: mediaDeleteEnabled(),
+    });
   } catch {
     return reply(
       { error: "Media references could not be verified. Refresh to retry." },
@@ -41,6 +48,15 @@ export async function POST(request: Request) {
   if (request.headers.get("content-type")?.split(";")[0] !== "application/json")
     return reply(null, 415);
   if (!(await getAdminUser())) return reply({ error: "Unauthorized" }, 401);
+  if (!mediaDeleteEnabled()) {
+    return reply(
+      {
+        error:
+          "Media is inspection-only. Permanent file cleanup and cleanup reconciliation are disabled.",
+      },
+      403,
+    );
+  }
   const input = await request.json().catch(() => null);
   if (
     !input ||

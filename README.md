@@ -56,11 +56,18 @@ The active tab labels each Photo Graph and Operations view. The editor and
 Operations footer opens the portfolio homepage in a new tab.
 
 **Media** separates in-use graph originals from withdrawn uploads queued for R2
-cleanup. Inspect a candidate and explicitly confirm permanent deletion of that
-one verified-unused object version. Media fingerprints its R2 account/bucket/key,
-ETag, last-modified time and size, rechecks identity, conditionally deletes with
-`IfMatch`, then verifies absence. Missing metadata protects the file; confirmed
-absence can reconcile a lost acknowledgement without another DELETE.
+cleanup. It is **inspection-only by default**: inspect uploads and object identity,
+but permanent cleanup and reconciliation controls are hidden and their POST is
+blocked. Server-only `CMS_MEDIA_DELETE_ENABLED` must remain unset or false for the
+inspection-only rollout; enabling removal requires separate approval and the exact
+value `true`. No browser setting or submitted capability can enable it.
+Pre-existing Photos withdrawal and its associated cleanup are unchanged.
+
+The dormant removal flow requires explicit confirmation of one verified-unused
+object version. It fingerprints the R2 account/bucket/key, ETag, last-modified time
+and size, rechecks identity, conditionally deletes with `IfMatch`, then verifies
+absence. Missing metadata protects the file; confirmed absence can reconcile a
+lost acknowledgement without another DELETE, only when the removal flag is enabled.
 Media requires a 404 named `NotFound` or `NoSuchKey`, not a generic 404 or missing
 bucket, and its dedicated R2 client disables automatic SDK retries.
 Fresh checks also protect catalogue, static fallback and unfinished-upload

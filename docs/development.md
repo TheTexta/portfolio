@@ -25,6 +25,10 @@ from the intended development Supabase project:
 | `SUPABASE_ADMIN_USER_IDS`       | Comma-separated Auth user UUID allowlist. Missing/empty denies admin access. |
 | `SUPABASE_PHOTO_GRAPH_BUCKET`   | Optional legacy Storage bucket override; defaults to `dextery.dev`.          |
 
+Media is inspection-only unless server-only `CMS_MEDIA_DELETE_ENABLED` is exactly
+`true`. Leave it unset or false for the inspection-only rollout; removal requires
+separate approval. This flag does not disable pre-existing Photos withdrawal.
+
 The public URL, anon key and service-role key must belong to the same project.
 Do not point local write-capable administration at production for UI development.
 Restart the server after changing settings. Browser-visible `NEXT_PUBLIC_*`

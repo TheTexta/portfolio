@@ -64,6 +64,23 @@ use a 640px transform and the detail dialog requests 1280px on demand.
 
 ### Media and unused originals
 
+**The chosen rollout is inspection-only; permanent Media file deletion is not
+activated.** `CMS_MEDIA_DELETE_ENABLED` is server-only and default-off. Missing,
+empty, false or any value other than the exact string `true` disables the new
+Media cleanup POST, including absent-object reconciliation. Leave it unset or
+false for this rollout; any future activation requires separate owner approval.
+Do not introduce a `NEXT_PUBLIC_*` variant or a browser toggle.
+
+Authenticated GET inspection remains available and returns only a
+`deleteEnabled` capability boolean, not server configuration or credentials.
+When false (or missing from an older response), Media explains inspection-only
+mode and hides both permanent-deletion and reconciliation controls. The server
+checks its own flag on every POST, before loading a cleanup job or performing any
+cleanup mutation, so a forged/stale enabled capability cannot bypass it.
+This flag is not a global deletion switch: existing Photos catalogue withdrawal
+and its associated original cleanup remain unchanged. No unreviewed cleanup
+endpoint or bulk retry is enabled.
+
 **Media** inspects editor-managed Photo Graph uploads. **In-use graph assets**
 reuses the Photos contact sheet and opens the existing photo inspection in Photos.
 It includes only storage-backed nodes, not external embeds or repository assets.
@@ -97,7 +114,8 @@ The server-computed fingerprint has
 two SHA-256 digests: the first binds `r2`, the approved account endpoint, published
 bucket and canonical key; the second binds that scope to the observed ETag,
 last-modified timestamp and size (or confirmed absence). It contains no credentials.
-**Review permanent deletion** is enabled only for a verified unused result while
+In a separately approved, flag-enabled environment, **Review permanent deletion**
+is available only for a verified unused result while
 database writes are available and this browser has no pending/unreadable recovery.
 Confirming lists that exact path, object fingerprint and lack of undo/Supabase
 backup. The same-origin JSON POST requires one ID, matching path, fingerprint and
@@ -118,7 +136,8 @@ A lost DELETE acknowledgement can reconcile only after a fresh HEAD returns
 failed/unknown post-delete HEAD leaves the job pending. Refresh after
 an unconfirmed browser response and inspect again; there is no automatic browser
 retry. If a pending job's original is already absent, **Review cleanup
-reconciliation** / **Confirm absence** completes it without a DELETE. The
+reconciliation** / **Confirm absence** completes it without a DELETE, but only
+when the Media removal flag is enabled. The
 reviewed provider/key scope must still match, including for an old receipt whose
 object has disappeared. If a replacement is present, its fingerprint must match
 an explicit new review; stale fingerprints never remove it. A completed job
@@ -143,6 +162,10 @@ queue is a known withdrawal workflow, not a general proof of internet-wide non-u
 
 Local regression coverage uses mocked database/storage and an isolated Auth
 browser fixture; it does not contact services, delete real files or deploy code.
+The browser server keeps the removal flag off even if the parent environment has
+it enabled. Existing opt-in UI fixtures explicitly stub `deleteEnabled: true` and
+the removal response; default-off fixtures inspect metadata and verify direct
+local POST denial without invoking cleanup.
 
 `CMS_ACCESS_MODE` is server-only. Unset or `legacy` uses `SUPABASE_ADMIN_USER_IDS`;
 `shadow` compares the verified user's `cms_has_access('portfolio')` decision
