@@ -100,6 +100,13 @@
   line-height: 1.8;
   overflow-wrap: anywhere;
 }
+/* Reserve the final two-step view before the lazy photo loads so fragment
+   links below it stay in view. Without scripting, keep the entire derivation. */
+@media (scripting: enabled) {
+  [data-loading-photo] .equationRow:nth-last-child(n + 3) {
+    display: none;
+  }
+}
 .equationLine {
   display: flex;
   flex-wrap: wrap;

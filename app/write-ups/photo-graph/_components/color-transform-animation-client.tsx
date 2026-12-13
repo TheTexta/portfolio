@@ -370,7 +370,11 @@ export default function ColorTransformAnimation({
         onFrame={onFrame}
         ready={ready && manimReady && !failed && !engineFailed}
       >
-        <div ref={root} data-color-transform-scene>
+        <div
+          ref={root}
+          data-color-transform-scene
+          data-loading-photo={!ready && !failed ? "" : undefined}
+        >
           <div className={styles.scene}>
             <div className={styles.plot}>
               <Image
