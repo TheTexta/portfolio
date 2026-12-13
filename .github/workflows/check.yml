@@ -1,8 +1,16 @@
 name: Checks
 on:
   pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
   push:
-    branches: [main]
+    branches: ["**"]
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Full commit SHA for missed push recovery
+        required: true
+        type: string
+run-name: ${{ inputs.revision && format('Recovery {0}', inputs.revision) || github.event.pull_request.title || github.event.head_commit.message }}
 permissions:
   contents: read
 jobs:
@@ -10,7 +18,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - name: Validate recovery request
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          REVISION: ${{ inputs.revision }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          test "$GITHUB_REF" = "refs/heads/$DEFAULT_BRANCH"
+          [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]]
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.revision || github.sha }}
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -32,6 +51,9 @@ jobs:
         project: [desktop, mobile]
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.revision || github.sha }}
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22

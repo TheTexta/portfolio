@@ -110,6 +110,12 @@ does not inspect services or repair anything. `verify` runs `check`, tests and
 font substitutes and blocked Node networking, not a deployable production build.
 Normal CI retains its stronger build, Auth and browser checks.
 
+`Checks` runs independently on each branch push and on opened, reopened,
+updated or ready-for-review pull requests. For missed pushes, dispatch `Checks`
+from the default branch with the original full 40-character commit SHA. Both
+validation and browser jobs check out that exact revision without saved Git
+credentials. The recovery run is listed against the dispatch branch.
+
 `check` validates tracked paths, ESLint, TypeScript and Prettier. Unit/algorithm
 tests use local fixtures, not production services. For a local production server,
 run `npm run build`, then `npm start`. Browser-test setup and isolated Auth checks
