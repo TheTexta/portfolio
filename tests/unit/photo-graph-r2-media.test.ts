@@ -31,13 +31,17 @@ function fixture() {
     loseAck?: boolean;
     retainAfterDelete?: boolean;
     failHeadAfterDelete?: boolean;
+    postDeleteError?: unknown;
     deleteCalls: number;
   } = { object: { ...original }, deleteCalls: 0 };
   const send = vi.fn(async (command: unknown) => {
     if (command instanceof HeadObjectCommand) {
+      if (state.postDeleteError && state.deleteCalls)
+        throw state.postDeleteError;
       if (state.failHeadAfterDelete && state.deleteCalls)
         throw { $metadata: { httpStatusCode: 403 } };
-      if (!state.object) throw { $metadata: { httpStatusCode: 404 } };
+      if (!state.object)
+        throw { name: "NotFound", $metadata: { httpStatusCode: 404 } };
       return state.object;
     }
     if (command instanceof DeleteObjectCommand) {
@@ -135,6 +139,69 @@ describe("reviewed Media R2 object identity", () => {
         ),
       ).rejects.toBeDefined();
       expect(send.mock.calls).toHaveLength(2);
+    },
+  );
+
+  it.each(["NotFound", "NoSuchKey"])(
+    "accepts only an HTTP 404 with the object-not-found name %s",
+    async (name) => {
+      const send = vi.fn(async (command: unknown) => {
+        expect(command).toBeInstanceOf(HeadObjectCommand);
+        throw { name, $metadata: { httpStatusCode: 404 } };
+      });
+      const client = { send } as unknown as S3Client;
+      expect(
+        await inspectPhotoGraphR2PublishedObject(key, client),
+      ).toMatchObject({ exists: false });
+      expect(
+        await removeReviewedPhotoGraphR2PublishedObject(
+          key,
+          `${scope}:${"b".repeat(64)}`,
+          { client },
+        ),
+      ).toEqual({ alreadyAbsent: true });
+      expect(
+        send.mock.calls.every(
+          ([command]) => command instanceof HeadObjectCommand,
+        ),
+      ).toBe(true);
+    },
+  );
+
+  it.each([
+    { $metadata: { httpStatusCode: 404 } },
+    { name: "NoSuchBucket", $metadata: { httpStatusCode: 404 } },
+    {
+      name: "NoSuchBucket",
+      Code: "NoSuchKey",
+      $metadata: { httpStatusCode: 404 },
+    },
+    { name: "UnknownError", $metadata: { httpStatusCode: 404 } },
+    { name: "NotFound", $metadata: { httpStatusCode: 403 } },
+    { name: "NoSuchKey", $metadata: { httpStatusCode: 500 } },
+  ])(
+    "never reconciles ambiguous or non-object-not-found HEAD errors: %j",
+    async (error) => {
+      const send = vi.fn(async (command: unknown) => {
+        expect(command).toBeInstanceOf(HeadObjectCommand);
+        throw error;
+      });
+      const client = { send } as unknown as S3Client;
+      await expect(
+        inspectPhotoGraphR2PublishedObject(key, client),
+      ).rejects.toBe(error);
+      await expect(
+        removeReviewedPhotoGraphR2PublishedObject(
+          key,
+          `${scope}:${"b".repeat(64)}`,
+          { client },
+        ),
+      ).rejects.toBe(error);
+      expect(
+        send.mock.calls.every(
+          ([command]) => command instanceof HeadObjectCommand,
+        ),
+      ).toBe(true);
     },
   );
 
@@ -282,6 +349,25 @@ describe("reviewed Media R2 object identity", () => {
     expect(f.state.deleteCalls).toBe(1);
   });
 
+  it.each([
+    { $metadata: { httpStatusCode: 404 } },
+    { name: "NoSuchBucket", $metadata: { httpStatusCode: 404 } },
+  ])(
+    "does not reconcile a lost DELETE acknowledgement using an ambiguous 404: %j",
+    async (error) => {
+      const f = fixture();
+      const reviewed = await inspectPhotoGraphR2PublishedObject(key, f.client);
+      f.state.loseAck = true;
+      f.state.postDeleteError = error;
+      await expect(
+        removeReviewedPhotoGraphR2PublishedObject(key, reviewed.fingerprint, {
+          client: f.client,
+        }),
+      ).rejects.toBe(error);
+      expect(f.state.deleteCalls).toBe(1);
+    },
+  );
+
   it("reviews confirmed absence without deletion and retains a newly appearing replacement", async () => {
     const f = fixture();
     f.state.object = null;
@@ -390,5 +476,53 @@ describe("reviewed Media R2 object identity", () => {
       Bucket: bucket,
       Key: key,
     });
+  });
+
+  it("uses a dedicated single-attempt Media client without changing Photos' retry configuration", async () => {
+    vi.resetModules();
+    vi.stubEnv("PHOTO_GRAPH_R2_S3_ENDPOINT", endpoint);
+    vi.stubEnv("PHOTO_GRAPH_R2_ACCESS_KEY_ID", "test-only");
+    vi.stubEnv("PHOTO_GRAPH_R2_SECRET_ACCESS_KEY", "test-only");
+    vi.stubEnv("AWS_MAX_ATTEMPTS", "4");
+    let stored = true;
+    const clients: S3Client[] = [];
+    const send = vi
+      .spyOn(S3Client.prototype, "send")
+      .mockImplementation(async function (this: S3Client, command: unknown) {
+        clients.push(this);
+        if (command instanceof HeadObjectCommand) {
+          if (!stored)
+            throw { name: "NoSuchKey", $metadata: { httpStatusCode: 404 } };
+          return original;
+        }
+        if (command instanceof DeleteObjectCommand) {
+          stored = false;
+          throw new Error("Lost DELETE acknowledgement");
+        }
+        throw new Error("Unexpected offline storage command");
+      });
+    try {
+      const fresh = await import("@/lib/server/photo-graph-r2");
+      const reviewed = await fresh.inspectPhotoGraphR2PublishedObject(key);
+      expect(
+        await fresh.removeReviewedPhotoGraphR2PublishedObject(
+          key,
+          reviewed.fingerprint,
+        ),
+      ).toEqual({ alreadyAbsent: false });
+      const media = clients[0];
+      expect(clients.every((client) => client === media)).toBe(true);
+      expect(await media.config.maxAttempts()).toBe(1);
+      await expect(
+        fresh.removePhotoGraphR2PublishedObject(key),
+      ).rejects.toThrow("Lost DELETE acknowledgement");
+      const photos = clients[clients.length - 1];
+      expect(photos).not.toBe(media);
+      expect(await photos.config.maxAttempts()).toBe(4);
+    } finally {
+      send.mockRestore();
+      vi.unstubAllEnvs();
+      for (const client of new Set(clients)) client.destroy();
+    }
   });
 });

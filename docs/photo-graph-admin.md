@@ -90,8 +90,10 @@ while cleanup is under review; this is not a transaction spanning R2 and Postgre
 Inspect one original for its path, job ID, usage reason and provider-aware preview.
 For unused candidates, Media HEADs the published object and records its strong
 ETag, last-modified timestamp and measured byte size. Missing/invalid metadata,
-HEAD denial or unknown status makes it **Uncertain**, never deletable. Only an
-authoritative HEAD 404 establishes absence. The server-computed fingerprint has
+HEAD denial or unknown status makes it **Uncertain**, never deletable. Absence
+requires both HTTP 404 and the SDK error name `NotFound` or `NoSuchKey`; a generic
+404, `NoSuchBucket` or any other error is uncertain, including after DELETE.
+The server-computed fingerprint has
 two SHA-256 digests: the first binds `r2`, the approved account endpoint, published
 bucket and canonical key; the second binds that scope to the observed ETag,
 last-modified timestamp and size (or confirmed absence). It contains no credentials.
@@ -103,14 +105,17 @@ explicit confirmation. It authenticates again, repeats all server reference
 checks, verifies provider scope and re-HEADs the object. Any changed ETag, timestamp
 or size rejects the review. Only a matching object gets a DELETE with its exact
 ETag in `IfMatch`; there is no unconditional retry or fallback. A subsequent HEAD
-must prove absence before completing the durable job. Photos' existing catalogue
-withdrawal/removal helper is unchanged; these version-bound operations are
+must prove absence before completing the durable job. Media uses a separate R2
+client with `maxAttempts: 1`, preventing automatic SDK retries from hiding a lost
+DELETE acknowledgement. Photos' existing client/retry policy and catalogue
+withdrawal/removal helper are unchanged; these version-bound operations are
 specific to reviewed Media cleanup. Client usage labels never authorize deletion.
 The old unreviewed bulk retry POST is no longer accepted; Photos' **Review R2
 Cleanup** opens Media instead.
 
-A lost DELETE acknowledgement can reconcile only after a fresh HEAD proves
-absence. A failed/unknown post-delete HEAD leaves the job pending. Refresh after
+A lost DELETE acknowledgement can reconcile only after a fresh HEAD returns
+404 with `NotFound` or `NoSuchKey`. A generic 404, `NoSuchBucket`, or any
+failed/unknown post-delete HEAD leaves the job pending. Refresh after
 an unconfirmed browser response and inspect again; there is no automatic browser
 retry. If a pending job's original is already absent, **Review cleanup
 reconciliation** / **Confirm absence** completes it without a DELETE. The

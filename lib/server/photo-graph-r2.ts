@@ -43,21 +43,29 @@ export function photoGraphR2Configuration(env: R2Environment) {
 }
 
 let cachedClient: S3Client | undefined;
+let cachedMediaClient: S3Client | undefined;
+
+function createR2Client(maxAttempts?: number) {
+  const config = photoGraphR2Configuration(process.env);
+  return new S3Client({
+    region: "auto",
+    endpoint: config.endpoint,
+    requestChecksumCalculation: "WHEN_REQUIRED",
+    credentials: {
+      accessKeyId: config.accessKeyId,
+      secretAccessKey: config.secretAccessKey,
+    },
+    ...(maxAttempts === undefined ? {} : { maxAttempts }),
+  });
+}
 
 function r2Client() {
-  if (!cachedClient) {
-    const config = photoGraphR2Configuration(process.env);
-    cachedClient = new S3Client({
-      region: "auto",
-      endpoint: config.endpoint,
-      requestChecksumCalculation: "WHEN_REQUIRED",
-      credentials: {
-        accessKeyId: config.accessKeyId,
-        secretAccessKey: config.secretAccessKey,
-      },
-    });
-  }
-  return cachedClient;
+  return (cachedClient ??= createR2Client());
+}
+
+function mediaR2Client() {
+  // Do not let SDK retries mask an ambiguous reviewed DELETE outcome.
+  return (cachedMediaClient ??= createR2Client(1));
 }
 
 function checkedUpload(input: {
@@ -286,7 +294,7 @@ function publishedObjectScope(key: string) {
     .digest("hex");
 }
 
-/** Only an authoritative 404 proves absence; incomplete HEAD metadata fails closed. */
+/** Only a named object-not-found 404 proves absence; ambiguous HEADs fail closed. */
 export async function inspectPhotoGraphR2PublishedObject(
   key: string,
   client?: S3Client,
@@ -294,7 +302,7 @@ export async function inspectPhotoGraphR2PublishedObject(
   const scope = publishedObjectScope(key);
   let head;
   try {
-    head = await (client ?? r2Client()).send(
+    head = await (client ?? mediaR2Client()).send(
       new HeadObjectCommand({
         Bucket: PHOTO_GRAPH_R2_PUBLISHED_BUCKET,
         Key: key,
@@ -305,7 +313,9 @@ export async function inspectPhotoGraphR2PublishedObject(
       typeof error === "object" &&
       error !== null &&
       "$metadata" in error &&
-      (error.$metadata as { httpStatusCode?: number }).httpStatusCode === 404
+      (error.$metadata as { httpStatusCode?: number }).httpStatusCode === 404 &&
+      "name" in error &&
+      (error.name === "NotFound" || error.name === "NoSuchKey")
     ) {
       return {
         exists: false,
@@ -362,7 +372,7 @@ export async function removeReviewedPhotoGraphR2PublishedObject(
   ) {
     throw new Error("Reviewed R2 provider identity changed. Refresh Media.");
   }
-  const s3 = client ?? r2Client();
+  const s3 = client ?? mediaR2Client();
   const current = await inspectPhotoGraphR2PublishedObject(key, s3);
   if (!current.exists) return { alreadyAbsent: true };
   if (reconcileOnly || current.fingerprint !== fingerprint) {
@@ -379,7 +389,7 @@ export async function removeReviewedPhotoGraphR2PublishedObject(
       }),
     );
   } catch {
-    // A lost DELETE acknowledgement can be reconciled only by a fresh 404.
+    // A lost DELETE acknowledgement requires a fresh named object-not-found 404.
     // A precondition failure must never trigger an unconditional retry.
   }
   if ((await inspectPhotoGraphR2PublishedObject(key, s3)).exists) {

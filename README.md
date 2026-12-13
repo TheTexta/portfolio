@@ -61,6 +61,8 @@ one verified-unused object version. Media fingerprints its R2 account/bucket/key
 ETag, last-modified time and size, rechecks identity, conditionally deletes with
 `IfMatch`, then verifies absence. Missing metadata protects the file; confirmed
 absence can reconcile a lost acknowledgement without another DELETE.
+Media requires a 404 named `NotFound` or `NoSuchKey`, not a generic 404 or missing
+bucket, and its dedicated R2 client disables automatic SDK retries.
 Fresh checks also protect catalogue, static fallback and unfinished-upload
 references. Staging, unknown files, repository assets and
 external embeds are excluded; on-demand transforms have no stored derivatives
