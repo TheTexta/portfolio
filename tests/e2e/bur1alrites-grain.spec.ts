@@ -237,13 +237,25 @@ test("click pulses a paused comparison with a firm edge, then returns to soft", 
 test("reduced-motion click uses a static enlarged brush instead of a wobble", async ({
   page,
 }, info) => {
+  await page.clock.install();
   const figure = await openDemo(page);
   const scene = figure.getByRole("button", { name: "Expand the clear area" });
+  await expect(scene).toBeInViewport();
+  await page.clock.pauseAt(
+    new Date((await page.evaluate(() => Date.now())) + 1000),
+  );
   await scene.press("Space");
+  await page.clock.runFor(48);
   await expect(scene).toHaveAttribute("data-pulse", "hold");
   await expect(scene).toHaveAttribute("data-reveal-scale", "2.4000");
   await expect(scene).toHaveAttribute("data-brush-hardness", "1.0000");
   await figure.screenshot({ path: info.outputPath("pulse-reduced.png") });
+  // The same brush must still be held immediately before the return boundary.
+  await page.clock.fastForward(PULSE_RETURN_SECONDS * 1000 - 96);
+  await expect(scene).toHaveAttribute("data-pulse", "hold");
+  await expect(scene).toHaveAttribute("data-reveal-scale", "2.4000");
+  await expect(scene).toHaveAttribute("data-brush-hardness", "1.0000");
+  await page.clock.runFor(96);
   await expect(scene).toHaveAttribute("data-pulse", "none");
   await expect(scene).toHaveAttribute("data-reveal-scale", "1.0000");
   await expect(scene).toHaveAttribute("data-brush-hardness", "0.0000");

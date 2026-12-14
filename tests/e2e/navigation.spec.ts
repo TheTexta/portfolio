@@ -292,8 +292,20 @@ test("touch navigation opens About and returns home", async ({
   const nav = page.getByRole("navigation", { name: "Site navigation" });
   await nav.getByRole("link", { name: "About", exact: true }).tap();
   await expectSection(page, "about");
-  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
-  await nav.getByRole("link", { name: "Dexter Young", exact: true }).tap();
+  // Reveal the non-sticky mobile header but keep a measurable scroll offset.
+  // A locator tap would scroll the partially visible link fully into view.
+  const home = nav.getByRole("link", { name: "Dexter Young", exact: true });
+  await page.evaluate(() => window.scrollTo({ top: 8, behavior: "instant" }));
+  await expect(home).toBeInViewport();
+  const point = await home.evaluate((link) => {
+    const box = link.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    return { x, y, hit: link.contains(document.elementFromPoint(x, y)) };
+  });
+  expect(point.hit).toBe(true);
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await page.touchscreen.tap(point.x, point.y);
   await expectHome(page);
 });
 

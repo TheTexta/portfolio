@@ -421,10 +421,12 @@ test("the contact hover sweep uses the panel's white in dark mode", async ({
 }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/#contact");
+  // Wait for the section's hydration effect before moving keyboard focus.
+  await expect(page.locator("#contact")).toBeFocused();
   const link = page.locator("#contact").getByRole("link", { name: /GitHub/ });
   const sweep = link.locator('span[aria-hidden="true"]').first();
   await expect(sweep).toHaveCSS("background-color", "rgb(235, 235, 235)");
-  await link.focus();
+  await page.keyboard.press("Tab");
   await expect(link).toBeFocused();
   await expect(sweep).toHaveCSS(
     "transform",
@@ -595,13 +597,18 @@ test("About keeps every write-up visible on mobile and bounds the desktop list",
 
 test("write-up synopses expand on hover, keyboard focus and touch without losing title links", async ({
   page,
+  request,
 }, info) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/#about");
+  await expect(page.locator("#about")).toBeFocused();
   const navigation = page.getByRole("navigation", {
     name: "Project write-ups",
   });
   const projects = projectCatalog.filter((project) => project.writeUpHref);
+  // Compile the destination on the disposable dev server before timing the
+  // real navigation. This request does not populate the page's router cache.
+  expect((await request.get(projects[0].writeUpHref!)).status()).toBe(200);
   const first = navigation.locator(`[data-write-up-id="${projects[0].id}"]`);
   const second = navigation.locator(`[data-write-up-id="${projects[1].id}"]`);
   const firstDisclosure = first.getByRole("button");

@@ -2827,8 +2827,12 @@ test.describe("bounded texture budget", () => {
             w: 1000,
             h: 1000,
             renderArea: 1000000,
-            x: 0,
-            y: 0,
+            // Keep the native viewport and overlap all 103 sprites, but
+            // spread their centres to bound software rasterization. Fitting
+            // 1650 units into 720px at 1x or 390px at 2x still requires
+            // > 375 physical pixels per photo before budget downscaling.
+            x: ((index % 11) - 5) * 65,
+            y: (Math.floor(index / 11) - 4.5) * 72,
             z: 0,
           })),
           links: [],
@@ -2892,6 +2896,11 @@ test.describe("bounded texture budget", () => {
     expect(
       uploads.every(({ width, height }) => width <= 349 && height <= 349),
     ).toBe(true);
+    expect(new Set(requests).size).toBe(103);
+    expect(requests).toHaveLength(103);
+    expect(
+      uploads.filter(({ width, height }) => width === 349 && height === 349),
+    ).toHaveLength(103);
     const count = requests.length;
     // Observe several real 500 ms budget scans; a static viewport must stay quiet.
     await page.waitForTimeout(1600);

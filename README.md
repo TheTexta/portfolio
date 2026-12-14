@@ -115,7 +115,8 @@ updated or ready-for-review pull requests. For missed pushes, dispatch `Checks`
 from the default branch with the original full 40-character commit SHA. Dates,
 validation and browser jobs check out that exact recovery revision and remove
 Git credentials before running project code. Only `dates` fetches full history.
-The recovery run is listed against the dispatch branch.
+GitHub lists the recovery run against the dispatch branch. All five recovery
+jobs use a `Recovery ` prefix so they cannot satisfy regular push or PR checks.
 Desktop and mobile each run the complete single-worker Playwright suite with a
 40-minute step limit. The comparison selector fixture exists only in the
 disposable browser-test copy; the public article uses the colour animation.

@@ -19,8 +19,15 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     const figure = page.getByRole("figure", {
       name: figureName,
     });
-    await figure.scrollIntoViewIfNeeded();
     const player = figure.locator("[data-animation-player]");
+    // Settle the surrounding article before crossing the autoplay threshold.
+    await page.evaluate(() => document.fonts.ready);
+    // Centre the entire capture, including the caption, so each screenshot
+    // leaves the photograph in the same viewport coordinates.
+    await figure.evaluate((node) =>
+      node.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
+    await expect(player).toBeInViewport({ ratio: 0.5 });
     const scene = figure.locator("[data-palette-scene]");
     const range = figure.getByRole("slider", {
       name: "Colour extraction timeline",

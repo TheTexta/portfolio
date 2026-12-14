@@ -30,7 +30,15 @@ export async function samplePlayback(figure: Locator) {
   let previous = 0;
   return async (time: number) => {
     if (previous) {
+      // A mobile screenshot can move the viewport while the clock is frozen.
+      // Cross the player's real visibility threshold while still paused so
+      // the observer has reactivated the timeline before the next frame.
+      await page.evaluate(() =>
+        window.scrollTo({ top: 0, behavior: "instant" }),
+      );
+      await expect(player).not.toBeInViewport();
       await centre();
+      await expect(player).toHaveAttribute("data-time", String(previous));
       await play.evaluate((button: HTMLButtonElement) => button.click());
       await expect(pause).toBeEnabled();
     }
