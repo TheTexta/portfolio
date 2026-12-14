@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { waitForProjectRail } from "./fixtures/project-rail";
 import {
   browserProjects,
   projectCatalog,
@@ -415,11 +416,16 @@ test("the contact hover sweep uses the panel's white in dark mode", async ({
 }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/#contact");
+  await waitForProjectRail(page);
+  await expect(page.locator("#contact")).toBeFocused();
   const link = page.locator("#contact").getByRole("link", { name: /GitHub/ });
   const sweep = link.locator('span[aria-hidden="true"]').first();
   await expect(sweep).toHaveCSS("background-color", "rgb(235, 235, 235)");
-  await link.focus();
+  // Motion's whileFocus uses :focus-visible. Tab from the section to its
+  // first link instead of relying on the browser's previous input modality.
+  await page.keyboard.press("Tab");
   await expect(link).toBeFocused();
+  expect(await link.evaluate((el) => el.matches(":focus-visible"))).toBe(true);
   await expect(sweep).toHaveCSS(
     "transform",
     /^(none|matrix\(1, 0, 0, 1, 0, 0\))$/,
@@ -430,6 +436,7 @@ test("About keeps every write-up visible on mobile and bounds the desktop list",
   page,
 }, info) => {
   await page.goto("/#about");
+  await waitForProjectRail(page);
   const about = page.getByRole("region", { name: "About", exact: true });
   await expect(about.getByRole("heading", { name: "About" })).toBeVisible();
   const introduction = about.locator("[data-about-introduction]");
@@ -570,8 +577,11 @@ test("About keeps every write-up visible on mobile and bounds the desktop list",
   await expect(lastRow.locator("p")).toHaveCSS("text-align", "left");
   await expect(lastRow).toHaveCSS("border-bottom-width", "0px");
   await expect(navigation.locator('[class*="mix-blend"]')).toHaveCount(0);
+  await expect(links.last()).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(new RegExp(`${projects.at(-1)!.writeUpHref}$`));
+  await expect(page).toHaveURL(new RegExp(`${projects.at(-1)!.writeUpHref}$`), {
+    timeout: 30_000, // First request can compile the article in the dev fixture.
+  });
 });
 
 test("write-up synopses expand on hover, keyboard focus and touch without losing title links", async ({
@@ -821,6 +831,7 @@ test("closing a later desktop project restores visible keyboard focus", async ({
   test.skip(info.project.name !== "desktop", "Desktop rail only");
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/");
+  await waitForProjectRail(page);
   const trigger = page.getByRole("button", {
     name: "Show nepobabiesruntheunderground in focus view",
     exact: true,
