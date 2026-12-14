@@ -250,8 +250,13 @@ test("reduced-motion click uses a static enlarged brush instead of a wobble", as
   await expect(scene).toHaveAttribute("data-reveal-scale", "2.4000");
   await expect(scene).toHaveAttribute("data-brush-hardness", "1.0000");
   await figure.screenshot({ path: info.outputPath("pulse-reduced.png") });
+  const halfHold = (PULSE_RETURN_SECONDS * 1000 - 96) / 2;
+  await page.clock.runFor(halfHold);
+  await expect(scene).toHaveAttribute("data-pulse", "hold");
+  await expect(scene).toHaveAttribute("data-reveal-scale", "2.4000");
+  await expect(scene).toHaveAttribute("data-brush-hardness", "1.0000");
   // The same brush must still be held immediately before the return boundary.
-  await page.clock.fastForward(PULSE_RETURN_SECONDS * 1000 - 96);
+  await page.clock.runFor(halfHold);
   await expect(scene).toHaveAttribute("data-pulse", "hold");
   await expect(scene).toHaveAttribute("data-reveal-scale", "2.4000");
   await expect(scene).toHaveAttribute("data-brush-hardness", "1.0000");

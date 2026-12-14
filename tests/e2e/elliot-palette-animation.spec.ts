@@ -74,12 +74,10 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       );
       expect(progress).toBeGreaterThan(0);
       expect(progress).toBeLessThan(1);
-      const cycle = async () =>
-        Number((await player.getAttribute("data-cycle")) ?? NaN);
-      const reset = await cycle();
+      const reset = Number((await player.getAttribute("data-cycle")) ?? NaN);
       expect(reset).toBeGreaterThanOrEqual(0);
       await advanceTo(8000);
-      expect(await cycle()).toBe(reset + 1);
+      await expect(player).toHaveAttribute("data-cycle", String(reset + 1));
       await expect(player).toHaveAttribute("data-time", "0");
       await page.clock.resume();
       await range.hover();

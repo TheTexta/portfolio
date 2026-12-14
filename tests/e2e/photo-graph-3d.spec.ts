@@ -2858,18 +2858,42 @@ test.describe("bounded texture budget", () => {
       if (request.url().includes("__photo-graph-test.svg"))
         requests.push(request.url());
     });
+    type Upload = { width: number; height: number; source?: string };
     await page.addInitScript(() => {
-      const uploads: { width: number; height: number }[] = [];
+      const uploads: Upload[] = [];
       Object.assign(window, { graphTextureUploads: uploads });
+      const sources = new WeakMap<HTMLCanvasElement, string>();
+      const draw = CanvasRenderingContext2D.prototype.drawImage;
+      CanvasRenderingContext2D.prototype.drawImage = function (
+        this: CanvasRenderingContext2D,
+        ...args: Parameters<typeof draw>
+      ) {
+        const image = args[0];
+        const source =
+          image instanceof HTMLImageElement
+            ? image.src
+            : image instanceof HTMLCanvasElement
+              ? sources.get(image)
+              : undefined;
+        const result = Reflect.apply(draw, this, args);
+        if (source) sources.set(this.canvas, source);
+        else sources.delete(this.canvas);
+        return result;
+      } as typeof draw;
       const original = WebGL2RenderingContext.prototype.texSubImage2D;
       WebGL2RenderingContext.prototype.texSubImage2D = function (
         this: WebGL2RenderingContext,
         ...args: Parameters<typeof original>
       ) {
         const image = args.at(-1);
+        const result = Reflect.apply(original, this, args);
         if (image instanceof HTMLCanvasElement)
-          uploads.push({ width: image.width, height: image.height });
-        return Reflect.apply(original, this, args);
+          uploads.push({
+            width: image.width,
+            height: image.height,
+            source: sources.get(image),
+          });
+        return result;
       } as typeof original;
     });
     await enable3D(page);
@@ -2880,7 +2904,7 @@ test.describe("bounded texture budget", () => {
     await page.waitForFunction(
       () => {
         const { graphTextureUploads } = window as unknown as {
-          graphTextureUploads: { width: number; height: number }[];
+          graphTextureUploads: Upload[];
         };
         return (
           graphTextureUploads.filter(
@@ -2895,7 +2919,7 @@ test.describe("bounded texture budget", () => {
       () =>
         (
           window as unknown as {
-            graphTextureUploads: { width: number; height: number }[];
+            graphTextureUploads: Upload[];
           }
         ).graphTextureUploads,
     );
@@ -2905,9 +2929,16 @@ test.describe("bounded texture budget", () => {
     ).toBe(true);
     expect(new Set(requests).size).toBe(103);
     expect(requests).toHaveLength(103);
-    expect(
-      uploads.filter(({ width, height }) => width === 349 && height === 349),
-    ).toHaveLength(103);
+    const budgetUploads = uploads.filter(
+      ({ width, height }) => width === 349 && height === 349,
+    );
+    expect(budgetUploads).toHaveLength(103);
+    const expected = Array.from(
+      { length: 103 },
+      (_, id) => new URL(`/__photo-graph-test.svg?id=${id}`, page.url()).href,
+    ).sort();
+    expect([...requests].sort()).toEqual(expected);
+    expect(budgetUploads.map(({ source }) => source).sort()).toEqual(expected);
     const count = requests.length;
     // Observe several real 500 ms budget scans; a static viewport must stay quiet.
     await page.waitForTimeout(1600);

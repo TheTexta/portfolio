@@ -116,13 +116,13 @@ export default function PrintDemo() {
     element.addEventListener("pointercancel", clearPointer, { signal });
 
     const resize = new ResizeObserver(refresh);
-    const intersection = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
+    const intersection = new IntersectionObserver((entries) => {
+      visible = entries.at(-1)?.isIntersecting ?? false;
       refresh();
     });
     const near = new IntersectionObserver(
-      async ([entry]) => {
-        if (!entry.isIntersecting || signal.aborted) return;
+      async (entries) => {
+        if (!entries.at(-1)?.isIntersecting || signal.aborted) return;
         near.disconnect();
         try {
           const { createPrint } = await import("./print-renderer");
@@ -159,7 +159,11 @@ export default function PrintDemo() {
           width={1344}
           height={672}
           src="/projects/anya-kasuri/write-up/marbling.webp"
-          alt="Anya Kasuri’s lettering reverses the colours of a scarlet, pink and violet print."
+          alt={
+            status === "ready"
+              ? `${treatments[mode].label}: scarlet, pink and violet print ${name ? "with Anya Kasuri’s lettering in reversed colours" : "without lettering"}.`
+              : "Anya Kasuri’s lettering reverses the colours of a scarlet, pink and violet print."
+          }
           className="size-full"
         />
         <canvas
