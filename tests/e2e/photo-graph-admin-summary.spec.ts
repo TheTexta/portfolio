@@ -379,6 +379,9 @@ test("sign-in admits one submission and retains credentials on rejection", async
   await expect(page.getByLabel("Password")).toHaveValue("wrong");
   await expect(form.getByRole("button", { name: "Sign in" })).toBeEnabled();
   expect(attempts).toBe(1);
+  await form.getByRole("button", { name: "Sign in" }).click();
+  await expect.poll(() => attempts).toBe(2);
+  await expect(form.getByRole("alert")).toHaveText("Try again");
 });
 
 test("Photos maintenance keeps only the requested action busy", async ({
@@ -568,6 +571,35 @@ test("view navigation, runtime settings and enlarged preview remain functional",
 
 test("saving a snapshot does not replace a newer preview", async ({ page }) => {
   const saved = structuredClone(graph);
+  // Only the newer model has a photograph, so a stale debounced preview
+  // is distinguishable from the selected value even after the save returns.
+  await page.route("**/api/admin/photo-graph/graph-preview?**", (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const photo = {
+      id: "10",
+      sourceUrl: "/preview.svg",
+      baseSize: 100,
+      aspectRatio: 1,
+      hasKnownAspectRatio: true,
+      layerNoise: 0,
+      w: 100,
+      h: 100,
+      renderArea: 10000,
+      x: 0,
+      y: 0,
+    };
+    const nodes = params.get("model") === "mean-lab-cie76" ? [photo] : [];
+    return route.fulfill({ json: { nodes, links: [] } });
+  });
+  await page.route("**/preview.svg", (route) =>
+    route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="gray"/></svg>',
+    }),
+  );
+  const preview = page.getByRole("region", {
+    name: "Interactive photograph graph",
+  });
   await page.route("**/api/admin/photo-graph/graph", (route) =>
     route.fulfill({ json: saved }),
   );
@@ -576,6 +608,10 @@ test("saving a snapshot does not replace a newer preview", async ({ page }) => {
   const lines = defaults.getByLabel("Show connecting lines");
   await page.goto("/admin");
   await model.selectOption("mean-oklab");
+  await expect(
+    page.getByText("Unsaved preview", { exact: true }),
+  ).toBeVisible();
+  await expect(preview.getByText("No photographs available")).toBeVisible();
   await defaults.locator("summary").click();
   await lines.uncheck();
   const requests: string[] = [];
@@ -608,13 +644,38 @@ test("saving a snapshot does not replace a newer preview", async ({ page }) => {
       }
     });
     await request;
-    if (edge) await model.selectOption("mean-lab-cie76");
-    else await lines.check();
+    if (edge) {
+      await model.selectOption("mean-lab-cie76");
+      // On mobile the controls scroll the graph out of view, pausing its renderer.
+      await preview.scrollIntoViewIfNeeded();
+      await expect(preview).toBeInViewport();
+      await expect(preview.locator("canvas").first()).toBeVisible();
+      await expect(preview.getByRole("status")).toHaveCount(0);
+      await expect(preview.getByRole("alert")).toHaveCount(0);
+    } else await lines.check();
+    const refreshed = edge
+      ? page.waitForResponse("**/api/admin/photo-graph/graph-preview?**")
+      : null;
     gate.resolve();
     await expect(button).toBeEnabled();
-    if (edge) await expect(model).toHaveValue("mean-lab-cie76");
-    else await expect(lines).toBeChecked();
+    if (refreshed) {
+      await expect(model).toHaveValue("mean-lab-cie76");
+      const params = new URL((await refreshed).url()).searchParams;
+      expect(params.get("model")).toBe("mean-lab-cie76");
+      await expect(preview.locator("canvas").first()).toBeVisible();
+      await expect(preview.getByRole("status")).toHaveCount(0);
+      await expect(preview.getByRole("alert")).toHaveCount(0);
+    } else await expect(lines).toBeChecked();
+    await row.getByRole("button", { name: "Reset", exact: true }).click();
+    if (edge) {
+      await expect(model).toHaveValue("mean-oklab");
+      await expect(preview.getByText("No photographs available")).toBeVisible();
+    } else await expect(lines).not.toBeChecked();
+    await expect(button).toBeDisabled();
   }
+  await expect(
+    page.getByText("Saved default view", { exact: true }),
+  ).toBeVisible();
   expect(requests).toEqual(["edge", "graph"]);
 });
 

@@ -261,6 +261,19 @@ test("failed refresh preserves read-only readings and authorization denial clear
     detail.getByRole("button", { name: "Review permanent deletion" }),
   ).toBeDisabled();
   await detail.getByRole("button", { name: "Close" }).click();
+  status = 200;
+  const recovered = page.waitForResponse("**/api/admin/photo-graph/cleanup");
+  await button.click();
+  const response = await recovered;
+  expect(response.request().method()).toBe("GET");
+  expect(response.status()).toBe(200);
+  await expect(button).toBeEnabled();
+  await expect(media.getByRole("alert")).toHaveCount(0);
+  const verified = await inspect(page);
+  await expect(
+    verified.getByRole("button", { name: "Review permanent deletion" }),
+  ).toBeEnabled();
+  await verified.getByRole("button", { name: "Close" }).click();
   status = 403;
   await media.getByRole("button", { name: "Refresh media" }).click();
   await expect(
