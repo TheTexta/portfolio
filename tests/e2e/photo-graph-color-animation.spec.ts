@@ -51,6 +51,8 @@ test("records the actual averaging and carried-result motion, not just settled s
       path: info.outputPath(`${field}-${target}.png`),
     });
   }
+  // A 40 ms resume must not leave an unrendered 8 ms tail.
+  await sample(6608 + 40);
 });
 
 for (const reducedMotion of ["no-preference", "reduce"] as const) {

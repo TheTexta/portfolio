@@ -167,10 +167,16 @@ test("the write-up theme switch changes the page and only persists on desktop", 
   page,
   isMobile,
 }) => {
-  await page.emulateMedia({ colorScheme: "light" });
+  // The server renders an unchecked input. Observe the hydrated control
+  // following the system preference before testing keyboard interaction.
+  await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/write-ups/bot-or-not");
   const nav = page.locator("main > header > nav");
   const theme = nav.getByRole("checkbox", { name: "Dark mode" });
+  await expect(theme).toBeChecked();
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(theme).not.toBeChecked();
+  await expect(page.locator("html")).toHaveCSS("color-scheme", "light");
   await theme.focus();
   await page.keyboard.press("Space");
   await expect(theme).toBeChecked();

@@ -40,48 +40,59 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     const photograph = figure.locator("img");
     const sourceBox = await photograph.boundingBox();
     if (reducedMotion === "no-preference") {
-      // Watch the live loop on animation frames. A slow locator round trip
-      // between stages can otherwise land in the next cycle.
-      const element = await player.elementHandle();
-      const frame = { polling: "raf", timeout: 5000 } as const;
-      await page.waitForFunction(
-        (node) => node?.getAttribute("data-stage") === "group",
-        element,
-        frame,
-      );
-      await page.waitForFunction(
-        (node) => node?.getAttribute("data-stage") === "palette",
-        element,
-        frame,
-      );
-      await page.waitForFunction(
-        (node) => {
-          const palette = node?.querySelector("[data-palette-scene]");
-          return (
-            node?.getAttribute("data-stage") === "palette" &&
-            palette?.getAttribute("data-palette-progress") === "1"
-          );
-        },
-        element,
-        frame,
-      );
-      await page.waitForFunction(
-        (node) => {
+      // Observe the live DOM in one browser task. Driver round trips between
+      // the settled palette and its 450 ms reset can miss the entire reset.
+      const loop = await player.evaluate(async (node) => {
+        const palette = node.querySelector("[data-palette-scene]");
+        const stage = () => node.getAttribute("data-stage");
+        const cycle = () => Number(node.getAttribute("data-cycle") ?? NaN);
+        function until(label: string, reached: () => boolean) {
+          return new Promise<void>((resolve, reject) => {
+            const deadline = performance.now() + 5000;
+            let frame = 0;
+            const fail = () => {
+              cancelAnimationFrame(frame);
+              reject(new Error(`Timed out at ${label}: ${stage()}`));
+            };
+            const timer = setTimeout(fail, 5000);
+            const observe = () => {
+              if (performance.now() > deadline) {
+                clearTimeout(timer);
+                fail();
+              } else if (reached()) {
+                clearTimeout(timer);
+                resolve();
+              } else {
+                frame = requestAnimationFrame(observe);
+              }
+            };
+            observe();
+          });
+        }
+        await until("group", () => stage() === "group");
+        await until("palette", () => stage() === "palette");
+        await until(
+          "settled palette",
+          () =>
+            stage() === "palette" &&
+            palette?.getAttribute("data-palette-progress") === "1",
+        );
+        await until("reset", () => {
           const progress = Number(
-            node?.getAttribute("data-transition-progress"),
+            node.getAttribute("data-transition-progress"),
           );
           return (
-            node?.getAttribute("data-resetting") === "true" &&
+            node.getAttribute("data-resetting") === "true" &&
             progress > 0 &&
             progress < 1
           );
-        },
-        element,
-        frame,
-      );
-      await expect
-        .poll(async () => Number(await player.getAttribute("data-cycle")))
-        .toBeGreaterThanOrEqual(1);
+        });
+        const reset = cycle();
+        await until("next cycle", () => cycle() > reset);
+        return { reset, next: cycle() };
+      });
+      expect(loop.reset).toBeGreaterThanOrEqual(0);
+      expect(loop.next).toBeGreaterThan(loop.reset);
       await range.hover();
       await figure.getByRole("button", { name: "Pause animation" }).click();
     }

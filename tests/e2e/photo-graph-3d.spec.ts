@@ -2814,6 +2814,7 @@ test.describe("bounded texture budget", () => {
     context,
     page,
   }) => {
+    test.setTimeout(100_000);
     await context.route("**/api/photo-graph/graph", (route) =>
       route.fulfill({
         json: {
@@ -2872,9 +2873,8 @@ test.describe("bounded texture budget", () => {
       } as typeof original;
     });
     await enable3D(page);
-    // Retina DPR plus 103 overlapping sprites is expensive in software
-    // WebGL. Let the bounded upload queue finish; keep the budget and no-refetch
-    // assertions below just as strict once all photographs have reached the GPU.
+    // Hosted software WebGL can take 40s just to reach the last batch of
+    // overlapping sprites. Wait for all uploads before measuring refetches.
     // Sample in Chromium: tracing repeated driver round trips can delay the
     // final sample past the deadline even after upload 103 has completed.
     await page.waitForFunction(
@@ -2882,7 +2882,7 @@ test.describe("bounded texture budget", () => {
         (window as unknown as { graphTextureUploads: unknown[] })
           .graphTextureUploads.length >= 103,
       undefined,
-      { timeout: 40_000, polling: 100 },
+      { timeout: 75_000, polling: 100 },
     );
     const uploads = await page.evaluate(
       () =>

@@ -43,8 +43,11 @@ export async function samplePlayback(figure: Locator) {
 
   let previous = 0;
   return async (time: number) => {
+    const gap = time - previous;
+    // The installed clock schedules animation frames every 16 ms. Both
+    // advances must reach a frame when we check the first 32 ms separately.
+    expect(gap).toBeGreaterThanOrEqual(16);
     if (previous) {
-      expect(time).toBeGreaterThan(previous);
       // A mobile screenshot can move the viewport while the clock is frozen.
       // Cross the player's real visibility threshold while still paused so
       // the observer has reactivated the timeline before the next frame.
@@ -54,12 +57,13 @@ export async function samplePlayback(figure: Locator) {
       await expect(player).toHaveAttribute("data-time", String(previous));
       await play.evaluate((button: HTMLButtonElement) => button.click());
       await expect(pause).toBeEnabled();
-      const firstFrame = Math.min(32, time - previous);
-      await page.clock.fastForward(firstFrame);
-      previous += firstFrame;
-      await expect(player).toHaveAttribute("data-time", String(previous));
+      if (gap >= 32 + 16) {
+        await page.clock.fastForward(32);
+        previous += 32;
+        await expect(player).toHaveAttribute("data-time", String(previous));
+      }
     }
-    if (time > previous) await page.clock.fastForward(time - previous);
+    await page.clock.fastForward(time - previous);
     previous = time;
     await expect(player).toHaveAttribute("data-time", String(time));
     await expect(player).toHaveAttribute("data-resetting", "false");
