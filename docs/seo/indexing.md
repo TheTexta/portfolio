@@ -102,6 +102,13 @@ content retains its date. Builds, shallow clones and Git-free uploads use the
 prepared file directly. Incomplete history blocks fresh preparation; restore
 full history rather than inferring a creation date.
 
+The Anya Kasuri article postdates the checkpoint. Only `anyaKasuri` may be
+absent from a historical registry. Checkpoint dates must exactly match the
+registry at that SHA. Older targets omit the article; the first tree registering
+it supplies its initial UTC estimate, including the pending index during commit.
+A registered article missing its route or MDX, or a later disappearance, stops
+preparation. Do not backfill an earlier publication date.
+
 The comparison follows page imports, MDX, example data and assets, visible
 component copy, catalogue fields, links and metadata. Shared site JSON-LD is
 emitted on every page. Navigation boilerplate and other projects inside

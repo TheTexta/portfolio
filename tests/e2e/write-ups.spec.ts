@@ -3,6 +3,11 @@ import { expect, test } from "@playwright/test";
 test.beforeEach(async ({ context }) => {
   await context.route("https://**/*", (route) => {
     const url = new URL(route.request().url());
+    if (url.origin === "https://anya-portfolio-liard.vercel.app")
+      return route.fulfill({
+        contentType: "text/html",
+        body: "<h1>Anya Kasuri</h1>",
+      });
     if (!["elliotmairet.com", "bur1alrites.vercel.app"].includes(url.hostname))
       return route.abort();
     if (url.hostname === "bur1alrites.vercel.app") {
@@ -59,6 +64,7 @@ test.beforeEach(async ({ context }) => {
 const writeUps = [
   { path: "/write-ups/elliot-mairet", title: "Elliot Mairet", figures: 2 },
   { path: "/write-ups/bur1alrites", title: "bur1alrites", figures: 4 },
+  { path: "/write-ups/anya-kasuri", title: "Anya Kasuri", figures: 0 },
 ];
 
 for (const { path, title, figures } of writeUps) {
@@ -111,7 +117,7 @@ for (const { path, title, figures } of writeUps) {
       "no-referrer",
     );
     const staticFigures = article.locator(
-      'figure:not(:has([data-animation-player]), [data-grain-demo], [aria-label="Homepage evolution"])',
+      'figure:not(:has([data-animation-player]), [data-grain-demo], [data-anya-film-pair], [data-anya-print], [aria-label="Homepage evolution"])',
     );
     await expect(staticFigures).toHaveCount(figures);
     await expect(article.locator("figcaption p")).toHaveCount(0);

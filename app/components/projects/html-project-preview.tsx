@@ -13,6 +13,7 @@ type HtmlProjectPreviewProps = {
   desktopPreviewScale?: number;
   mobilePreviewScale?: number;
   interaction?: "launch" | "native";
+  clipScrollbars?: boolean;
   allowPointerLock?: boolean;
   onPreviewReady?: () => void;
   allowAutoplay?: boolean;
@@ -46,6 +47,7 @@ export default function HtmlProjectPreview({
   desktopPreviewScale = 1,
   mobilePreviewScale = 1,
   interaction = "launch",
+  clipScrollbars = true,
   allowPointerLock = false,
   onPreviewReady,
   allowAutoplay = false,
@@ -68,7 +70,12 @@ export default function HtmlProjectPreview({
   );
   const previewScale = isCompact ? mobilePreviewScale : desktopPreviewScale;
   const previewSize = isMeasured
-    ? getPreviewFrameSize(shellSize.width, shellSize.height, previewScale)
+    ? getPreviewFrameSize(
+        shellSize.width,
+        shellSize.height,
+        previewScale,
+        clipScrollbars,
+      )
     : { width: 0, height: 0 };
 
   return (

@@ -29,6 +29,7 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
       "/write-ups/photo-graph",
       "/write-ups/elliot-mairet",
       "/write-ups/bur1alrites",
+      "/write-ups/anya-kasuri",
       "/write-ups/grailed-plus",
       "/write-ups/tvm-discord-bot",
       "/write-ups/bot-or-not",

@@ -5,6 +5,7 @@ const flagships = [
   "tvm-discord-bot",
   "photo-graph",
   "elliot-mairet",
+  "anya-kasuri",
 ];
 
 test.beforeEach(async ({ context }) => {

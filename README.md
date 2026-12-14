@@ -6,7 +6,7 @@ photography, design and creative-technology projects.
 ## Features
 
 - Interactive project browser with embedded previews and shared project metadata.
-- Seven MDX engineering write-ups, with version-scoped evidence and local
+- Eight MDX engineering write-ups, with version-scoped evidence and local
   interactive examples.
 - Photo Graph: colour-based photograph browsing in 3D with a 2D fallback,
   keyboard browsing, and authenticated administration with recoverable uploads

@@ -4,7 +4,7 @@ import { contentReader, pages, type Page } from "./page-content.mjs";
 
 export type Publication = {
   sha: string;
-  dates: Record<Page, string>;
+  dates: Record<Exclude<Page, "anyaKasuri">, string> & { anyaKasuri?: string };
   overrides: {
     page: Page;
     sha: string;
@@ -37,12 +37,6 @@ export function scan(
       maxBuffer: 16 * 1024 * 1024,
     });
   const { sha, dates, overrides } = published;
-  assert.deepEqual(
-    Object.keys(dates).sort(),
-    pages.toSorted(),
-    "Review published pages",
-  );
-  pages.forEach((key) => checkDate(dates[key]));
   assert(/^[0-9a-f]{40}$/.test(sha));
   assert.equal(
     git("rev-parse", "--show-prefix").trim(),
@@ -124,8 +118,14 @@ export function scan(
     return read(files);
   }
   const original = snapshot(sha);
+  assert.deepEqual(
+    Object.keys(dates).sort(),
+    pages.filter((_, i) => original[i] !== null).sort(),
+    "Review published pages",
+  );
+  Object.values(dates).forEach(checkDate);
   let previous = original;
-  const rows = pages.map((page) => ({
+  const candidates = pages.map((page) => ({
     page,
     previous: dates[page],
     proposed: dates[page],
@@ -140,10 +140,21 @@ export function scan(
     history.push([candidate.pending.tree, candidate.pending.time]);
   for (const [id, time] of [[sha, "0"], ...history]) {
     const current = id === sha ? original : snapshot(id);
-    rows.forEach((row, i) => {
+    candidates.forEach((row, i) => {
       const item = decisions.get(`${row.page}:${id}`);
-      const changed = sections.filter((k) => current[i][k] !== previous[i][k]);
-      const ambiguous = current[i].review !== previous[i].review;
+      const page = current[i];
+      const prior = previous[i];
+      const baseline = original[i];
+      if (!page) {
+        assert(!prior && !item, `Missing page: ${row.page} at ${id}`);
+        return;
+      }
+      assert(
+        prior || item?.action !== "exclude",
+        `Cannot exclude introduction of ${row.page}`,
+      );
+      const changed = sections.filter((k) => page[k] !== prior?.[k]);
+      const ambiguous = page.review !== prior?.review;
       if (item)
         row.notes.push(
           `${id.slice(0, 8)} ${item.action} ${item.date ?? ""} ${item.reason}`,
@@ -154,7 +165,8 @@ export function scan(
           row.notes.push(`${id.slice(0, 8)} review component logic`);
         return;
       }
-      const reverted = sections.every((k) => current[i][k] === original[i][k]);
+      const reverted =
+        baseline && sections.every((k) => page[k] === baseline[k]);
       if (!item && reverted) {
         row.proposed = dates[row.page];
         row.commit = sha;
@@ -164,11 +176,14 @@ export function scan(
           item?.date ??
           new Date(Number(time) * 1000).toISOString().slice(0, 10);
         row.commit = id;
-        row.reason = item?.reason ?? changed.join(", ");
+        row.reason =
+          item?.reason ?? (prior ? changed.join(", ") : "first appearance");
       }
     });
     previous = current;
   }
+  const rows = candidates.filter((_, i) => previous[i] !== null);
+  for (const row of rows) checkDate(row.proposed);
   const manifest = Object.fromEntries(
     rows.map((row) => [row.page, row.proposed]),
   );

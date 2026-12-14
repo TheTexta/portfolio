@@ -5,7 +5,7 @@
 `app/components/projects/project-catalog.ts` and `project-routes.ts` centralize
 project identity, links and ordering. Entries with `showInBrowser: false` remain
 in About's write-up list, metadata and sitemap, but not cards, focus hashes or
-previous/next preview navigation. Discord Shoot Manager, Bot or Not and the
+previous/next preview navigation. Discord Shoot Manager, Anya Kasuri, Bot or Not and the
 portfolio-design article use this path.
 
 `use-project-browser-navigation.ts` owns hashes/history, view-transition
@@ -55,7 +55,7 @@ from overwriting the section destination.
 
 Write-up **Index** links return to the list; **Back to projects** returns to that
 article's project, or About for write-up-only entries. Closing previous/next links
-cycle through all seven articles in catalogue order, skipping entries without an
+cycle through all eight articles in catalogue order, skipping entries without an
 article. Standalone experiences return to their article/product page.
 Grailed Plus install links retain the product page in history and reset their
 busy state after browser-cache restoration; tracking remains separate.
@@ -176,7 +176,8 @@ left, 44px open action on the right. `ProjectPreview` accepts
 `showControls={false}`; project-browser previews omit the strip by default and
 retain launch actions in project details. Native article interaction is preserved.
 HTML frames draw an unscaled 24px gutter beyond clipped right/bottom edges to hide
-scrollbars without disabling wheel, touch or keyboard scrolling. Grailed Plus's
+scrollbars without disabling wheel, touch or keyboard scrolling. Anya's native
+preview uses the exact frame size so the right-aligned Contact link fits. Grailed Plus's
 hero retains its fixed 1280px viewport; canvas and narrow-screen static launch
 panels are separate.
 

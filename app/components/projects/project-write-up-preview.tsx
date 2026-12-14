@@ -51,6 +51,8 @@ export default function WriteUpProjectPreview({
               project.previewScale ?? (isBur1alrites ? 0.8 : 1)
             }
             mobilePreviewScale={project.previewScale}
+            // The extra 24px would crop Anya’s right-aligned Contact link.
+            clipScrollbars={projectId !== "anya-kasuri"}
             allowPointerLock={isBur1alrites}
             allowAutoplay={isBur1alrites}
             interaction="native"

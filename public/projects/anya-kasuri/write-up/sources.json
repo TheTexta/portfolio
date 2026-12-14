@@ -1,0 +1,38 @@
+{
+  "repository": "https://github.com/TheTexta/anya-portfolio",
+  "revision": "176984d9e9cfba0ad55a26ae1b87cf7883a22ad2",
+  "component": "src/components/FoldedStripes.astro",
+  "speedRevision": "eeb95a748a6cd90a3e8d9334fbf9ad18c2c7a645",
+  "source": "GLSL and SVG extracted directly from the pinned Git blobs. Both WebPs are controlled WebGL2 shader renders made locally in Chromium, encoded with Sharp at quality 95.",
+  "comparison": "Fixed composition, current lettering on both treatments, no scroll or name sweep. The 1× marbling isolates speed; it is not a historical capture. The live site varies the composition.",
+  "render": {
+    "time": 2.8,
+    "seed": [-0.62, 0.23, 0.63, -0.2],
+    "stripeSeed": [0, 0, 0, 0],
+    "mask": [1640, 292],
+    "headingWidth": 0.835,
+    "visibleArea": [1, 0.2841666666666667]
+  },
+  "files": {
+    "folded-stripes.frag": {
+      "path": "src/components/folded-stripes.frag",
+      "bytes": 9624,
+      "sha256": "06a3ba440fad38ccfcc588aeebd8d706381ccd2ad01339312278d3174d460f12"
+    },
+    "portfolio-wordmark.svg": {
+      "path": "src/assets/portfolio-wordmark.svg",
+      "bytes": 16092,
+      "sha256": "7ab97a8a52cf6b3fb74b59dbf09dde8e1b885efbf3812ee1d8597c4d8738f4c5"
+    },
+    "marbling.webp": {
+      "crop": [0, 0, 1344, 672],
+      "bytes": 212144,
+      "sha256": "6148b3651615e5e42f30c794b0127226f4238415cdc15545e1651f2173f061a3"
+    },
+    "cover.webp": {
+      "crop": [0, 36, 1344, 600],
+      "bytes": 186788,
+      "sha256": "99c9945d54870018361d419db31f6a4706cab6fdba95b051f706d91ba49bfe1a"
+    }
+  }
+}

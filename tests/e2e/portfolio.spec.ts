@@ -507,8 +507,9 @@ test("About keeps every write-up visible on mobile and bounds the desktop list",
     expect(list!.height).toBe(540);
   } else {
     expect(list!.y - paragraph!.y - paragraph!.height).toBeCloseTo(32, 0);
-    expect(list!.height).toBe(390);
-    await expect(navigation).toHaveCSS("height", "342px");
+    const height = 48 * projects.length + (projects.length - 1);
+    expect(list!.height).toBe(height + 2 * 24);
+    await expect(navigation).toHaveCSS("height", `${height}px`);
     const listBounds = (await navigation.boundingBox())!;
     const contactHeading = (await page
       .getByRole("heading", { name: "Contact", exact: true })

@@ -65,6 +65,7 @@ const PROJECT_PREVIEW_RENDERERS: Record<ProjectId, ProjectPreviewRenderer> = {
   ),
   "tvm-discord-bot": () => <StaticProjectPreview projectId="tvm-discord-bot" />,
   "bot-or-not": () => <StaticProjectPreview projectId="bot-or-not" />,
+  "anya-kasuri": () => <StaticProjectPreview projectId="anya-kasuri" />,
   bur1alrites: ({ onPreviewReady }) => (
     <HtmlProjectPreview
       onPreviewReady={onPreviewReady}

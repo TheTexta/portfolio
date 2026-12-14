@@ -12,7 +12,7 @@ test("write-up-only projects stay out of cards and the opening follows owner cop
   page,
 }) => {
   await page.goto("/");
-  for (const id of ["tvm-discord-bot", "bot-or-not"]) {
+  for (const id of ["tvm-discord-bot", "anya-kasuri", "bot-or-not"]) {
     await expect(page.locator(`[data-project-id="${id}"]`)).toHaveCount(0);
     await expect(page.locator(`#about a[href="/write-ups/${id}"]`)).toHaveCount(
       1,

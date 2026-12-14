@@ -1,6 +1,6 @@
 # Project write-ups
 
-Scope: all seven `/write-ups/<project>` articles and the shared
+Scope: all eight `/write-ups/<project>` articles and the shared
 `app/components/projects/project-write-up.tsx` shell. Visitor mode: Read.
 
 Article prose lives in each project's `write-up.mdx`. The route entry
@@ -13,7 +13,7 @@ closing navigation; the portfolio layout retains the site navbar.
 
 Edit `app/write-ups/<project>/write-up.mdx`; `app/(portfolio)/write-ups/<project>/page.tsx` owns the
 shared shell, metadata and data passed through `props`. Current routes cover
-Photo Graph, Elliot Mairêt, bur1alrites, Grailed Plus, TVM Discord Bot (displayed
+Photo Graph, Elliot Mairêt, bur1alrites, Anya Kasuri, Grailed Plus, TVM Discord Bot (displayed
 as Discord Shoot Manager), Bot or Not, and portfolio design.
 
 Use one `#` title followed by `##`/`###` sections. Contents links and shareable
@@ -146,7 +146,7 @@ and provenance beside every shipping raster; no root design-system rewrite.
 
 ## Desktop contents navigation
 
-All seven articles have a LessWrong-style left contents rail at viewport widths
+All eight articles have a LessWrong-style left contents rail at viewport widths
 of 1024px and above. Its width adapts to the existing margin, leaving the centred 672px
 reading column, figures and previews unchanged. Below that breakpoint the rail
 is hidden, including from keyboard and screen-reader navigation; there is no
@@ -338,6 +338,14 @@ Only that iframe permits autoplay and pointer-lock for the projector room's
 mouse-look and WASD controls. These permissions do not extend to overview or
 Elliot previews; top-level navigation remains blocked.
 
+Anya Kasuri uses an unscaled native preview after the introduction. The film
+diagram divides the row by sample aspect ratios and stacks portraits. The print
+comparison loads its own local WebGL2 renderer near the viewport, retaining a
+still if rendering fails. Both marbling speeds share a clock and fixed composition.
+Reduced motion starts paused. The diagram and print poster render without scripts.
+See `public/projects/anya-kasuri/write-up/sources.json` for the pinned shader,
+lettering and controlled renders.
+
 ## Implemented system check
 
 The article reuses the existing canvas/ink/muted tokens, Red Hat Text body and
@@ -371,7 +379,7 @@ motion also sets decorative line/image transitions to zero duration.
 
 ## Shared frame typography and current content
 
-The homepage name, all seven article titles and the live frame example share
+The homepage name, all eight article titles and the live frame example share
 `BORDER_CONTAINER_TEXT_SCALE_CLASS`: 36px below 640px, 60px from 640px, and 96px
 from 1024px. The shared article title uses the reference's 0.7705 line-height,
 −0.04586em tracking, 20px vertical/16px horizontal text padding, 48px outer vertical padding and a
