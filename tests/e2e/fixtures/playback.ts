@@ -28,9 +28,20 @@ export async function samplePlayback(figure: Locator) {
   let previous = 0;
   return async (time: number) => {
     if (previous) {
+      // Capturing a figure taller than the mobile viewport can queue multiple
+      // intersection changes. Give the paused player a distinct exit and
+      // re-entry before resuming, even if it already looks centred.
+      await player.evaluate((element) => {
+        const { bottom } = element.getBoundingClientRect();
+        window.scrollBy({ top: bottom + 1, behavior: "instant" });
+      });
+      await expect(player).not.toBeInViewport();
       await centre();
       await play.evaluate((button: HTMLButtonElement) => button.click());
       await expect(pause).toBeEnabled();
+      await page.clock.fastForward(32);
+      previous += 32;
+      await expect(player).toHaveAttribute("data-time", String(previous));
     }
     await page.clock.fastForward(time - previous);
     previous = time;
