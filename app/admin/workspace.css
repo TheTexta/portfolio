@@ -1,3 +1,19 @@
+/* Overscroll exposes the document. Its inline color-scheme belongs to the
+   public site, so use the editor's preference directly for the canvas. */
+:is(html, body):has(.dy-admin:not([data-cms-inline])) {
+  background-color: #fff;
+}
+:is(html, body):has(.dy-admin[data-cms-theme="dark"]:not([data-cms-inline])) {
+  background-color: #000;
+}
+@media (prefers-color-scheme: dark) {
+  :is(html, body):has(
+    .dy-admin:not([data-cms-inline], [data-cms-theme="light"])
+  ) {
+    background-color: #000;
+  }
+}
+
 .cms.dy-admin {
   --cms-rule: var(--cms-ink);
   --color-canvas: var(--cms-canvas);
