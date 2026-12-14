@@ -194,6 +194,16 @@ it("requires a matching published registry and restores the verified date on rev
   expect(proposed).toThrow(/page mapping/);
 });
 
+it("dates the homepage alone when the carousel artwork changes", () => {
+  const { write, commit, proposed } = fixture();
+  write("public/projects/posters/anya-kasuri.webp", "new print");
+  commit("2026-12-16T00:00:00Z");
+  expect(proposed()).toEqual({
+    ...dates,
+    portfolio: "2026-12-16",
+  });
+});
+
 it("covers exactly the registry and actual MDX project destinations", () => {
   expect(Object.keys(articleLinks).sort()).toEqual(
     Object.keys(PUBLIC_PAGES).sort(),

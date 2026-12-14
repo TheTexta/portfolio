@@ -26,7 +26,9 @@ test("About synopsis and native preview respect the article return path", async 
     await page.getByRole("button", { name: "Show Anya Kasuri synopsis" }).tap();
   else await link.focus();
   await expect(
-    page.getByText(/A film and media portfolio that lets Anya/),
+    page
+      .locator("#about")
+      .getByText(/A film and media portfolio that lets Anya/),
   ).toBeVisible();
   if (isMobile) await link.tap();
   else await link.press("Enter");
@@ -53,7 +55,21 @@ test("About synopsis and native preview respect the article return path", async 
     page.getByRole("link", { name: "Index", exact: true }),
   ).toHaveAttribute("href", "/#projects");
   await page.getByRole("link", { name: "Back to projects" }).click();
-  await expect(page).toHaveURL("/#about");
+  await expect(page).toHaveURL("/#project-anya-kasuri");
+  const focus = page.getByRole("region", { name: "Anya Kasuri focus view" });
+  const preview = focus.locator(".project-focus-preview--current");
+  await expect(preview.locator("iframe")).toHaveAttribute("src", `${origin}/`);
+  await expect(preview.locator(".project-preview-poster")).toHaveAttribute(
+    "data-ready",
+    "true",
+  );
+  await expect(focus.getByRole("link", { name: "write up" })).toHaveAttribute(
+    "href",
+    path,
+  );
+  await expect(
+    focus.getByRole("link", { name: "Launch experience" }),
+  ).toHaveAttribute("href", `${origin}/`);
 });
 
 test("sample frames share height, stack centrally and restore without drift", async ({

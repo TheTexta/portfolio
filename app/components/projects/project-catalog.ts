@@ -44,6 +44,8 @@ export type ProjectDefinition = {
   liveHref?: string;
   sourceHref?: string;
   posterSrc: string;
+  /** Optional carousel artwork when the article cover uses a different crop. */
+  previewPosterSrc?: string;
   posterAlt: string;
   posterWidth: number;
   posterHeight: number;
@@ -194,13 +196,12 @@ const projectCatalogDefinition = [
     liveHref: PROJECT_ROUTES.anyaKasuriLive,
     sourceHref: PROJECT_ROUTES.anyaKasuriGithub,
     posterSrc: "/projects/anya-kasuri/write-up/cover.webp",
+    previewPosterSrc: "/projects/posters/anya-kasuri.webp",
     posterWidth: 1344,
     posterHeight: 600,
-    posterAspectRatio: 1344 / 600,
-    posterAlt:
-      "Anya Kasuri’s name in violet and pink across a scarlet marbled print.",
+    posterAspectRatio: 16 / 9,
+    posterAlt: "Anya Kasuri’s name across a scarlet and violet marbled print.",
     previewKind: "html",
-    showInBrowser: false,
     role: "Design and development",
     date: "2026",
     status: "Live",

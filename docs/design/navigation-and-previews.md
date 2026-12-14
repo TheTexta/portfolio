@@ -5,7 +5,7 @@
 `app/components/projects/project-catalog.ts` and `project-routes.ts` centralize
 project identity, links and ordering. Entries with `showInBrowser: false` remain
 in About's write-up list, metadata and sitemap, but not cards, focus hashes or
-previous/next preview navigation. Discord Shoot Manager, Anya Kasuri, Bot or Not and the
+previous/next preview navigation. Discord Shoot Manager, Bot or Not and the
 portfolio-design article use this path.
 
 `use-project-browser-navigation.ts` owns hashes/history, view-transition
@@ -142,7 +142,7 @@ Photo Graph stays interactive inside its overview: drag/zoom/select without
 leaving the page. **Launch experience** opens the full gallery. It is exempt from
 other overview previews' click-to-open behavior.
 
-Grailed Plus and three separately hosted sites use HTML previews. In overview
+Grailed Plus and four separately hosted sites use HTML previews. In overview
 mode, reported clicked links navigate the top-level page while wheel/touch
 scrolling stays inside the frame. Grailed Plus links can be read on the same
 origin. External sites send URLs via a `dextery-preview-navigation` `postMessage`;
@@ -176,8 +176,11 @@ left, 44px open action on the right. `ProjectPreview` accepts
 `showControls={false}`; project-browser previews omit the strip by default and
 retain launch actions in project details. Native article interaction is preserved.
 HTML frames draw an unscaled 24px gutter beyond clipped right/bottom edges to hide
-scrollbars without disabling wheel, touch or keyboard scrolling. Anya's native
-preview uses the exact frame size so the right-aligned Contact link fits. Grailed Plus's
+scrollbars without disabling wheel, touch or keyboard scrolling. Anya's carousel
+and article previews use the exact frame size so the right-aligned Contact link fits.
+Her desktop and mobile cards and focus loading frame share a 16:9 `previewPosterSrc`
+render of her wordmark on marbled ink with the glint confined to the upper left.
+The article retains its wide cover. Grailed Plus's
 hero retains its fixed 1280px viewport; canvas and narrow-screen static launch
 panels are separate.
 

@@ -17,7 +17,7 @@ import {
 } from "@/app/write-ups/anya-kasuri/_components/demo-model";
 import sources from "@/public/projects/anya-kasuri/write-up/sources.json";
 
-it("groups the client articles without adding a browser project", () => {
+it("places Anya after bur1alrites in both the carousel and article list", () => {
   const ids = projectCatalog.filter((p) => p.writeUpHref).map((p) => p.id);
   expect(ids).toHaveLength(8);
   expect(new Set(ids).size).toBe(8);
@@ -32,6 +32,7 @@ it("groups the client articles without adding a browser project", () => {
     "photo-graph",
     "elliotmairet",
     "bur1alrites",
+    "anya-kasuri",
     "nepobabiesruntheunderground",
   ]);
   const project = getProject("anya-kasuri");
@@ -41,7 +42,7 @@ it("groups the client articles without adding a browser project", () => {
     sourceHref: "https://github.com/TheTexta/anya-portfolio",
     writeUpHref: "/write-ups/anya-kasuri",
   });
-  expect(getProjectReturnHref(project)).toBe("/#about");
+  expect(getProjectReturnHref(project)).toBe("/#project-anya-kasuri");
 });
 
 it("retains the authored header, evidence and demonstration placement", () => {

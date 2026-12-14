@@ -120,7 +120,7 @@ function ProjectCard({
           }}
         >
           <Image
-            src={project.posterSrc}
+            src={project.previewPosterSrc ?? project.posterSrc}
             alt={project.posterAlt}
             fill
             sizes={
@@ -329,7 +329,7 @@ function MobileProjectTable({
                       }}
                     >
                       <Image
-                        src={project.posterSrc}
+                        src={project.previewPosterSrc ?? project.posterSrc}
                         alt={project.posterAlt}
                         fill
                         sizes="calc(100vw - 2rem)"
@@ -565,7 +565,7 @@ function FocusPreviewContent({
       ) : null}
       {position !== "hidden" && (
         <Image
-          src={project.posterSrc}
+          src={project.previewPosterSrc ?? project.posterSrc}
           alt=""
           fill
           loading="eager"

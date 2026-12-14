@@ -212,7 +212,11 @@ function metadata(read: (file: string) => string) {
         ]),
         resolve(entry.experienceHref ?? entry.liveHref),
       );
-    return { card, poster: resolve(entry.posterSrc) };
+    return {
+      card,
+      poster: resolve(entry.posterSrc),
+      previewPoster: resolve(entry.previewPosterSrc),
+    };
   });
   // RootLayout emits site JSON-LD on every canonical page.
   const profile = fields(binding(site, "SITE_PROFILE"));
@@ -265,9 +269,12 @@ function metadata(read: (file: string) => string) {
         : [];
       return {
         route,
-        posters: (home ? cards.map((card) => card.poster) : [poster[0]]).map(
-          String,
-        ),
+        posters: (home
+          ? cards.flatMap(({ poster, previewPoster }) =>
+              previewPoster ? [poster, previewPoster] : [poster],
+            )
+          : [poster[0]]
+        ).map(String),
         catalogue: hash([
           poster,
           home ? cards : pick(project, ["title", "summary"]),
