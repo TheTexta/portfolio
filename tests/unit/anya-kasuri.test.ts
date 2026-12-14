@@ -110,6 +110,12 @@ it("maps the centred mask to a bounded drawing buffer", () => {
 });
 
 it("matches all four local assets to their provenance", async () => {
+  expect(Object.keys(sources.files).sort()).toEqual([
+    "cover.webp",
+    "folded-stripes.frag",
+    "marbling.webp",
+    "portfolio-wordmark.svg",
+  ]);
   for (const [name, file] of Object.entries(sources.files)) {
     const bytes = readFileSync(`public/projects/anya-kasuri/write-up/${name}`);
     expect(bytes.length).toBe(file.bytes);
