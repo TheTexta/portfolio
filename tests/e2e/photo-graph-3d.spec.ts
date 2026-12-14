@@ -2878,9 +2878,16 @@ test.describe("bounded texture budget", () => {
     // Sample in Chromium: tracing repeated driver round trips can delay the
     // final sample past the deadline even after upload 103 has completed.
     await page.waitForFunction(
-      () =>
-        (window as unknown as { graphTextureUploads: unknown[] })
-          .graphTextureUploads.length >= 103,
+      () => {
+        const { graphTextureUploads } = window as unknown as {
+          graphTextureUploads: { width: number; height: number }[];
+        };
+        return (
+          graphTextureUploads.filter(
+            ({ width, height }) => width === 349 && height === 349,
+          ).length >= 103
+        );
+      },
       undefined,
       { timeout: 75_000, polling: 100 },
     );

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { waitForProjectRail } from "./fixtures/project-rail";
 import {
   browserProjects,
   projectCatalog,
@@ -427,13 +428,16 @@ test("the contact hover sweep uses the panel's white in dark mode", async ({
 }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/#contact");
-  // Wait for the section's hydration effect before moving keyboard focus.
+  await waitForProjectRail(page);
   await expect(page.locator("#contact")).toBeFocused();
   const link = page.locator("#contact").getByRole("link", { name: /GitHub/ });
   const sweep = link.locator('span[aria-hidden="true"]').first();
   await expect(sweep).toHaveCSS("background-color", "rgb(235, 235, 235)");
+  // Motion's whileFocus uses :focus-visible. Tab from the section to its
+  // first link instead of relying on the browser's previous input modality.
   await page.keyboard.press("Tab");
   await expect(link).toBeFocused();
+  expect(await link.evaluate((el) => el.matches(":focus-visible"))).toBe(true);
   await expect(sweep).toHaveCSS(
     "transform",
     /^(none|matrix\(1, 0, 0, 1, 0, 0\))$/,
@@ -445,6 +449,7 @@ test("About keeps every write-up visible on mobile and bounds the desktop list",
   request,
 }, info) => {
   await page.goto("/#about");
+  await waitForProjectRail(page);
   const about = page.getByRole("region", { name: "About", exact: true });
   await expect(about).toBeFocused();
   await expect(about.getByRole("heading", { name: "About" })).toBeVisible();
@@ -463,9 +468,11 @@ test("About keeps every write-up visible on mobile and bounds the desktop list",
     name: "Project write-ups",
   });
   const projects = projectCatalog.filter((project) => project.writeUpHref);
-  // Warm the dev compilation before measuring the actual keyboard navigation.
+  // Allow 30s for the initial dev compilation, then time keyboard navigation
+  // independently with the standard assertion deadline.
   const destination = projects.at(-1)!.writeUpHref!;
-  expect((await request.get(destination)).status()).toBe(200);
+  const article = await request.get(destination, { timeout: 30_000 });
+  expect(article.status()).toBe(200);
   const links = navigation.getByRole("link");
   await expect(links).toHaveCount(projects.length);
   await expect(links).toHaveText(projects.map((project) => project.title));
@@ -853,6 +860,7 @@ test("closing a later desktop project restores visible keyboard focus", async ({
   test.skip(info.project.name !== "desktop", "Desktop rail only");
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/");
+  await waitForProjectRail(page);
   const trigger = page.getByRole("button", {
     name: "Show nepobabiesruntheunderground in focus view",
     exact: true,

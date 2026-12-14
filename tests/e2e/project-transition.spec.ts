@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { waitForProjectRail } from "./fixtures/project-rail";
 
 async function sampleTransition(page: Page, direction: "open" | "close") {
   return page.evaluateHandle((direction) => {
@@ -52,15 +53,7 @@ test("Back before the first preview frame cancels the pending open", async ({
   const trigger = page.getByRole("button", {
     name: "Show Photo Node-Gallery in focus view",
   });
-  // The rail starts as server markup. Wait for its motion effect before
-  // focusing: hydration can replace the trigger and lose the test's focus.
-  await expect
-    .poll(() =>
-      page
-        .locator(".project-rail-track")
-        .evaluate((track: HTMLElement) => track.style.animationName),
-    )
-    .toBe("none");
+  await waitForProjectRail(page);
   await trigger.focus();
   await expect(trigger).toBeFocused();
   const pending = await trigger.evaluate((el) => {

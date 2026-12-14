@@ -9,6 +9,7 @@ import {
 } from "../../app/components/projects/project-routes";
 import { SITE_ORIGIN } from "../../lib/site-config";
 import { inspectHtml } from "../../scripts/seo/indexing-checks";
+import { waitForProjectRail } from "./fixtures/project-rail";
 
 const writeUps = browserProjects.filter((project) => project.writeUpHref);
 
@@ -39,13 +40,11 @@ async function expectHome(page: Page) {
   await expect(page).toHaveURL("/");
   await expect(page.locator(".project-focus-view")).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
-  await expect
-    .poll(() =>
-      page
-        .locator("#projects .project-rail-track")
-        .evaluate((track: HTMLElement) => track.style.animationName),
-    )
-    .toBe("none");
+  await waitForProjectRail(page);
+  await expect(page.locator("#projects .project-rail-track")).toHaveCSS(
+    "animation-name",
+    "none",
+  );
 }
 
 async function activateHeaderLink(
@@ -170,6 +169,7 @@ test("embedded navigation leaves document history alone and restores its origina
   page,
 }, info) => {
   await page.goto("/write-ups/portfolio-design");
+  await waitForProjectRail(page);
   const browser = page.getByRole("region", {
     name: "Portfolio project browser example",
     exact: true,
@@ -315,6 +315,11 @@ test("the home brand resets project focus, section scroll, and history", async (
 }) => {
   for (const hash of ["", "#about", "#contact", "#project-elliotmairet"]) {
     await page.goto(`/${hash}`);
+    if (!hash) await waitForProjectRail(page);
+    if (hash === "#about" || hash === "#contact") {
+      await expect(page.locator(hash)).toBeFocused();
+      await expectSection(page, hash.slice(1));
+    }
     if (!hash)
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     if (hash.startsWith("#project-"))

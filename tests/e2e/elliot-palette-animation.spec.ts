@@ -43,7 +43,6 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       // Observe the live DOM in one browser task. Driver round trips between
       // the settled palette and its 450 ms reset can miss the entire reset.
       const loop = await player.evaluate(async (node) => {
-        const palette = node.querySelector("[data-palette-scene]");
         const stage = () => node.getAttribute("data-stage");
         const cycle = () => Number(node.getAttribute("data-cycle") ?? NaN);
         function until(label: string, reached: () => boolean) {
@@ -75,7 +74,9 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
           "settled palette",
           () =>
             stage() === "palette" &&
-            palette?.getAttribute("data-palette-progress") === "1",
+            node
+              .querySelector("[data-palette-scene]")
+              ?.getAttribute("data-palette-progress") === "1",
         );
         await until("reset", () => {
           const progress = Number(
