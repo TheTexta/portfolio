@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "unit": "ms",
+  "source": "Bootstrap: no per-test duration data has been measured or inferred from public job totals. Review merged duration proposals before updating.",
+  "durations": {}
+}

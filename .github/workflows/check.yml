@@ -13,6 +13,12 @@ on:
 run-name: ${{ inputs.revision && format('Recovery {0}', inputs.revision) || github.event.pull_request.title || github.event.head_commit.message }}
 permissions:
   contents: read
+env:
+  EXPECTED_CHECKOUT_SHA: ${{ inputs.revision || github.sha }}
+  CANDIDATE_SHA: ${{ inputs.revision || github.event.pull_request.head.sha || github.sha }}
+  BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
+  PR_NUMBER: ${{ github.event.pull_request.number || '' }}
+  IS_FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
 jobs:
   dates:
     name: ${{ github.event.deleted && 'Deletion dates' || github.event_name == 'workflow_dispatch' && 'Recovery dates' || 'dates' }}
@@ -29,13 +35,13 @@ jobs:
         run: |
           test "$GITHUB_REF" = "refs/heads/$DEFAULT_BRANCH"
           [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]]
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, GET-verified 2026-12-14
         with:
-          # Check the candidate, not GitHub's temporary merge timestamp.
+          # Keep the candidate's first-parent dates, not the PR merge timestamp.
           ref: ${{ inputs.revision || github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -50,11 +56,13 @@ jobs:
     steps:
       - *validate-recovery
       - &checkout-candidate
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ inputs.revision || github.sha }}
+          # Keep bounded commit context without persisting credentials.
+          fetch-depth: 2
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -64,43 +72,179 @@ jobs:
       - run: npm run admin:validate-auth
       - run: npm run build
 
+  browser_inventory:
+    name: ${{ github.event_name == 'workflow_dispatch' && 'Recovery Browser inventory' || 'Browser inventory' }}
+    if: github.event.deleted != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.offer.outputs.matrix }}
+      executor: ${{ steps.plan.outputs.executor }}
+      plan_sha256: ${{ steps.offer.outputs.plan_sha256 }}
+    steps:
+      - *validate-recovery
+      - *checkout-candidate
+      - &checkout-tools
+        name: Read helper from immutable executed workflow revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .ci-tools
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/ci/browser-shards.mjs
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Plan native shards; keep hosted fallback without validated GMK receipts
+        id: plan
+        run: node .ci-tools/scripts/ci/browser-shards.mjs plan .ci-plan
+      - name: Read optional GMK offer once after inventory (anonymous; no credentials)
+        id: offer
+        run: node .ci-tools/scripts/ci/browser-shards.mjs offer .ci-plan
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: browser-plan-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .ci-plan/plan.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+  browser_shards:
+    needs: browser_inventory
+    if: github.event.deleted != true
+    name: ${{ github.event_name == 'workflow_dispatch' && 'Recovery Browser shard' || 'Browser shard' }} (${{ matrix.project }}, ${{ matrix.index }}/${{ matrix.total }})
+    runs-on: ubuntu-latest
+    # Optional eight-minute receipt wait + original forty-minute test envelope.
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      max-parallel: 16
+      matrix: ${{ fromJSON(needs.browser_inventory.outputs.matrix) }}
+    steps:
+      - *validate-recovery
+      - *checkout-candidate
+      - *checkout-tools
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: browser-plan-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .ci-plan
+      - name: Await accepted GMK slot receipt (anonymous; bounded; never replay failure)
+        id: route
+        timeout-minutes: 9
+        env:
+          PROJECT: ${{ matrix.project }}
+          INDEX: ${{ matrix.index }}
+        run: node .ci-tools/scripts/ci/browser-shards.mjs wait .ci-shard "$PROJECT" "$INDEX"
+      - run: npm ci
+        if: steps.route.outputs.hosted == 'true'
+      - run: npx playwright install --with-deps chromium
+        if: steps.route.outputs.hosted == 'true'
+      - name: Run and verify native shard
+        timeout-minutes: 40
+        env:
+          PROJECT: ${{ matrix.project }}
+          INDEX: ${{ matrix.index }}
+        run: node .ci-tools/scripts/ci/browser-shards.mjs run .ci-shard "$PROJECT" "$INDEX"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: browser-shard-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.project }}-${{ matrix.index }}
+          path: .ci-shard/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+      - name: Publish optional compact per-case readback (single JSON entry)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: browser-result-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.project }}-${{ matrix.index }}
+          path: .ci-shard/result.json
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 7
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: failure()
+        with:
+          name: browser-test-results-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.project }}-${{ matrix.index }}
+          path: .tmp/playwright-results/
+          include-hidden-files: true
+          retention-days: 7
+
   browser:
-    needs: validate
+    needs: [browser_inventory, browser_shards]
+    if: always() && github.event.deleted != true
     name: ${{ github.event.deleted && 'Deletion Browser' || github.event_name == 'workflow_dispatch' && 'Recovery Browser' || 'Browser' }} (${{ matrix.project }})
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
         project: [desktop, mobile]
     steps:
       - *validate-recovery
+      - name: Require complete planning; retain failed shards for independent aggregation
+        env:
+          INVENTORY: ${{ needs.browser_inventory.result }}
+        run: |
+          test "$INVENTORY" = success
       - *checkout-candidate
-      - uses: actions/setup-node@v4
+      - *checkout-tools
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: xvfb-run -a npm run test:e2e -- --project=${{ matrix.project }} --reporter=line
-        timeout-minutes: 40
-      - uses: actions/upload-artifact@v4
-        if: failure()
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: browser-test-results-${{ matrix.project }}
-          path: .tmp/playwright-results/
+          name: browser-plan-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .ci-plan
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: browser-shard-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.project }}-*
+          path: .ci-artifacts
+          merge-multiple: false
+      - name: Independently verify complete receipts and merged blob outcomes
+        env:
+          PROJECT: ${{ matrix.project }}
+        run: node .ci-tools/scripts/ci/browser-shards.mjs aggregate .ci-artifacts "$PROJECT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: browser-merged-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.project }}
+          path: |
+            .ci-merged.json
+            .ci-browser-html/
+            .ci-duration-proposal.json
+            .ci-authoritative.json
           include-hidden-files: true
+          if-no-files-found: error
           retention-days: 7
 
   check:
     name: ${{ github.event.deleted && 'Deletion check' || github.event_name == 'workflow_dispatch' && 'Recovery check' || 'check' }}
     if: always() && github.event.deleted != true
-    needs: [dates, validate, browser]
+    needs: [dates, validate, browser_inventory, browser_shards, browser]
     runs-on: ubuntu-latest
     timeout-minutes: 1
     steps:
-      - name: Require date validation, project checks and both browser projects to pass
+      - name: Require independent checks, complete shard execution and both browser aggregates
+        env:
+          DATES: ${{ needs.dates.result }}
+          VALIDATE: ${{ needs.validate.result }}
+          INVENTORY: ${{ needs.browser_inventory.result }}
+          SHARDS: ${{ needs.browser_shards.result }}
+          BROWSER: ${{ needs.browser.result }}
         run: |
-          test "${{ needs.dates.result }}" = "success"
-          test "${{ needs.validate.result }}" = "success"
-          test "${{ needs.browser.result }}" = "success"
+          test "$DATES" = success
+          test "$VALIDATE" = success
+          test "$INVENTORY" = success
+          test "$SHARDS" = success
+          test "$BROWSER" = success

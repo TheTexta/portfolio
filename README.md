@@ -115,12 +115,22 @@ updated or ready-for-review pull requests. For missed pushes, dispatch `Checks`
 from the default branch with the original full 40-character commit SHA. Dates,
 validation and browser jobs check out that exact recovery revision and remove
 Git credentials before running project code. Only `dates` fetches full history.
-GitHub lists the recovery run against the dispatch branch. All five recovery
+GitHub lists the recovery run against the dispatch branch. Recovery
 jobs use a `Recovery ` prefix so they cannot satisfy regular push or PR checks.
 Skipped branch-deletion jobs use `Deletion ` for the same reason.
-Desktop and mobile each run the complete single-worker Playwright suite with a
-40-minute step limit. The comparison selector fixture exists only in the
-disposable browser-test copy; the public article uses the colour animation.
+
+`Browser inventory` lists the desktop and mobile Playwright suites and freezes
+their native shard assignments for this run and attempt. Each shard uses one
+worker. `Browser (desktop)` and `Browser (mobile)` verify complete, disjoint
+coverage against that plan. Use **Re-run all jobs** to create a new attempt;
+results from different attempts cannot be combined. The comparison selector
+fixture exists only in the disposable browser-test copy; the public article
+uses the colour animation.
+
+GitHub-hosted execution is the default when the plan has no authenticated GMK
+offer. Eligible owner revisions may use disposable offline Linux VMs. A test
+failure is final for that assignment. No repository secrets or persistent
+self-hosted runner are needed.
 
 Run `npx --no-install vitest run --coverage` for V8 coverage of the Vitest
 suite only. Keep running `npm test` separately for the Photo Graph algorithm
