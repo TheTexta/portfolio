@@ -351,6 +351,90 @@ test("login keeps labels and errors without account boilerplate", async ({
   ).toHaveAttribute("aria-current", "page");
 });
 
+test("sign-in admits one submission and retains credentials on rejection", async ({
+  page,
+  context,
+}) => {
+  await context.clearCookies();
+  const login = Promise.withResolvers<void>();
+  let attempts = 0;
+  await page.route("**/api/admin/photo-graph/login", async (route) => {
+    attempts++;
+    await login.promise;
+    await route.fulfill({ status: 401, json: { error: "Try again" } });
+  });
+  await page.goto("/admin");
+  await page.getByLabel("Email").fill("admin@example.test");
+  await page.getByLabel("Password").fill("wrong");
+  const form = page.locator("main form");
+  await form.evaluate((node: HTMLFormElement) => {
+    node.requestSubmit();
+    node.requestSubmit();
+  });
+  const pending = form.getByRole("button", { name: "Signing in…" });
+  await expect(pending).toBeDisabled();
+  await page.getByLabel("Password").press("Enter");
+  login.resolve();
+  await expect(form.getByRole("alert")).toHaveText("Try again");
+  await expect(page.getByLabel("Password")).toHaveValue("wrong");
+  await expect(form.getByRole("button", { name: "Sign in" })).toBeEnabled();
+  expect(attempts).toBe(1);
+});
+
+test("Photos maintenance keeps only the requested action busy", async ({
+  page,
+}) => {
+  await page.route("**/api/admin/photo-graph/graph", (route) =>
+    route.fulfill({ json: graph }),
+  );
+  await page.goto("/admin#photos");
+  const tools = page.locator("#photos .pg-actions");
+  await expect(
+    tools.getByRole("button", { name: "Check R2 Access" }),
+  ).toBeEnabled();
+  await page.evaluate(() => document.fonts.ready);
+  const geometry = () =>
+    tools.getByRole("button").evaluateAll((buttons) =>
+      buttons.map((el) => {
+        const { x, width } = el.getBoundingClientRect();
+        return [x, width];
+      }),
+    );
+  for (const [path, name, pending] of [
+    ["graph", "Refresh", "Refreshing..."],
+    ["r2-diagnostic", "Check R2 Access", "Checking..."],
+  ]) {
+    const gate = Promise.withResolvers<void>();
+    let requests = 0;
+    await page.route(`**/api/admin/photo-graph/${path}`, async (route) => {
+      requests++;
+      await gate.promise;
+      await route.fulfill({ json: path === "graph" ? graph : { ok: true } });
+    });
+    const before = await geometry();
+    const button = tools.getByRole("button", { name, exact: true });
+    await button.evaluate((node: HTMLButtonElement) => {
+      node.click();
+      node.click();
+    });
+    const busy = tools.locator('[aria-busy="true"]');
+    await expect(busy).toHaveAccessibleName(pending);
+    await expect(busy).toBeDisabled();
+    expect(await geometry()).toEqual(before);
+    gate.resolve();
+    await expect(button).toBeEnabled();
+    expect(requests).toBe(1);
+  }
+
+  const result =
+    "R2 published read and private staging write/read/cleanup passed.";
+  const live = page.getByRole("status").filter({ hasText: result });
+  await expect(live).toHaveCount(1);
+  await expect(page.locator("#photos")).toContainText(result);
+  await page.getByRole("link", { name: "Graph preview" }).click();
+  await expect(live).toHaveCount(1);
+});
+
 test("refresh activity rows remain unique when timestamps and random values coincide", async ({
   page,
 }) => {
@@ -482,6 +566,58 @@ test("view navigation, runtime settings and enlarged preview remain functional",
   expect(writes).toBe(0);
 });
 
+test("saving a snapshot does not replace a newer preview", async ({ page }) => {
+  const saved = structuredClone(graph);
+  await page.route("**/api/admin/photo-graph/graph", (route) =>
+    route.fulfill({ json: saved }),
+  );
+  const model = page.getByLabel("Color model");
+  const defaults = page.locator(".pg-defaults");
+  const lines = defaults.getByLabel("Show connecting lines");
+  await page.goto("/admin");
+  await model.selectOption("mean-oklab");
+  await defaults.locator("summary").click();
+  await lines.uncheck();
+  const requests: string[] = [];
+  await page.route("**/api/admin/photo-graph/*-defaults", (route) => {
+    requests.push("unexpected");
+    return route.fulfill({ status: 409, json: { error: "Unexpected save" } });
+  });
+  for (const kind of ["edge", "graph"]) {
+    const gate = Promise.withResolvers<void>();
+    const url = `**/api/admin/photo-graph/${kind}-defaults`;
+    const edge = kind === "edge";
+    const row = edge ? page.locator(".pg-model") : defaults;
+    const button = row.getByRole("button", { name: "Save as Default" });
+    await page.route(url, async (route) => {
+      requests.push(kind);
+      const data = route.request().postDataJSON();
+      await gate.promise;
+      if (edge) saved.defaultEdgeGeneration = data.config;
+      await route.fulfill({ json: { ...data, ok: true, edgeCount: 1 } });
+    });
+    const request = page.waitForRequest(url);
+    await expect(button).toBeEnabled();
+    await button.evaluate((node: HTMLButtonElement) => {
+      node.click();
+      node.click();
+      if (node.closest(".pg-model")) {
+        document
+          .querySelector<HTMLButtonElement>(".pg-defaults .pg-actions button")
+          ?.click();
+      }
+    });
+    await request;
+    if (edge) await model.selectOption("mean-lab-cie76");
+    else await lines.check();
+    gate.resolve();
+    await expect(button).toBeEnabled();
+    if (edge) await expect(model).toHaveValue("mean-lab-cie76");
+    else await expect(lines).toBeChecked();
+  }
+  expect(requests).toEqual(["edge", "graph"]);
+});
+
 test("model and runtime defaults save independently through their existing endpoints", async ({
   page,
 }) => {
@@ -490,9 +626,12 @@ test("model and runtime defaults save independently through their existing endpo
   await page.route("**/api/admin/photo-graph/graph", (route) =>
     route.fulfill({ json: saved }),
   );
-  await page.route("**/api/admin/photo-graph/edge-defaults", (route) => {
+  const edge = Promise.withResolvers<void>();
+  const runtime = Promise.withResolvers<void>();
+  await page.route("**/api/admin/photo-graph/edge-defaults", async (route) => {
     const data = route.request().postDataJSON();
     writes.push({ path: "edge-defaults", data });
+    await edge.promise;
     saved.defaultEdgeGeneration = data.config;
     return route.fulfill({
       json: {
@@ -503,18 +642,35 @@ test("model and runtime defaults save independently through their existing endpo
       },
     });
   });
-  await page.route("**/api/admin/photo-graph/graph-defaults", (route) => {
+  await page.route("**/api/admin/photo-graph/graph-defaults", async (route) => {
     const data = route.request().postDataJSON();
     writes.push({ path: "graph-defaults", data });
+    await runtime.promise;
     return route.fulfill({ json: { ok: true, controls: data.controls } });
   });
   await page.goto("/admin");
-  await page.locator("#photo-graph-model").selectOption("mean-oklab");
+  const model = page.getByLabel("Color model", { exact: true });
+  await expect(model).toHaveId("photo-graph-model");
+  await expect(page.locator(".pg-model .cms-field-label")).toHaveCSS(
+    "font-size",
+    "16px",
+  );
+  await expect(page.locator(".pg-model .cms-select svg")).toHaveCount(1);
+  await expect(model).toHaveCSS("padding-inline-end", "40px");
+  await model.selectOption("mean-oklab");
+  await page.evaluate(() => document.fonts.ready);
+  expect(writes).toHaveLength(0);
   const modelSave = page
     .locator(".pg-model")
     .getByRole("button", { name: "Save as Default" });
+  const width = (await modelSave.boundingBox())?.width;
   await modelSave.click();
   await expect.poll(() => writes.length).toBe(1);
+  const saving = page.getByRole("button", { name: "Saving...", exact: true });
+  await expect(saving).toHaveAttribute("aria-busy", "true");
+  await expect(saving).toBeDisabled();
+  expect((await saving.boundingBox())?.width).toBe(width);
+  edge.resolve();
   await expect(modelSave).toBeDisabled();
   expect(writes).toEqual([
     {
@@ -533,8 +689,13 @@ test("model and runtime defaults save independently through their existing endpo
     .getByRole("checkbox", { name: "Show connecting lines" })
     .uncheck();
   const runtimeSave = defaults.getByRole("button", { name: "Save as Default" });
+  const runtimeWidth = (await runtimeSave.boundingBox())?.width;
   await runtimeSave.click();
   await expect.poll(() => writes.length).toBe(2);
+  await expect(saving).toHaveAttribute("aria-busy", "true");
+  await expect(modelSave).toBeDisabled();
+  expect((await saving.boundingBox())?.width).toBe(runtimeWidth);
+  runtime.resolve();
   await expect(runtimeSave).toBeDisabled();
   expect(writes[1]).toEqual({
     path: "graph-defaults",

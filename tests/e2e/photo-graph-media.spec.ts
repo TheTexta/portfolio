@@ -206,8 +206,14 @@ test("failed refresh preserves read-only readings and authorization denial clear
 }) => {
   let status = 200;
   let writes = 0;
-  await page.route("**/api/admin/photo-graph/cleanup", (route) => {
+  const refresh = Promise.withResolvers<void>();
+  let retries = 0;
+  await page.route("**/api/admin/photo-graph/cleanup", async (route) => {
     if (route.request().method() !== "GET") writes++;
+    if (status === 503) {
+      retries++;
+      await refresh.promise;
+    }
     return route.fulfill({ status, json: status === 200 ? inventory : {} });
   });
   await page.goto("/admin#media");
@@ -215,13 +221,41 @@ test("failed refresh preserves read-only readings and authorization denial clear
   await expect(
     media.getByRole("button", { name: "Refresh media" }),
   ).toBeEnabled();
-  await media.getByRole("searchbox", { name: "Find an upload" }).fill("999");
+  const filters = media.locator(".pg-media-filters");
+  await expect(filters.locator(":scope > .cms-field")).toHaveCount(2);
+  await expect(filters.locator(".cms-select svg")).toHaveCount(1);
+  const filter = filters.getByLabel("Filter cleanup candidates");
+  await expect(filter).toHaveCSS("padding-inline-end", "40px");
+  await expect(filters.locator("label").first()).toHaveCSS("font-size", "14px");
+  await filter.selectOption("uncertain");
+  await expect(
+    media.getByText("References could not be verified."),
+  ).toBeVisible();
+  await filter.selectOption("unused");
+  const search = media.getByRole("searchbox", { name: "Find an upload" });
+  await filters.getByText("Find an upload").click();
+  await expect(search).toBeFocused();
+  await search.fill("999");
   await expect(
     media.getByRole("button", { name: /Inspect cleanup original/ }),
   ).toHaveCount(1);
   status = 503;
-  await media.getByRole("button", { name: "Refresh media" }).click();
+  const button = media.getByRole("button", { name: "Refresh media" });
+  await page.evaluate(() => document.fonts.ready);
+  const width = (await button.boundingBox())?.width;
+  await button.evaluate((node: HTMLButtonElement) => {
+    node.click();
+    node.click();
+  });
+  const busy = media.getByRole("button", { name: "Refreshing…" });
+  await expect(busy).toHaveAttribute("aria-busy", "true");
+  await expect(busy).toBeDisabled();
+  expect((await busy.boundingBox())?.width).toBe(width);
+  refresh.resolve();
   await expect(media.getByRole("alert")).toContainText("read-only");
+  expect(retries).toBe(1);
+  await expect(search).toHaveValue("999");
+  await expect(filter).toHaveValue("unused");
   const detail = await inspect(page);
   await expect(
     detail.getByRole("button", { name: "Review permanent deletion" }),

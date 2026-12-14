@@ -82,14 +82,9 @@
 .pg-admin .cms-field {
   gap: 6px;
 }
-.pg-admin .cms-field > span {
+.pg-admin .pg-model .cms-field-label {
   font: 600 16px/24px var(--cms-text);
   text-transform: none;
-}
-.pg-admin .cms-field :is(input, select) {
-  min-height: 44px;
-  padding: 8px 12px;
-  font: 400 16px/24px var(--cms-text);
 }
 .pg-admin .pg-range-field {
   display: grid;
@@ -358,19 +353,10 @@
   gap: 16px;
   margin-top: 24px;
 }
-.pg-admin .pg-media-filters label {
-  display: grid;
+.pg-admin .pg-media-filters > .cms-field {
   flex: 1 1 240px;
   gap: 8px;
-  font-size: 14px;
-}
-.pg-admin .pg-media-filters :is(input, select) {
-  width: 100%;
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid var(--cms-ink);
-  background: var(--cms-canvas);
-  font-size: 16px;
+  font: 400 14px/24px var(--cms-text);
 }
 .pg-admin .pg-media-list > li {
   display: flex;
