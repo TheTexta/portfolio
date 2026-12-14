@@ -9,6 +9,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { relative, resolve, sep } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
 export const PROJECTS = ["desktop", "mobile"];
@@ -18,8 +19,26 @@ export const MAX_SHARDS = 8;
 const DEFAULT_MS = 10_000;
 const TARGET_MS = 300_000;
 const MAX_DURATION_MS = 1_800_000;
+const LIVE_READ_ATTEMPTS = 3;
+const TRANSIENT_NETWORK_CODES = new Set([
+  "EAI_AGAIN",
+  "ECONNRESET",
+  "ETIMEDOUT",
+  "UND_ERR_BODY_TIMEOUT",
+  "UND_ERR_CONNECT_TIMEOUT",
+  "UND_ERR_HEADERS_TIMEOUT",
+  "UND_ERR_SOCKET",
+]);
+class VerificationError extends Error {}
+class RetryablePublicReadError extends VerificationError {
+  constructor(message, wait = 0) {
+    super(message);
+    this.wait = wait;
+  }
+}
+// Messages are fixed diagnostics; never include input, paths or response text.
 const ensure = (condition, message) => {
-  if (!condition) throw new Error(message);
+  if (!condition) throw new VerificationError(message);
 };
 const canonical = (value) =>
   Array.isArray(value)
@@ -166,36 +185,89 @@ export function publicReceipt(check, context, part) {
   return body;
 }
 
-async function publicGet(path) {
-  const reply = await fetch(
-    `https://api.github.com/repos/TheTexta/portfolio/${path}`,
-    {
-      headers: {
-        Accept: "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
+async function readPublicChecks(path) {
+  const signal = AbortSignal.timeout(5_000);
+  let reply, raw;
+  try {
+    reply = await fetch(
+      `https://api.github.com/repos/TheTexta/portfolio/${path}`,
+      {
+        headers: {
+          Accept: "application/vnd.github+json",
+          "X-GitHub-Api-Version": "2022-11-28",
+        },
+        redirect: "error",
+        cache: "no-store",
+        signal,
       },
-      redirect: "error",
-      signal: AbortSignal.timeout(5_000),
-    },
-  );
-  ensure(reply.ok, "Public Checks read unavailable");
-  const raw = await reply.text();
+    );
+    if (reply.ok) raw = await reply.text();
+  } catch (error) {
+    if (signal.aborted || TRANSIENT_NETWORK_CODES.has(error?.cause?.code)) {
+      throw new RetryablePublicReadError(
+        "Public Checks network failure or timeout",
+      );
+    }
+    throw new VerificationError("Public Checks request failed");
+  }
+  if (!reply.ok) {
+    const message = `Public Checks read unavailable (HTTP ${reply.status})`;
+    const retry = reply.headers.get("retry-after");
+    const reset = reply.headers.get("x-ratelimit-reset");
+    const exhausted = reply.headers.get("x-ratelimit-remaining") === "0";
+    const transient = [500, 502, 503, 504].includes(reply.status);
+    if (transient && retry === null && !exhausted)
+      throw new RetryablePublicReadError(message);
+    if (transient || reply.status === 403 || reply.status === 429) {
+      // Only repeat a throttled GET after the provider's explicit cooldown.
+      const wait = Math.max(
+        retry === null
+          ? 0
+          : /^\d+$/.test(retry)
+            ? Number(retry) * 1000
+            : Infinity,
+        !exhausted
+          ? 0
+          : /^\d+$/.test(reset)
+            ? Number(reset) * 1000 - Date.now() + 1000
+            : Infinity,
+      );
+      if (wait > 0 && wait <= 30_000)
+        throw new RetryablePublicReadError(message, wait);
+    }
+    throw new VerificationError(message);
+  }
   ensure(Buffer.byteLength(raw) <= 2_000_000, "Oversized public metadata");
-  return JSON.parse(raw);
+  try {
+    return JSON.parse(raw);
+  } catch {
+    throw new VerificationError("Malformed public Checks metadata");
+  }
 }
 
-async function findReceipt(context, part) {
+async function findReceipt(context, part, attempts = 1) {
   const query = new URLSearchParams({
     check_name: `GMK CI ${context.run_id}.${context.attempt} ${part}`,
     filter: "all",
     per_page: "100",
     app_id: "6201018",
   });
-  const data = await publicGet(
-    `commits/${context.head_sha}/check-runs?${query}`,
-  );
+  const path = `commits/${context.head_sha}/check-runs?${query}`;
+  let data;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      data = await readPublicChecks(path);
+      break;
+    } catch (error) {
+      if (!(error instanceof RetryablePublicReadError) || attempt >= attempts)
+        throw error;
+      await delay(Math.max(error.wait, 1000 * attempt));
+    }
+  }
   ensure(
-    data.total_count === data.check_runs?.length && data.total_count <= 1,
+    Array.isArray(data?.check_runs) &&
+      data.total_count === data.check_runs.length &&
+      data.total_count <= 1,
     "Ambiguous or partial CI receipt history",
   );
   return data.check_runs[0] ?? null;
@@ -247,7 +319,15 @@ export function slotReceipt(check, plan, project, shard, manifest) {
 // Re-read by unique slot name, not just a recorded ID. A second receipt can
 // appear between the routing decision and the independent aggregate.
 export async function currentSlot(plan, project, shard, manifest, recorded) {
-  const current = await findReceipt(plan.binding, `${project}-${shard.index}`);
+  const current = await findReceipt(
+    plan.binding,
+    `${project}-${shard.index}`,
+    LIVE_READ_ATTEMPTS,
+  );
+  return verifySlot(current, plan, project, shard, manifest, recorded);
+}
+
+function verifySlot(current, plan, project, shard, manifest, recorded) {
   ensure(
     current &&
       current.id === recorded?.id &&
@@ -812,12 +892,14 @@ async function executeShard(directory, project, index, context) {
   const manifest = await fileDigest(".ci-plan/plan.json");
   const route = await json(".ci-route.json").catch(() => null);
   let local = null;
+  let authorityId = null;
   if (plan.offer !== null) {
     ensure(
       route && route.source !== "blocked" && route.check,
       "Accepted local offer has no authoritative routing receipt",
     );
     const live = await currentSlot(plan, project, shard, manifest, route.check);
+    authorityId = live.check.id;
     if (live.body.status !== "hosted") {
       ensure(
         ["passed", "failed"].includes(live.body.status),
@@ -900,6 +982,7 @@ async function executeShard(directory, project, index, context) {
     inventory_sha256: orderedDigest(shard.inventory),
     exit_code: exitCode,
     wall_ms: Date.now() - started,
+    authority_id: authorityId,
     blob_sha256: await fileDigest(`${directory}/blob.zip`),
     report_sha256: await fileDigest(`${directory}/report.json`),
   };
@@ -944,6 +1027,10 @@ export function validateReceipt(
         ? receipt.wall_ms === null &&
           /^[a-f0-9]{64}$/.test(receipt.authority_sha256)
         : receipt.source === "hosted" &&
+          (plan.offer === null
+            ? receipt.authority_id === null
+            : Number.isSafeInteger(receipt.authority_id) &&
+              receipt.authority_id > 0) &&
           Number.isFinite(receipt.wall_ms) &&
           receipt.wall_ms > 0 &&
           /^[a-f0-9]{64}$/.test(receipt.blob_sha256) &&
@@ -972,7 +1059,22 @@ async function aggregate(directory, project, context) {
   const hostedInventory = [];
   const results = new Map();
   let failed = false;
+  // At most eight independent GETs per project. Share one retry window across
+  // slots rather than accumulating eight serial cooldowns in a five-minute job.
+  const authorities =
+    plan.offer === null
+      ? []
+      : await Promise.all(
+          expected.shards.map((shard) =>
+            findReceipt(
+              context,
+              `${project}-${shard.index}`,
+              LIVE_READ_ATTEMPTS,
+            ),
+          ),
+        );
   for (const shard of expected.shards) {
+    const check = authorities[shard.index - 1];
     const path = `${directory}/${prefix}${shard.index}`;
     const receipt = await json(`${path}/receipt.json`);
     validateReceipt(receipt, plan, project, shard, true);
@@ -987,14 +1089,14 @@ async function aggregate(directory, project, context) {
         "Invalid local authority bytes",
       );
       const authority = await json(`${path}/authority.json`);
-      const live = await currentSlot(
+      compact = verifySlot(
+        check,
         plan,
         project,
         shard,
         manifest,
         authority.check,
-      );
-      compact = live.body;
+      ).body;
       compactValid(compact, shard.inventory.length);
       ensure(
         same(canonical(authority.body), canonical(compact)),
@@ -1002,10 +1104,10 @@ async function aggregate(directory, project, context) {
       );
     } else {
       if (plan.offer !== null) {
-        const check = await findReceipt(context, `${project}-${shard.index}`);
         ensure(
-          slotReceipt(check, plan, project, shard, manifest).status ===
-            "hosted",
+          check?.id === receipt.authority_id &&
+            slotReceipt(check, plan, project, shard, manifest).status ===
+              "hosted",
           "Missing live authorization for hosted slot",
         );
       }
@@ -1233,10 +1335,12 @@ if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(resolve(process.argv[1])).href
 ) {
-  main().catch(() => {
-    // Do not echo test payloads, paths supplied by a response, or child logs.
+  main().catch((error) => {
+    // Report only helper-owned diagnostics, never raw errors or child logs.
     console.error(
-      "Browser shard verification failed; inspect retained CI artifacts.",
+      error instanceof VerificationError
+        ? `Browser shard verification failed: ${error.message}.`
+        : "Browser shard verification failed; inspect retained CI artifacts.",
     );
     process.exitCode = 1;
   });
