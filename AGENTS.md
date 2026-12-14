@@ -128,6 +128,8 @@ The homepage, project browsing interfaces, case studies, and navigation should r
 
 Treat public project URLs as persistent unless the task explicitly involves changing routing. Add redirects when replacing existing public routes where appropriate.
 
+For every substantive change to a public page's content, links, or structured data, update its `lastModified` in `PUBLIC_PAGES` in `lib/seo.ts` in the same change. Use the UTC production publication date as a fixed `YYYY-MM-DD` string. Never refresh dates automatically on build or deployment, or change dates for unaffected pages.
+
 ## Supabase
 
 Supabase is used for Photo Graph data, Auth, and in-flight legacy upload recovery.
