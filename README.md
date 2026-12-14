@@ -130,7 +130,8 @@ uses the colour animation.
 GitHub-hosted execution is the default when the plan has no authenticated GMK
 offer. Eligible owner revisions may use disposable offline Linux VMs. Once an
 offer is accepted, the aggregate verifies the routing decision for each slot,
-including hosted overflow. A missing decision or unexpected skip cannot pass.
+including hosted overflow. Missing, changed or conflicting decisions block
+execution or aggregation. A skipped retry cannot satisfy a flaky outcome.
 A test failure is final for that assignment. No repository secrets or
 persistent self-hosted runner are needed.
 

@@ -17,6 +17,7 @@ export const PROJECTS = ["desktop", "mobile"];
 export const MAX_SHARDS = 8;
 const DEFAULT_MS = 10_000;
 const TARGET_MS = 300_000;
+const MAX_DURATION_MS = 1_800_000;
 const ensure = (condition, message) => {
   if (!condition) throw new Error(message);
 };
@@ -243,6 +244,22 @@ export function slotReceipt(check, plan, project, shard, manifest) {
   return body;
 }
 
+// Re-read by unique slot name, not just a recorded ID. A second receipt can
+// appear between the routing decision and the independent aggregate.
+export async function currentSlot(plan, project, shard, manifest, recorded) {
+  const current = await findReceipt(plan.binding, `${project}-${shard.index}`);
+  ensure(
+    current &&
+      current.id === recorded?.id &&
+      current.output?.summary === recorded.output?.summary,
+    "Routing receipt changed",
+  );
+  return {
+    check: current,
+    body: slotReceipt(current, plan, project, shard, manifest),
+  };
+}
+
 export function offerBounds(body) {
   const range = (value, low, high, exact = false) => {
     ensure(
@@ -415,10 +432,12 @@ export function inventory(
               (test.status === "skipped"
                 ? last === "skipped" && test.expectedStatus === "skipped"
                 : test.status === "flaky"
-                  ? last === "passed" &&
-                    test.expectedStatus === "passed" &&
-                    test.results.some((r) =>
-                      ["failed", "timedOut"].includes(r.status),
+                  ? last !== "skipped" &&
+                    last === test.expectedStatus &&
+                    test.results.some(
+                      (r) =>
+                        r.status !== "skipped" &&
+                        r.status !== test.expectedStatus,
                     )
                   : test.status === "unexpected"
                     ? last !== test.expectedStatus && last !== "skipped"
@@ -509,6 +528,10 @@ export function validatePartition(full, shards, project, allowEmpty = false) {
   );
 }
 
+export function proposedDuration(ms) {
+  return Math.max(1, Math.min(MAX_DURATION_MS, ms));
+}
+
 export function durationData(data) {
   ensure(
     data?.version === 1 &&
@@ -525,7 +548,7 @@ export function durationData(data) {
         key.length <= 4096 &&
         Number.isFinite(value) &&
         value >= 1 &&
-        value <= 1_800_000,
+        value <= MAX_DURATION_MS,
       "Unbounded duration estimate",
     );
   }
@@ -794,20 +817,13 @@ async function executeShard(directory, project, index, context) {
       route && route.source !== "blocked" && route.check,
       "Accepted local offer has no authoritative routing receipt",
     );
-    ensure(
-      Number.isSafeInteger(route.check.id) && route.check.id > 0,
-      "Invalid receipt ID",
-    );
-    const current = await publicGet(`check-runs/${route.check.id}`);
-    ensure(
-      current.id === route.check.id &&
-        current.output?.summary === route.check.output?.summary,
-      "Routing receipt changed",
-    );
-    const body = slotReceipt(current, plan, project, shard, manifest);
-    if (body.status !== "hosted") {
-      ensure(["passed", "failed"].includes(body.status), "Local slot blocked");
-      local = { check: current, body };
+    const live = await currentSlot(plan, project, shard, manifest, route.check);
+    if (live.body.status !== "hosted") {
+      ensure(
+        ["passed", "failed"].includes(live.body.status),
+        "Local slot blocked",
+      );
+      local = live;
     }
   }
   if (local) {
@@ -971,16 +987,14 @@ async function aggregate(directory, project, context) {
         "Invalid local authority bytes",
       );
       const authority = await json(`${path}/authority.json`);
-      ensure(
-        Number.isSafeInteger(authority.check?.id) && authority.check.id > 0,
-        "Invalid authority check ID",
+      const live = await currentSlot(
+        plan,
+        project,
+        shard,
+        manifest,
+        authority.check,
       );
-      const current = await publicGet(`check-runs/${authority.check.id}`);
-      ensure(
-        current.output?.summary === authority.check.output?.summary,
-        "Changed local authority",
-      );
-      compact = slotReceipt(current, plan, project, shard, manifest);
+      compact = live.body;
       compactValid(compact, shard.inventory.length);
       ensure(
         same(canonical(authority.body), canonical(compact)),
@@ -1101,7 +1115,7 @@ async function aggregate(directory, project, context) {
     durations: Object.fromEntries(
       expected.inventory.map((key) => [
         key,
-        Math.max(1, results.get(key).result[1]),
+        proposedDuration(results.get(key).result[1]),
       ]),
     ),
   });
@@ -1199,6 +1213,12 @@ export async function main(args = process.argv.slice(2)) {
       await fileDigest(".ci-plan/plan.json"),
     );
     await save(".ci-route.json", route);
+    if (route.source === "blocked") {
+      console.error(
+        "GMK slot blocked or receipt unavailable; no browser was started.",
+      );
+      throw new Error("No authoritative routing decision");
+    }
     await writeFile(
       process.env.GITHUB_OUTPUT,
       `hosted=${route.source === "hosted"}\n`,
