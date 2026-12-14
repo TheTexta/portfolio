@@ -274,11 +274,19 @@ test("failed refresh preserves read-only readings and authorization denial clear
     verified.getByRole("button", { name: "Review permanent deletion" }),
   ).toBeEnabled();
   await verified.getByRole("button", { name: "Close" }).click();
+  // A denial must clear even a stale, read-only snapshot.
+  status = 503;
+  await button.click();
+  await expect(media.getByRole("alert")).toContainText("read-only");
+  expect(retries).toBe(2);
+  const candidates = media.getByRole("button", {
+    name: /Inspect cleanup original/,
+  });
+  await expect(candidates).toHaveCount(1);
   status = 403;
-  await media.getByRole("button", { name: "Refresh media" }).click();
-  await expect(
-    media.getByRole("button", { name: /Inspect cleanup original/ }),
-  ).toHaveCount(0);
+  await button.click();
+  await expect(button).toBeEnabled();
+  await expect(candidates).toHaveCount(0);
   expect(writes).toBe(0);
 });
 

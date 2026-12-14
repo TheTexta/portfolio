@@ -376,6 +376,7 @@ test("sign-in admits one submission and retains credentials on rejection", async
   await page.getByLabel("Password").press("Enter");
   login.resolve();
   await expect(form.getByRole("alert")).toHaveText("Try again");
+  await expect(page.getByLabel("Email")).toHaveValue("admin@example.test");
   await expect(page.getByLabel("Password")).toHaveValue("wrong");
   await expect(form.getByRole("button", { name: "Sign in" })).toBeEnabled();
   expect(attempts).toBe(1);
