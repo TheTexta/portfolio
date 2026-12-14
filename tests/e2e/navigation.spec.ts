@@ -39,6 +39,13 @@ async function expectHome(page: Page) {
   await expect(page).toHaveURL("/");
   await expect(page.locator(".project-focus-view")).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await expect
+    .poll(() =>
+      page
+        .locator("#projects .project-rail-track")
+        .evaluate((track: HTMLElement) => track.style.animationName),
+    )
+    .toBe("none");
 }
 
 async function activateHeaderLink(
@@ -275,6 +282,21 @@ test("article return links do not highlight section targets", async ({
   }
 });
 
+test("touch navigation opens About and returns home", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, "Touch navigation");
+  await page.goto("/");
+  await expectHome(page);
+  const nav = page.getByRole("navigation", { name: "Site navigation" });
+  await nav.getByRole("link", { name: "About", exact: true }).tap();
+  await expectSection(page, "about");
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await nav.getByRole("link", { name: "Dexter Young", exact: true }).tap();
+  await expectHome(page);
+});
+
 test("the home brand resets project focus, section scroll, and history", async ({
   page,
   isMobile,
@@ -285,6 +307,7 @@ test("the home brand resets project focus, section scroll, and history", async (
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     if (hash.startsWith("#project-"))
       await expect(page.locator(".project-focus-view")).toBeVisible();
+    else if (hash) await expect(page.locator(hash)).toBeFocused();
     const home = page
       .getByRole("navigation", { name: "Site navigation" })
       .getByRole("link", { name: "Dexter Young", exact: true });

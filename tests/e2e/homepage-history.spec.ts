@@ -197,6 +197,14 @@ test("a cancelled touch restores the original and allows rapid swipes", async ({
     x: box.x + box.width * fraction,
     y: box.y + box.height / 2,
   });
+  const viewport = page.viewportSize()!;
+  for (const fraction of [0.85, 0.2, 0.73]) {
+    const { x, y } = point(fraction);
+    expect(x).toBeGreaterThanOrEqual(0);
+    expect(x).toBeLessThan(viewport.width);
+    expect(y).toBeGreaterThanOrEqual(0);
+    expect(y).toBeLessThan(viewport.height);
+  }
   async function swipe(cancel = false) {
     await touch.send("Input.dispatchTouchEvent", {
       type: "touchStart",

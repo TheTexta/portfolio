@@ -211,20 +211,26 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
     await expect(outlines).toHaveCount(11);
     const canvas = heading.locator("canvas[data-painted]");
     await expect(canvas).toBeVisible();
-    expect(
-      await canvas.evaluate((element: HTMLCanvasElement) =>
-        element
-          .getContext("2d")!
-          .getImageData(0, 0, element.width, element.height)
-          .data.some((value, index) => index % 4 === 3 && value > 0),
-      ),
-    ).toBe(true);
+    const painted = () =>
+      canvas.evaluate((element: HTMLCanvasElement) => {
+        const box = element.getBoundingClientRect();
+        return (
+          element.width === Math.round(box.width * devicePixelRatio) &&
+          element.height === Math.round(box.height * devicePixelRatio) &&
+          element
+            .getContext("2d")!
+            .getImageData(0, 0, element.width, element.height)
+            .data.some((value, index) => index % 4 === 3 && value > 0)
+        );
+      });
+    await expect.poll(painted).toBe(true);
     const corners = frame.locator(':scope > span[aria-hidden="true"]');
     await expect(corners).toHaveCount(4);
 
     for (const width of [320, 375, 390, 430, 639, 640, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await heading.scrollIntoViewIfNeeded();
+      await expect.poll(painted).toBe(true);
       const stroke = await outlines
         .first()
         .evaluate(
@@ -428,9 +434,11 @@ test("the contact hover sweep uses the panel's white in dark mode", async ({
 
 test("About keeps every write-up visible on mobile and bounds the desktop list", async ({
   page,
+  request,
 }, info) => {
   await page.goto("/#about");
   const about = page.getByRole("region", { name: "About", exact: true });
+  await expect(about).toBeFocused();
   await expect(about.getByRole("heading", { name: "About" })).toBeVisible();
   const introduction = about.locator("[data-about-introduction]");
   await expect(introduction.locator("p")).toHaveCount(3);
@@ -447,6 +455,9 @@ test("About keeps every write-up visible on mobile and bounds the desktop list",
     name: "Project write-ups",
   });
   const projects = projectCatalog.filter((project) => project.writeUpHref);
+  // Warm the dev compilation before measuring the actual keyboard navigation.
+  const destination = projects.at(-1)!.writeUpHref!;
+  expect((await request.get(destination)).status()).toBe(200);
   const links = navigation.getByRole("link");
   await expect(links).toHaveCount(projects.length);
   await expect(links).toHaveText(projects.map((project) => project.title));
@@ -554,8 +565,15 @@ test("About keeps every write-up visible on mobile and bounds the desktop list",
     const labelAfterScroll = (await writeUpsHeading.boundingBox())!;
     expect(labelAfterScroll.y).toBeCloseTo(labelBeforeScroll.y, 0);
   }
+  await links.nth(projects.length - 2).focus();
   await page.keyboard.press("Tab");
-  await links.last().focus();
+  if (info.project.name === "mobile") {
+    await expect(
+      navigation.getByRole("button").nth(projects.length - 2),
+    ).toBeFocused();
+    await page.keyboard.press("Tab");
+  }
+  await expect(links.last()).toBeFocused();
   await expect(links.last()).toBeInViewport();
   const lastRow = navigation.locator(
     `[data-write-up-id="${projects.at(-1)!.id}"]`,
@@ -570,8 +588,9 @@ test("About keeps every write-up visible on mobile and bounds the desktop list",
   await expect(lastRow.locator("p")).toHaveCSS("text-align", "left");
   await expect(lastRow).toHaveCSS("border-bottom-width", "0px");
   await expect(navigation.locator('[class*="mix-blend"]')).toHaveCount(0);
+  await expect(links.last()).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(new RegExp(`${projects.at(-1)!.writeUpHref}$`));
+  await expect(page).toHaveURL(destination);
 });
 
 test("write-up synopses expand on hover, keyboard focus and touch without losing title links", async ({

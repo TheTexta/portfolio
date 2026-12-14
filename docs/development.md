@@ -114,10 +114,14 @@ The bur1alrites room tests use headed Chromium for real pointer lock; display-le
 Linux needs `xvfb-run -a npm run test:e2e`.
 
 [Checks CI](../.github/workflows/check.yml) runs validation, tests, Auth checks and
-a production build for pull requests and pushes to `main`. Desktop/mobile browser
+a production build for pull requests and every branch push except deletions.
+Dispatch `Checks` on the default branch with a full `revision` SHA to recover a
+missed push. Each job checks out that revision without persisted credentials.
+Desktop/mobile browser
 projects run in separate jobs after validation, with failure artifacts and a
 40-minute browser step limit inside each 45-minute job. Only the read-only
-sitemap date job fetches full history. The final
+sitemap date job fetches full history; on PRs it checks the original head
+while the other jobs test the proposed merge. The final
 `check` gate requires date validation, project checks and both browser jobs.
 
 For a local production build, run `npm run build`, then `npm start`. Search-signal

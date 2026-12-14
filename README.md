@@ -110,6 +110,20 @@ does not inspect services or repair anything. `verify` runs `check`, tests and
 font substitutes and blocked Node networking, not a deployable production build.
 Normal CI retains its stronger build, Auth and browser checks.
 
+`Checks` runs independently on each non-deletion branch push and on opened, reopened,
+updated or ready-for-review pull requests. For missed pushes, dispatch `Checks`
+from the default branch with the original full 40-character commit SHA. Dates,
+validation and browser jobs check out that exact recovery revision and remove
+Git credentials before running project code. Only `dates` fetches full history.
+The recovery run is listed against the dispatch branch.
+Desktop and mobile each run the complete single-worker Playwright suite with a
+40-minute step limit. The comparison selector fixture exists only in the
+disposable browser-test copy; the public article uses the colour animation.
+
+Run `npx --no-install vitest run --coverage` for V8 coverage of the Vitest
+suite only. Keep running `npm test` separately for the Photo Graph algorithm
+checks. Compare reports only with matching production files and coverage settings.
+
 `check` validates tracked paths, ESLint, TypeScript and Prettier. Unit/algorithm
 tests use local fixtures, not production services. For a local production server,
 run `npm run build`, then `npm start`. Browser-test setup and isolated Auth checks

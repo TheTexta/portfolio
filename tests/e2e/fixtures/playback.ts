@@ -17,7 +17,9 @@ export async function samplePlayback(figure: Locator) {
 
   await page.evaluate(() => document.fonts.ready);
   await centre();
-  await page.clock.pauseAt(new Date(Date.now() + 1000));
+  await page.clock.pauseAt(
+    new Date((await page.evaluate(() => Date.now())) + 1000),
+  );
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await expect(pause).toBeEnabled();
   await page.clock.fastForward(32);
@@ -38,5 +40,7 @@ export async function samplePlayback(figure: Locator) {
     await expect(player).toHaveAttribute("data-resetting", "false");
     await pause.evaluate((button: HTMLButtonElement) => button.click());
     await expect(play).toBeEnabled();
+    await page.clock.fastForward(100);
+    await expect(player).toHaveAttribute("data-time", String(time));
   };
 }

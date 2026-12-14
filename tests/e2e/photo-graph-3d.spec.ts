@@ -2871,17 +2871,15 @@ test.describe("bounded texture budget", () => {
     // Retina DPR plus 103 overlapping sprites is expensive in software
     // WebGL. Let the bounded upload queue finish; keep the budget and no-refetch
     // assertions below just as strict once all photographs have reached the GPU.
-    await expect
-      .poll(
-        () =>
-          page.evaluate(
-            () =>
-              (window as unknown as { graphTextureUploads: unknown[] })
-                .graphTextureUploads.length,
-          ),
-        { timeout: 40_000 },
-      )
-      .toBeGreaterThanOrEqual(103);
+    // Sample in Chromium: tracing repeated driver round trips can delay the
+    // final sample past the deadline even after upload 103 has completed.
+    await page.waitForFunction(
+      () =>
+        (window as unknown as { graphTextureUploads: unknown[] })
+          .graphTextureUploads.length >= 103,
+      undefined,
+      { timeout: 40_000, polling: 100 },
+    );
     const uploads = await page.evaluate(
       () =>
         (
@@ -2890,6 +2888,7 @@ test.describe("bounded texture budget", () => {
           }
         ).graphTextureUploads,
     );
+    expect(uploads.length).toBeGreaterThanOrEqual(103);
     expect(
       uploads.every(({ width, height }) => width <= 349 && height <= 349),
     ).toBe(true);

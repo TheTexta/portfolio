@@ -350,13 +350,28 @@ test("owner reviews a project grant, cancels without writing and confirms once",
     "Register project: Photo Graph?",
   );
   await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(changes).toEqual([]);
+  // Switching sections revalidates access and locks the form. Wait for that
+  // specific read before typing, not the previous section's enabled state.
+  const accessReport = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/admin/operations") &&
+      response.request().method() === "GET",
+  );
   await page.getByRole("button", { name: "Access", exact: true }).click();
-  await page.getByLabel(/existing supabase user id/i).fill(member);
+  expect((await accessReport).status()).toBe(200);
+  await expect(
+    page.getByRole("button", { name: "Refresh", exact: true }),
+  ).toBeEnabled();
+  const user = page.getByLabel(/existing supabase user id/i);
+  await user.fill(member);
+  await expect(user).toHaveValue(member);
   const review = page.getByRole("button", { name: "Review grant" });
   await expect(review).toBeEnabled();
   await page.screenshot({ path: info.outputPath("access.png") });
   await review.click();
+  await expect(page.getByRole("dialog")).toContainText(member);
   await expect(page.getByRole("button", { name: "Cancel" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
