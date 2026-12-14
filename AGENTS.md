@@ -32,6 +32,24 @@ The application uses:
 
 The Supabase backend is self-hosted through Coolify.
 
+## Research for new visual directions
+
+When the brief calls for a new visual direction here, research relevant public
+examples automatically before recommending options. Skip external research for
+routine fixes, approved designs and extensions of established patterns unless
+requested. Keep private material and unreleased client details out of searches.
+
+For the project index and write-ups, look at editorial portfolios and interactive
+case studies. For Photo Graph, study spatial navigation, legibility and how a
+visitor returns to the same photograph. Preserve the distinction between the
+article and interactive experience described in PRODUCT.md.
+
+Link the examples you actually inspected. Explain which design decision each
+informs and what would conflict with this site's identity. If browsing is
+unavailable, say so and distinguish existing references from new research.
+Give a short written comparison with a recommendation. Wait for my choice
+before prototyping only the selected direction.
+
 ## Backend / Server Access
 
 The backend server is reachable over Tailscale using the MagicDNS hostname:
