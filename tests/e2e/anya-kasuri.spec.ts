@@ -129,6 +129,32 @@ test("sample frames share height, stack centrally and restore without drift", as
 // Observe the actual shader input, not an application-side model or an iframe's RAF.
 async function observePrint(page: Page) {
   await page.addInitScript(() => {
+    // Queue an opposite crossing before the actual one. The last entry
+    // must control both lazy initialization and offscreen suspension.
+    window.IntersectionObserver = class extends IntersectionObserver {
+      constructor(
+        callback: IntersectionObserverCallback,
+        options?: IntersectionObserverInit,
+      ) {
+        super((entries, observer) => {
+          const last = entries.at(-1);
+          if (last?.target.matches("[data-anya-print] canvas")) {
+            const earlier: IntersectionObserverEntry = {
+              time: last.time - 1,
+              target: last.target,
+              boundingClientRect: last.boundingClientRect,
+              intersectionRect: last.intersectionRect,
+              rootBounds: last.rootBounds,
+              intersectionRatio: last.isIntersecting ? 0 : 1,
+              isIntersecting: !last.isIntersecting,
+            };
+            callback([earlier, ...entries], observer);
+          } else {
+            callback(entries, observer);
+          }
+        }, options);
+      }
+    };
     const gl = WebGL2RenderingContext.prototype;
     const draw = gl.drawArrays;
     const deleted = gl.deleteProgram;
@@ -201,10 +227,16 @@ test("reduced motion freezes a real print; speeds preserve pixels and the mask i
   const hide = study.getByText("Hide name");
   if (isMobile) await hide.tap();
   else await hide.press("Space");
+  await expect(study.getByRole("img")).toHaveAccessibleName(
+    /Marbling · 1×: .*without lettering/,
+  );
   expect((await artwork()).equals(still)).toBe(false);
   await study.getByText("Show name").click();
   expect((await artwork()).equals(still)).toBe(true);
   await study.getByText("Stripes", { exact: true }).click();
+  await expect(study.getByRole("img")).toHaveAccessibleName(
+    /Stripes: .*with Anya Kasuri’s lettering/,
+  );
   expect((await artwork()).equals(still)).toBe(false);
   await study.getByText("Marbling · 2×").click();
   expect((await artwork()).equals(still)).toBe(true);
@@ -318,6 +350,8 @@ for (const failure of ["WebGL2", "shader", "context loss"]) {
     await expect(
       study.getByText(/Interactive print unavailable/),
     ).toBeVisible();
+    await expect(study.locator("img")).toBeVisible();
+    await expect(study.locator("img")).toHaveCSS("opacity", "1");
     await expect(study.locator("img")).toHaveJSProperty("naturalWidth", 1344);
     await expect(study.locator("button")).toHaveCount(0);
     await expect(study.locator("canvas")).toBeHidden();
@@ -340,6 +374,8 @@ test.describe("server content", () => {
     ).toHaveCount(0);
     const poster = page.locator(`${print} img`);
     await poster.scrollIntoViewIfNeeded();
+    await expect(poster).toBeVisible();
+    await expect(poster).toHaveCSS("opacity", "1");
     await expect(poster).toHaveJSProperty("naturalWidth", 1344);
     await expect(page.locator("[data-write-up-header] nav a")).toHaveCount(2);
     await expect(page.locator("article footer")).toBeVisible();
