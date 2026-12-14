@@ -19,6 +19,7 @@ env:
   BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
   PR_NUMBER: ${{ github.event.pull_request.number || '' }}
   IS_FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+  HELPER_SHA256: 1a53c91ee395be54396b67a094606794eb29812376eff75866cbf69d2264b17b
 jobs:
   dates:
     name: ${{ github.event.deleted && 'Deletion dates' || github.event_name == 'workflow_dispatch' && 'Recovery dates' || 'dates' }}
@@ -73,7 +74,7 @@ jobs:
       - run: npm run build
 
   browser_inventory:
-    name: ${{ github.event_name == 'workflow_dispatch' && 'Recovery Browser inventory' || 'Browser inventory' }}
+    name: ${{ github.event.deleted && 'Deletion Browser inventory' || github.event_name == 'workflow_dispatch' && 'Recovery Browser inventory' || 'Browser inventory' }}
     if: github.event.deleted != true
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -98,13 +99,17 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts --no-audit
       - name: Plan native shards; keep hosted fallback without validated GMK receipts
         id: plan
-        run: node .ci-tools/scripts/ci/browser-shards.mjs plan .ci-plan
+        run: |
+          echo "$HELPER_SHA256  .ci-tools/scripts/ci/browser-shards.mjs" | sha256sum -c -
+          node .ci-tools/scripts/ci/browser-shards.mjs plan .ci-plan
       - name: Read optional GMK offer once after inventory (anonymous; no credentials)
         id: offer
-        run: node .ci-tools/scripts/ci/browser-shards.mjs offer .ci-plan
+        run: |
+          echo "$HELPER_SHA256  .ci-tools/scripts/ci/browser-shards.mjs" | sha256sum -c -
+          node .ci-tools/scripts/ci/browser-shards.mjs offer .ci-plan
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: browser-plan-${{ github.run_id }}-${{ github.run_attempt }}
@@ -116,7 +121,7 @@ jobs:
   browser_shards:
     needs: browser_inventory
     if: github.event.deleted != true
-    name: ${{ github.event_name == 'workflow_dispatch' && 'Recovery Browser shard' || 'Browser shard' }} (${{ matrix.project }}, ${{ matrix.index }}/${{ matrix.total }})
+    name: ${{ github.event.deleted && 'Deletion Browser shard' || github.event_name == 'workflow_dispatch' && 'Recovery Browser shard' || 'Browser shard' }} (${{ matrix.project }}, ${{ matrix.index }}/${{ matrix.total }})
     runs-on: ubuntu-latest
     # Optional eight-minute receipt wait + original forty-minute test envelope.
     timeout-minutes: 55
@@ -142,7 +147,9 @@ jobs:
         env:
           PROJECT: ${{ matrix.project }}
           INDEX: ${{ matrix.index }}
-        run: node .ci-tools/scripts/ci/browser-shards.mjs wait .ci-shard "$PROJECT" "$INDEX"
+        run: |
+          echo "$HELPER_SHA256  .ci-tools/scripts/ci/browser-shards.mjs" | sha256sum -c -
+          node .ci-tools/scripts/ci/browser-shards.mjs wait .ci-shard "$PROJECT" "$INDEX"
       - run: npm ci
         if: steps.route.outputs.hosted == 'true'
       - run: npx playwright install --with-deps chromium
@@ -152,7 +159,9 @@ jobs:
         env:
           PROJECT: ${{ matrix.project }}
           INDEX: ${{ matrix.index }}
-        run: node .ci-tools/scripts/ci/browser-shards.mjs run .ci-shard "$PROJECT" "$INDEX"
+        run: |
+          echo "$HELPER_SHA256  .ci-tools/scripts/ci/browser-shards.mjs" | sha256sum -c -
+          node .ci-tools/scripts/ci/browser-shards.mjs run .ci-shard "$PROJECT" "$INDEX"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
@@ -195,13 +204,31 @@ jobs:
           INVENTORY: ${{ needs.browser_inventory.result }}
         run: |
           test "$INVENTORY" = success
-      - *checkout-candidate
+      # Only Git identity and first-parent metadata come from the candidate.
+      # No candidate package scripts or Playwright config in the verifier.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ inputs.revision || github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /.github/workflows/check.yml
       - *checkout-tools
+      - name: Read the verifier toolchain from reviewed main independently of the candidate
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 5e8b6432285315db963657bbde90579e8de8f8b5
+          path: .ci-verifier
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /package.json
+            /package-lock.json
+      - run: cp .ci-verifier/package.json .ci-verifier/package-lock.json .
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts --no-audit
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: browser-plan-${{ github.run_id }}-${{ github.run_attempt }}
@@ -214,7 +241,9 @@ jobs:
       - name: Independently verify complete receipts and merged blob outcomes
         env:
           PROJECT: ${{ matrix.project }}
-        run: node .ci-tools/scripts/ci/browser-shards.mjs aggregate .ci-artifacts "$PROJECT"
+        run: |
+          echo "$HELPER_SHA256  .ci-tools/scripts/ci/browser-shards.mjs" | sha256sum -c -
+          node .ci-tools/scripts/ci/browser-shards.mjs aggregate .ci-artifacts "$PROJECT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:

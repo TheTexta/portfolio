@@ -128,9 +128,11 @@ fixture exists only in the disposable browser-test copy; the public article
 uses the colour animation.
 
 GitHub-hosted execution is the default when the plan has no authenticated GMK
-offer. Eligible owner revisions may use disposable offline Linux VMs. A test
-failure is final for that assignment. No repository secrets or persistent
-self-hosted runner are needed.
+offer. Eligible owner revisions may use disposable offline Linux VMs. Once an
+offer is accepted, the aggregate verifies the routing decision for each slot,
+including hosted overflow. A missing decision or unexpected skip cannot pass.
+A test failure is final for that assignment. No repository secrets or
+persistent self-hosted runner are needed.
 
 Run `npx --no-install vitest run --coverage` for V8 coverage of the Vitest
 suite only. Keep running `npm test` separately for the Photo Graph algorithm

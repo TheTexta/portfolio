@@ -349,7 +349,7 @@ export async function waitForSlot(
       // executed failures on hosted. Retry only the read until the bounded limit.
     }
     if (now() >= until) break;
-    await pause(Math.min(20_000, until - now()));
+    await pause(Math.min(30_000, until - now()));
   } while (now() <= until);
   return { source: "blocked", check: null };
 }
@@ -403,6 +403,7 @@ export function inventory(
             ].includes(test.status) &&
               Array.isArray(test.results) &&
               test.results.length > 0 &&
+              ["passed", "failed", "skipped"].includes(test.expectedStatus) &&
               test.results.every(
                 (r) =>
                   Number.isFinite(r.duration) &&
@@ -412,14 +413,16 @@ export function inventory(
                   ),
               ) &&
               (test.status === "skipped"
-                ? last === "skipped" &&
-                  (completed === "complete" ||
-                    test.expectedStatus === "skipped")
+                ? last === "skipped" && test.expectedStatus === "skipped"
                 : test.status === "flaky"
-                  ? test.results.length > 1 && last === test.expectedStatus
+                  ? last === "passed" &&
+                    test.expectedStatus === "passed" &&
+                    test.results.some((r) =>
+                      ["failed", "timedOut"].includes(r.status),
+                    )
                   : test.status === "unexpected"
                     ? last !== test.expectedStatus && last !== "skipped"
-                    : last === test.expectedStatus),
+                    : last === test.expectedStatus && last !== "skipped"),
             "Unsuccessful or interrupted test",
           );
         }
@@ -984,6 +987,14 @@ async function aggregate(directory, project, context) {
         "Local evidence mismatch",
       );
     } else {
+      if (plan.offer !== null) {
+        const check = await findReceipt(context, `${project}-${shard.index}`);
+        ensure(
+          slotReceipt(check, plan, project, shard, manifest).status ===
+            "hosted",
+          "Missing live authorization for hosted slot",
+        );
+      }
       elapsed.push(receipt.wall_ms);
       ensure(
         receipt.blob_sha256 === (await fileDigest(`${path}/blob.zip`)) &&
