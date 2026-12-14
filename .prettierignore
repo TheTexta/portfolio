@@ -9,3 +9,5 @@ public/projects/photo-graph/
 public/projects/grailed-plus/recorded-demo/
 .vercel/
 coverage/
+# Byte-pinned CMS assets are formatted upstream and verified by cms/sync.mjs.
+/lib/shared-cms/
