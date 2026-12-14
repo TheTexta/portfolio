@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { samplePlayback } from "./fixtures/playback";
+import { revealScene, samplePlayback } from "./fixtures/playback";
 
 const figure = (page: Page) =>
   page.getByRole("figure", {
@@ -24,7 +24,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       await page.setViewportSize({ width: 320, height: 844 });
     await page.goto("/write-ups/photo-graph");
     const demo = figure(page);
-    await demo.scrollIntoViewIfNeeded();
+    await revealScene(demo);
     const range = demo.getByRole("slider", {
       name: "Neighbour selection timeline",
     });
@@ -142,7 +142,7 @@ test("records the carried input, reverse nomination and exact zero-weight bounda
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/write-ups/photo-graph");
   const demo = figure(page);
-  await demo.scrollIntoViewIfNeeded();
+  await revealScene(demo);
   await expect(demo.getByRole("slider")).toBeEnabled({ timeout: 45000 });
   const scene = demo.locator("[data-neighbour-scene]");
   const sample = await samplePlayback(demo);
@@ -195,7 +195,7 @@ test("a user pause survives leaving the figure and keyboard seeks can be interru
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/write-ups/photo-graph");
   const demo = figure(page);
-  await demo.scrollIntoViewIfNeeded();
+  await revealScene(demo);
   const range = demo.getByRole("slider");
   await expect(range).toBeEnabled({ timeout: 45000 });
   await range.hover();
@@ -234,7 +234,7 @@ test("WebGL failure keeps the static graph and mathematical record readable", as
   });
   await page.goto("/write-ups/photo-graph");
   const demo = figure(page);
-  await demo.scrollIntoViewIfNeeded();
+  await revealScene(demo);
   await expect(demo.getByRole("status")).toContainText(
     "renderer could not start",
     { timeout: 45000 },

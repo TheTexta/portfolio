@@ -66,9 +66,18 @@ test.beforeEach(async ({ context, page }) => {
 });
 
 async function openSettings(page: Page) {
+  // The SSR button has no handler yet. The first client measurement runs
+  // after hydration, even when a test deliberately holds the 3D import.
+  await expect(page.locator("[data-settings-open]")).toHaveCSS(
+    "--photo-graph-height",
+    /^[1-9]\d*px$/,
+  );
   await page
     .getByRole("button", { name: "Open graph controls", exact: true })
     .click();
+  await expect(
+    page.getByRole("button", { name: "Close graph controls", exact: true }),
+  ).toHaveAttribute("aria-expanded", "true");
 }
 
 async function selectBrowserPhotograph(page: Page) {
@@ -2745,9 +2754,11 @@ test("context loss restores 2D with an accessible explanation and a retry", asyn
     .click();
   await mode(page, "3d").locator("canvas").dispatchEvent("webglcontextlost");
   await expect(mode(page, "2d").locator("canvas").first()).toBeVisible();
-  await expect(
-    page.getByText(/3D is unavailable on this device/),
-  ).toBeVisible();
+  // The outgoing loading overlay also has status semantics during its exit.
+  const fallback = page
+    .getByRole("status")
+    .filter({ hasText: /3D is unavailable on this device/ });
+  await expect(fallback).toBeVisible();
   expect(await browser!.evaluate((element) => element.isConnected)).toBe(true);
   await expect(
     page.getByLabel("Select a photograph", { exact: true }),
@@ -2755,7 +2766,7 @@ test("context loss restores 2D with an accessible explanation and a retry", asyn
   await page.setViewportSize({ width: 844, height: 390 });
   const disclosure = page.locator("details");
   const disclosureBounds = (await disclosure.boundingBox())!;
-  const statusBounds = (await page.getByRole("status").boundingBox())!;
+  const statusBounds = (await fallback.boundingBox())!;
   expect(disclosureBounds.y).toBeGreaterThanOrEqual(0);
   expect(disclosureBounds.y + disclosureBounds.height).toBeLessThanOrEqual(
     statusBounds.y,

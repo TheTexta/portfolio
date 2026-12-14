@@ -1,5 +1,15 @@
 import { expect, type Locator } from "@playwright/test";
 
+export async function revealScene(figure: Locator) {
+  // The figure exists in SSR. The player's first effect writes data-time
+  // after the scene's layout effect has installed its visibility observer.
+  const player = figure.locator("[data-animation-player]");
+  await expect(player).toHaveAttribute("data-time", /\d/);
+  const scene = player.locator("[data-elliot-demo], [data-neighbour-scene]");
+  await scene.scrollIntoViewIfNeeded();
+  await expect(scene).toBeInViewport();
+}
+
 // Cross the real autoplay threshold even for a player near the article top.
 // Scroll towards the side with more space, just far enough to leave the view.
 export async function leavePlayer(player: Locator) {
