@@ -128,7 +128,7 @@ The homepage, project browsing interfaces, case studies, and navigation should r
 
 Treat public project URLs as persistent unless the task explicitly involves changing routing. Add redirects when replacing existing public routes where appropriate.
 
-For every substantive change to a public page's content, links, or structured data, update its `lastModified` in `PUBLIC_PAGES` in `lib/seo.ts` in the same change. Use the UTC production publication date as a fixed `YYYY-MM-DD` string. Never refresh dates automatically on build or deployment, or change dates for unaffected pages.
+Review `npm run seo:dates` on committed release content. Prepare `lib/sitemap-dates.json` before release; `PUBLIC_PAGES` consumes it directly. UTC committer dates estimate significant changes; verified UTC production publication dates take precedence. Follow [the date policy](docs/seo/indexing.md#sitemap-dates) for overrides, external updates and the post-promotion checkpoint. Never advance dates just for builds or deployments.
 
 ## Supabase
 

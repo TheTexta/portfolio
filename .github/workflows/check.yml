@@ -6,6 +6,23 @@ on:
 permissions:
   contents: read
 jobs:
+  dates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Check the candidate, not GitHub's temporary merge timestamp.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run seo:dates -- --check
+
   validate:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -50,11 +67,12 @@ jobs:
 
   check:
     if: always()
-    needs: [validate, browser]
+    needs: [dates, validate, browser]
     runs-on: ubuntu-latest
     timeout-minutes: 1
     steps:
-      - name: Require validation and both browser projects to pass
+      - name: Require date validation, project checks and both browser projects to pass
         run: |
+          test "${{ needs.dates.result }}" = "success"
           test "${{ needs.validate.result }}" = "success"
           test "${{ needs.browser.result }}" = "success"

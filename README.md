@@ -115,6 +115,11 @@ tests use local fixtures, not production services. For a local production server
 run `npm run build`, then `npm start`. Browser-test setup and isolated Auth checks
 are in the [development guide](docs/development.md#tests).
 
+`npm run seo:dates` reports per-page sitemap dates for committed `HEAD`.
+See [date review and overrides](docs/seo/indexing.md#sitemap-dates) and the
+[release procedure](docs/development.md#frontend-deployment) for preparing
+the tracked manifest and running `npm run release:prepare` before approval.
+
 ## Architecture and design
 
 - Next.js 16 App Router, React 19, TypeScript and Tailwind CSS v4.

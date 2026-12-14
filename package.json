@@ -22,6 +22,8 @@
     "test": "vitest run && npm run test:algorithms",
     "test:e2e": "playwright test",
     "seo:validate": "tsx scripts/seo/validate-indexing.ts",
+    "seo:dates": "tsx scripts/seo/dates.mts",
+    "release:prepare": "tsx scripts/seo/dates.mts --bundle",
     "admin:validate-auth": "tsx scripts/admin/validate-auth.ts",
     "photo-graph:doctor": "tsx scripts/photo-graph/doctor.ts",
     "photo-graph:copy:r2": "tsx scripts/photo-graph/copy-media-to-r2.ts",

@@ -3,9 +3,8 @@
 ## Sources and route policy
 
 `lib/site-config.ts` holds identity and official profile links. `lib/seo.ts`
-defines public-page metadata, preview images and content-update dates.
-Update a page's `lastModified` after significant changes to content, links or
-structured data; sitemap generation does not advance dates automatically.
+defines public-page metadata and preview images. `PUBLIC_PAGES` reads its
+`lastModified` values from `lib/sitemap-dates.json`.
 
 Project imagery/dimensions come from the shared catalogue. Public pages include
 Open Graph/Twitter previews, JSON-LD and permission for large Google image
@@ -28,6 +27,72 @@ Open Graph URL and JSON-LD. Only `/` appears in the sitemap. `/portfolio` remain
 a 200 compatibility alias declaring `/` as its canonical; it does not redirect
 back because browsers may still cache the former permanent `/` → `/portfolio`
 redirect. Current navigation and section links use `/` and its fragments.
+
+## Sitemap dates
+
+Use the **UTC date of significant public change**. The committer date is an
+estimate, not proof of publication. Start in a full checkout of the release
+revision, after committing content locally:
+
+```bash
+npm run seo:dates               # read-only, compares published snapshot to HEAD
+npm run seo:dates -- --prepare  # write only lib/sitemap-dates.json
+npm run seo:dates -- --check    # read-only, fails on stale or unverifiable input
+```
+
+Review the report and include the prepared manifest in the release change.
+The CLI [release procedure](../development.md#frontend-deployment) also
+prepares dates inside the actual upload directory before the dry run.
+For a Git-triggered build the manifest **must already be in the branch**:
+CI checks it, never writes it. Prefer fast-forwarding the reviewed history.
+Recheck the actual production history after a merge, rebase or squash; a new
+merge timestamp can change the UTC day and rewritten SHAs invalidate overrides.
+Don't rely on a separate CI job to update or hold a Vercel deployment.
+
+`scripts/seo/published.json` starts at the reviewed `e81dec2` correction.
+The scanner walks first parents from that checkpoint, comparing each snapshot
+to its predecessor, including merges. The last qualifying commit in that order
+wins (`%ct`, UTC), even for non-monotonic clocks. Returning to published
+content retains its date. Builds, shallow clones and Git-free uploads use the
+prepared file directly. Incomplete history blocks fresh preparation; restore
+full history rather than inferring a creation date.
+
+The comparison follows page imports, MDX, example data and assets, visible
+component copy, catalogue fields, links and metadata. Shared site JSON-LD is
+emitted on every page. Navigation boilerplate and other projects inside
+embedded browsers don't make an article new. Review flagged logic changes
+(especially interactive demonstrations), dynamic content and new component
+or data sources before release. Static analysis cannot establish their public
+significance. Keep the page mapping and its tests current.
+
+For exceptions add an entry to `overrides` in `scripts/seo/published.json`.
+Use a registry key, the full first-parent SHA from `git log --first-parent`,
+one action and a short reason. For example, for an independently verified
+external update on the initial snapshot:
+
+```json
+{
+  "page": "photoGraph",
+  "sha": "e81dec218ee1051e7c4485c1e9d8f7b7da1db4a4",
+  "action": "published",
+  "date": "2026-12-16",
+  "reason": "Verified public gallery update"
+}
+```
+
+`include` counts that commit; `exclude` skips it for that page. Omit `date`
+for both. `published` uses a verified `YYYY-MM-DD` instead, including a held
+release, later promotion or CMS-only change (bind to the revision serving it).
+Never use admin save times, object timestamps or today's date. Decisions
+apply at their SHA only; a later substantive update supersedes them. Re-run
+preparation and review the diff. Keep reasons free of sensitive information.
+
+**Only after confirmed promotion**, copy the exact promoted source SHA into
+`sha`, its verified page dates into `dates`, and retire consumed overrides.
+Reconcile any publication-day differences in the tracked manifest and review
+the correction for release. Record the checkpoint in source control, then run
+`--check`. A failed or unpromoted candidate must not move this checkpoint.
+For rollback restore the verified checkpoint for the version actually served.
 
 ## HTTP validation
 

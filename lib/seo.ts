@@ -8,6 +8,7 @@ import {
 } from "@/app/components/projects/project-catalog";
 import { PROJECT_ROUTES } from "@/app/components/projects/project-routes";
 import { SITE_ORIGIN, SITE_PROFILE } from "@/lib/site-config";
+import dates from "@/lib/sitemap-dates.json";
 
 type PublicPage = {
   path: string;
@@ -26,20 +27,20 @@ const tvmDiscordBot = getProject("tvm-discord-bot");
 const botOrNot = getProject("bot-or-not");
 const portfolioDesign = getProject("portfolio-design");
 
-// Update these dates when the corresponding public content changes significantly.
+// Prepared from reviewed publication history before release (npm run seo:dates).
 export const PUBLIC_PAGES = {
   portfolio: {
     path: PROJECT_ROUTES.home,
     title: `${SITE_PROFILE.name} — Software Developer & Creative Technologist`,
     description: SITE_PROFILE.description,
-    lastModified: "2026-12-12",
+    lastModified: dates.portfolio,
     image: photoGraph,
   },
   photoGraph: {
     path: PROJECT_ROUTES.photoGraph,
     title: `${photoGraph.title} — ${SITE_PROFILE.name}`,
     description: photoGraph.summary,
-    lastModified: "2026-12-13",
+    lastModified: dates.photoGraph,
     image: photoGraph,
     project: photoGraph,
   },
@@ -47,7 +48,7 @@ export const PUBLIC_PAGES = {
     path: PROJECT_ROUTES.elliotMairetWriteUp,
     title: `${elliotMairet.title} — ${SITE_PROFILE.name}`,
     description: elliotMairet.summary,
-    lastModified: "2026-12-12",
+    lastModified: dates.elliotMairet,
     image: elliotMairet,
     project: elliotMairet,
   },
@@ -55,7 +56,7 @@ export const PUBLIC_PAGES = {
     path: PROJECT_ROUTES.bur1alritesWriteUp,
     title: `${bur1alrites.title} — ${SITE_PROFILE.name}`,
     description: bur1alrites.summary,
-    lastModified: "2026-12-12",
+    lastModified: dates.bur1alrites,
     image: bur1alrites,
     project: bur1alrites,
   },
@@ -63,7 +64,7 @@ export const PUBLIC_PAGES = {
     path: PROJECT_ROUTES.grailedPlusWriteUp,
     title: `${grailedPlus.title} — Engineering case study — ${SITE_PROFILE.name}`,
     description: grailedPlus.summary,
-    lastModified: "2026-11-23",
+    lastModified: dates.grailedPlusEngineering,
     image: grailedPlus,
     project: grailedPlus,
   },
@@ -71,7 +72,7 @@ export const PUBLIC_PAGES = {
     path: PROJECT_ROUTES.tvmDiscordBot,
     title: `${tvmDiscordBot.title} — ${SITE_PROFILE.name}`,
     description: tvmDiscordBot.summary,
-    lastModified: "2026-11-23",
+    lastModified: dates.tvmDiscordBot,
     image: tvmDiscordBot,
     project: tvmDiscordBot,
   },
@@ -79,7 +80,7 @@ export const PUBLIC_PAGES = {
     path: PROJECT_ROUTES.botOrNot,
     title: `${botOrNot.title} — ${SITE_PROFILE.name}`,
     description: botOrNot.summary,
-    lastModified: "2026-11-23",
+    lastModified: dates.botOrNot,
     image: botOrNot,
     project: botOrNot,
   },
@@ -87,7 +88,7 @@ export const PUBLIC_PAGES = {
     path: PROJECT_ROUTES.portfolioDesign,
     title: `${portfolioDesign.title} — ${SITE_PROFILE.name}`,
     description: portfolioDesign.summary,
-    lastModified: "2026-12-12",
+    lastModified: dates.portfolioDesign,
     image: portfolioDesign,
     project: portfolioDesign,
   },
@@ -96,7 +97,7 @@ export const PUBLIC_PAGES = {
     title: `${grailedPlus.title} — Price Insights, Market Compare, Currency, and Dark Mode`,
     description:
       "Explore sample-data Grailed Plus demos for price insights, market comparison, custom currency conversion, seller context, and dark mode.",
-    lastModified: "2026-11-23",
+    lastModified: dates.grailedPlus,
     image: grailedPlus,
     project: grailedPlus,
   },

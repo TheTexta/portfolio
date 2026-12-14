@@ -1,0 +1,328 @@
+import { execFileSync } from "node:child_process";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { expect, it, onTestFinished } from "vitest";
+import { PUBLIC_PAGES } from "@/lib/seo";
+import { scan, type Publication } from "@/scripts/seo/date-history.mjs";
+import { article, articleLinks, pages } from "@/scripts/seo/page-content.mjs";
+
+const dates = {
+  portfolio: "2026-12-12",
+  photoGraph: "2026-12-13",
+  elliotMairet: "2026-12-12",
+  bur1alrites: "2026-12-12",
+  portfolioDesign: "2026-12-12",
+  grailedPlusEngineering: "2026-11-23",
+  tvmDiscordBot: "2026-11-23",
+  botOrNot: "2026-11-23",
+  grailedPlus: "2026-11-23",
+};
+const elliot = "app/write-ups/elliot-mairet/write-up.mdx";
+const catalog = "app/components/projects/project-catalog.ts";
+const install =
+  "app/components/projects/grailed-plus/grailed-plus-install-page.tsx";
+const demo =
+  "app/write-ups/elliot-mairet/_components/colour-demonstrations.tsx";
+const home = "app/components/home-page-content.tsx";
+const text = (file: string) => readFileSync(file, "utf8");
+
+function fixture() {
+  const root = mkdtempSync(join(tmpdir(), "sitemap-"));
+  onTestFinished(() => rmSync(root, { force: true, recursive: true }));
+  const cwd = join(root, "source");
+  mkdirSync(cwd);
+  const git = (...args: string[]) =>
+    execFileSync("git", args, {
+      cwd,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        GIT_CONFIG_GLOBAL: "/dev/null",
+        GIT_CONFIG_NOSYSTEM: "1",
+        GIT_AUTHOR_NAME: "Fixture",
+        GIT_AUTHOR_EMAIL: "test@example.invalid",
+        GIT_COMMITTER_NAME: "Fixture",
+        GIT_COMMITTER_EMAIL: "test@example.invalid",
+        GIT_AUTHOR_DATE: "2025-01-01T00:00:00Z",
+        GIT_COMMITTER_DATE: when,
+      },
+    }).trim();
+  let when = "2026-12-13T22:00:00Z";
+  function commit(time: string, merge?: string) {
+    when = time;
+    git("add", ".");
+    if (merge) git("merge", "--no-ff", merge, "-m", "merge");
+    else git("commit", "-qm", "fixture");
+    return git("rev-parse", "HEAD");
+  }
+  function write(file: string, value: string) {
+    mkdirSync(dirname(join(cwd, file)), { recursive: true });
+    writeFileSync(join(cwd, file), value);
+  }
+  git("init", "-q", "-b", "main");
+  for (const file of [
+    catalog,
+    "app/components/projects/project-routes.ts",
+    "lib/seo.ts",
+    "lib/site-config.ts",
+    install,
+    home,
+  ])
+    write(file, text(file));
+  for (const page of pages) {
+    const { path } = PUBLIC_PAGES[page];
+    const entry = join(
+      page === "grailedPlus" ? "app" : "app/(portfolio)",
+      path,
+      "page.tsx",
+    );
+    write(entry, text(entry));
+    if (path.startsWith("/write-ups/")) {
+      const mdx = `app${path}/write-up.mdx`;
+      write(mdx, text(mdx));
+    }
+  }
+  write(demo, "export const Demo = () => <p>Three colours</p>;");
+  const state: Publication = { sha: commit(when), dates, overrides: [] };
+  const report = () => scan(cwd, state);
+  const proposed = () => JSON.parse(report().json);
+  return { cwd, git, commit, write, state, report, proposed };
+}
+
+it("covers exactly the registry and actual MDX project destinations", () => {
+  expect(Object.keys(articleLinks).sort()).toEqual(pages.toSorted());
+  for (const key of pages) {
+    const { path } = PUBLIC_PAGES[key];
+    if (!path.startsWith("/write-ups/")) continue;
+    const links = [
+      ...text(`app${path}/write-up.mdx`).matchAll(/props\.project\.(\w+Href)/g),
+    ].map((m) => m[1]);
+    expect(articleLinks[key].toSorted()).toEqual([...new Set(links)].sort());
+  }
+});
+
+it("normalizes prose and JSX but retains code, headings, destinations and examples", () => {
+  const content = (s: string) => article(s).content;
+  const body =
+    "## A heading\n\n[Open link](/one)\n\n```js\nx = 42\n```\n\n<Example count={2} />";
+  expect(content("A {/* inline comment */} sentence")).toBe(
+    content("A sentence"),
+  );
+  expect(
+    content(
+      `import X from "./new"\n\n{/* note */}\n\n${body.replace("Open link", "Open\nlink").replace("{2}", "{ 2 }")}`,
+    ),
+  ).toBe(content(body));
+  for (const change of [
+    ["##", "#"],
+    ["42", "43"],
+    ["/one", "/two"],
+    ["{2}", "{3}"],
+    ["x =", "x  ="],
+  ])
+    expect(content(body.replace(change[0], change[1]))).not.toBe(content(body));
+});
+
+it("ignores internal metadata names and unused config, but follows root JSON-LD", () => {
+  const { write, commit, proposed } = fixture();
+  const config = "lib/site-config.ts";
+  write(config, text(config).replace("role:", 'privateNote: "test", role:'));
+  write("lib/seo.ts", text("lib/seo.ts").replaceAll("imageId", "previewId"));
+  commit("2026-12-16T00:00:00Z");
+  expect(proposed()).toEqual(dates);
+  write(
+    config,
+    text(config).replace(
+      "https://github.com/TheTexta",
+      "https://example.org/profile",
+    ),
+  );
+  commit("2026-12-17T00:00:00Z");
+  expect(new Set(Object.values(proposed()))).toEqual(new Set(["2026-12-17"]));
+});
+
+it("isolates Elliot, uses UTC committer time and topology, and preserves a fully reverted publication", () => {
+  const { write, commit, proposed, report } = fixture();
+  expect(proposed()).toEqual(dates);
+  write(elliot, text(elliot) + "\nFirst change\n");
+  commit("2026-12-14T19:00:00-05:00");
+  expect(proposed()).toEqual({ ...dates, elliotMairet: "2026-12-15" });
+  write(elliot, text(elliot) + "\nSecond change\n");
+  const latest = commit("2026-12-15T00:05:00Z");
+  const result = report();
+  expect(result.rows.find((r) => r.page === "elliotMairet")?.commit).toBe(
+    latest,
+  );
+  expect(report().json).toBe(result.json);
+  write(elliot, text(elliot));
+  commit("2026-12-16T00:00:00Z");
+  expect(proposed()).toEqual(dates);
+});
+
+it("scopes shared fields, product copy, home links, poster bytes and metadata", () => {
+  const { write, commit, proposed } = fixture();
+  const summary = text(catalog).replace(
+    "A photography archive",
+    "A public photography archive",
+  );
+  write(catalog, summary);
+  commit("2026-12-15T04:00:00Z");
+  const pair = {
+    ...dates,
+    portfolio: "2026-12-15",
+    elliotMairet: "2026-12-15",
+  };
+  expect(proposed()).toEqual(pair);
+  write(
+    catalog,
+    summary
+      .replace("Live client archive", "Client gallery")
+      .replace("previewScale: 0.85", "previewScale: 0.9"),
+  );
+  commit("2026-12-16T00:00:00Z");
+  expect(proposed()).toEqual({ ...pair, elliotMairet: "2026-12-16" });
+  write(
+    install,
+    text(install).replace("Search beyond Grailed", "Search other markets"),
+  );
+  commit("2026-12-17T00:00:00Z");
+  expect(proposed()).toEqual({
+    ...pair,
+    elliotMairet: "2026-12-16",
+    grailedPlus: "2026-12-17",
+  });
+  write(
+    home,
+    text(home).replace("https://github.com/TheTexta", "https://example.org"),
+  );
+  write(
+    "lib/seo.ts",
+    text("lib/seo.ts").replace("Engineering case study", "Engineering report"),
+  );
+  commit("2026-12-18T00:00:00Z");
+  expect(proposed()).toEqual({
+    ...pair,
+    portfolio: "2026-12-18",
+    elliotMairet: "2026-12-16",
+    grailedPlus: "2026-12-17",
+    grailedPlusEngineering: "2026-12-18",
+  });
+  write("public/projects/posters/elliot-mairet.png", "new image");
+  commit("2026-12-19T00:00:00Z");
+  expect(proposed()).toEqual({
+    ...dates,
+    portfolio: "2026-12-19",
+    elliotMairet: "2026-12-19",
+    grailedPlus: "2026-12-17",
+    grailedPlusEngineering: "2026-12-18",
+  });
+});
+
+it("ignores styles, admin, output, comments and renames but follows the moved demo and its data", () => {
+  const { write, git, commit, proposed } = fixture();
+  write(home, text(home).replace("space-y-12", "space-y-20"));
+  write("app/globals.css", "p {color: red}");
+  commit("2026-12-14T03:00:00Z");
+  write("app/admin/page.tsx", "export default 1");
+  commit("2026-12-15T01:00:00Z");
+  write(
+    "lib/seo.ts",
+    text("lib/seo.ts").replace("dates.portfolio,", '"2026-12-16",'),
+  );
+  write("lib/sitemap-dates.json", "{}");
+  commit("2026-12-16T01:00:00Z");
+  const moved = demo.replace("colour-demonstrations", "moved");
+  git("mv", demo, moved);
+  write(
+    elliot,
+    text(elliot).replace("colour-demonstrations", "moved") +
+      "\n{/* internal */}\n",
+  );
+  commit("2026-12-17T01:00:00Z");
+  expect(proposed()).toEqual(dates);
+  write(
+    moved,
+    'import data from "./data.json";\nexport const Demo = () => <p>Three colours: {data.count}</p>;',
+  );
+  const data = join(dirname(moved), "data.json");
+  write(data, '{"count":1}');
+  commit("2026-12-18T01:00:00Z");
+  write(data, '{ "count": 2 }');
+  commit("2026-12-19T01:00:00Z");
+  expect(proposed()).toEqual({ ...dates, elliotMairet: "2026-12-19" });
+});
+
+it("dates merges against their first parent and refuses shallow history", () => {
+  const { cwd, git, write, commit, proposed, state } = fixture();
+  git("switch", "-qc", "topic");
+  write(elliot, text(elliot) + "\nNew paragraph\n");
+  commit("2026-12-29T00:00:00Z");
+  git("switch", "-q", "main");
+  commit("2026-12-20T00:00:00Z", "topic");
+  expect(proposed()).toEqual({ ...dates, elliotMairet: "2026-12-20" });
+  const shallow = join(cwd, "../shallow");
+  git("clone", "-q", "--depth=1", pathToFileURL(cwd).href, shallow);
+  expect(() => scan(shallow, state)).toThrow(/Shallow/);
+});
+
+it("scopes decisions to one change, flags ambiguous logic and resumes after verified external updates", () => {
+  const { report, write, commit, proposed, state } = fixture();
+  state.overrides.push({
+    page: "photoGraph",
+    sha: state.sha,
+    action: "published",
+    date: "2026-12-15",
+    reason: "Verified public example",
+  });
+  write(
+    demo,
+    "const scale = 2; export const Demo = () => <p>Three colours</p>;",
+  );
+  const sha = commit("2026-12-16T00:00:00Z");
+  expect(
+    report().rows.find((r) => r.page === "elliotMairet")?.notes[0],
+  ).toMatch(/review/);
+  state.overrides.push({
+    page: "elliotMairet",
+    sha,
+    action: "include",
+    reason: "Example behavior",
+  });
+  expect(proposed()).toEqual({
+    ...dates,
+    photoGraph: "2026-12-15",
+    elliotMairet: "2026-12-16",
+  });
+  write(elliot, text(elliot) + "\nTypo\n");
+  state.overrides.push({
+    page: "elliotMairet",
+    sha: commit("2026-12-17T00:00:00Z"),
+    action: "exclude",
+    reason: "Minor typo",
+  });
+  expect(proposed().elliotMairet).toBe("2026-12-16");
+  write(elliot, text(elliot) + "\nNew lead\n");
+  state.overrides.push({
+    page: "elliotMairet",
+    sha: commit("2026-12-18T00:00:00Z"),
+    action: "published",
+    date: "2026-12-20",
+    reason: "Held for publication",
+  });
+  expect(proposed().elliotMairet).toBe("2026-12-20");
+  write(elliot, text(elliot) + "\nNew example\n");
+  commit("2026-12-21T00:00:00Z");
+  expect(proposed()).toEqual({
+    ...dates,
+    photoGraph: "2026-12-15",
+    elliotMairet: "2026-12-21",
+  });
+});

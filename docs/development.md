@@ -114,7 +114,8 @@ Linux needs `xvfb-run -a npm run test:e2e`.
 [Checks CI](../.github/workflows/check.yml) runs validation, tests, Auth checks and
 a production build for pull requests and pushes to `main`. Desktop/mobile browser
 projects run in separate jobs after validation, with failure artifacts and bounded
-timeouts. The final `check` gate requires validation and both browser jobs.
+timeouts. Only the read-only sitemap date job fetches full history. The final
+`check` gate requires date validation, project checks and both browser jobs.
 
 For a local production build, run `npm run build`, then `npm start`. Search-signal
 smoke checks are documented in [indexing](seo/indexing.md#http-validation).
@@ -131,13 +132,27 @@ Production variables are managed in Vercel, not copied from stale local files.
 `.vercelignore` excludes environment files, `.tmp/` fixtures, documentation caches
 and browser artifacts from CLI uploads. The reviewed release sequence is:
 
-1. Inspect upload inputs with `vercel deploy --dry --json`.
-2. With authorization, build an unpromoted production deployment using
-   `vercel deploy --prod --skip-domain`.
-3. Validate that deployment before switching the live domain with
+1. Select the intended first-parent release commit by checking it out in a
+   full clone. Follow [sitemap date review](seo/indexing.md#sitemap-dates);
+   include the reviewed manifest in the release change. Verify the production
+   branch and automatic deployment settings separately. This repository's
+   workflow validates source; it doesn't control Vercel's Git integration.
+2. With `vercel` on PATH and the intended CLI account verified, run
+   `npm run release:prepare`. This scans committed `HEAD`, extracts that SHA
+   into a fresh `.tmp/release-*`, writes its dates there, runs
+   `vercel deploy --dry --json` for the explicit project/scope and checks
+   for `lib/sitemap-dates.json`. Review the adjacent `.upload.json` and the
+   printed SHA. Stop on failure. Untracked files and working edits are not
+   part of the candidate. For the following commands **change directory into
+   that exact printed release directory**; keep it unmodified.
+3. With authorization, build an unpromoted production deployment using
+   `vercel deploy --prod --skip-domain --project portfolio --scope thetextas-projects`.
+4. Validate that deployment before switching the live domain with
    `vercel promote <deployment-url> --yes`.
-4. Retain the previous deployment URL for rollback, accounting for any
-   data/media compatibility requirements.
+5. After confirming promotion and live XML, record the published SHA and
+   dates in the original checkout as described in the date policy. Retain
+   the previous deployment URL and matching checkpoint for rollback, accounting
+   for data/media compatibility.
 
 Photo Graph's Supabase originals are not retained: an old Supabase-only app
 cannot be made safe merely by promoting its deployment. Follow the
