@@ -2828,8 +2828,12 @@ test.describe("bounded texture budget", () => {
             w: 1000,
             h: 1000,
             renderArea: 1000000,
-            x: 0,
-            y: 0,
+            // Keep the native viewport and overlap all 103 sprites, but
+            // spread their centres to bound software rasterization. Fitting
+            // 1650 units into 720px at 1x or 390px at 2x still requires
+            // > 375 physical pixels per photo before budget downscaling.
+            x: ((index % 11) - 5) * 65,
+            y: (Math.floor(index / 11) - 4.5) * 72,
             z: 0,
           })),
           links: [],
@@ -2871,17 +2875,22 @@ test.describe("bounded texture budget", () => {
     await enable3D(page);
     // Hosted software WebGL can take 40s just to reach the last batch of
     // overlapping sprites. Wait for all uploads before measuring refetches.
-    await expect
-      .poll(
-        () =>
-          page.evaluate(
-            () =>
-              (window as unknown as { graphTextureUploads: unknown[] })
-                .graphTextureUploads.length,
-          ),
-        { timeout: 75_000 },
-      )
-      .toBeGreaterThanOrEqual(103);
+    // Sample in Chromium: tracing repeated driver round trips can delay the
+    // final sample past the deadline even after upload 103 has completed.
+    await page.waitForFunction(
+      () => {
+        const { graphTextureUploads } = window as unknown as {
+          graphTextureUploads: { width: number; height: number }[];
+        };
+        return (
+          graphTextureUploads.filter(
+            ({ width, height }) => width === 349 && height === 349,
+          ).length >= 103
+        );
+      },
+      undefined,
+      { timeout: 75_000, polling: 100 },
+    );
     const uploads = await page.evaluate(
       () =>
         (
@@ -2890,9 +2899,15 @@ test.describe("bounded texture budget", () => {
           }
         ).graphTextureUploads,
     );
+    expect(uploads.length).toBeGreaterThanOrEqual(103);
     expect(
       uploads.every(({ width, height }) => width <= 349 && height <= 349),
     ).toBe(true);
+    expect(new Set(requests).size).toBe(103);
+    expect(requests).toHaveLength(103);
+    expect(
+      uploads.filter(({ width, height }) => width === 349 && height === 349),
+    ).toHaveLength(103);
     const count = requests.length;
     // Observe several real 500 ms budget scans; a static viewport must stay quiet.
     await page.waitForTimeout(1600);

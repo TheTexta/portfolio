@@ -38,8 +38,16 @@ test.beforeEach(async ({ context }) => {
 
 async function expectHome(page: Page) {
   await expect(page).toHaveURL("/");
+  // The brand link loads a new document, even from a homepage fragment.
+  // Its URL commits before the browser finishes loading the client scripts.
+  await page.waitForLoadState("load", { timeout: 5000 });
   await expect(page.locator(".project-focus-view")).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await waitForProjectRail(page);
+  await expect(page.locator("#projects .project-rail-track")).toHaveCSS(
+    "animation-name",
+    "none",
+  );
 }
 
 async function activateHeaderLink(
@@ -277,6 +285,33 @@ test("article return links do not highlight section targets", async ({
   }
 });
 
+test("touch navigation opens About and returns home", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, "Touch navigation");
+  await page.goto("/");
+  await expectHome(page);
+  const nav = page.getByRole("navigation", { name: "Site navigation" });
+  await nav.getByRole("link", { name: "About", exact: true }).tap();
+  await expectSection(page, "about");
+  // Reveal the non-sticky mobile header but keep a measurable scroll offset.
+  // A locator tap would scroll the partially visible link fully into view.
+  const home = nav.getByRole("link", { name: "Dexter Young", exact: true });
+  await page.evaluate(() => window.scrollTo({ top: 8, behavior: "instant" }));
+  await expect(home).toBeInViewport();
+  const point = await home.evaluate((link) => {
+    const box = link.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    return { x, y, hit: link.contains(document.elementFromPoint(x, y)) };
+  });
+  expect(point.hit).toBe(true);
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await page.touchscreen.tap(point.x, point.y);
+  await expectHome(page);
+});
+
 test("the home brand resets project focus, section scroll, and history", async ({
   page,
   isMobile,
@@ -292,6 +327,7 @@ test("the home brand resets project focus, section scroll, and history", async (
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     if (hash.startsWith("#project-"))
       await expect(page.locator(".project-focus-view")).toBeVisible();
+    else if (hash) await expect(page.locator(hash)).toBeFocused();
     const home = page
       .getByRole("navigation", { name: "Site navigation" })
       .getByRole("link", { name: "Dexter Young", exact: true });

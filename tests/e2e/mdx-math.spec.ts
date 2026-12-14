@@ -13,12 +13,13 @@ async function expectAuthoredMath(page: Page) {
   await expect(equations).toHaveCount(5);
   await expect(
     equations.locator('annotation[encoding="application/x-tex"]'),
-  ).toContainText([
-    String.raw`\operatorname{Lab}`,
-    String.raw`\Delta E_{00}`,
-    String.raw`\longrightarrow`,
-    "R_Tx_Cx_H",
-    String.raw`\frac{d}{\tau}`,
+  ).toHaveText([
+    String.raw`{v}_i = \operatorname{Lab}(\overline {\operatorname{RGB}}(I_i))`,
+    String.raw`d_{ij} = \Delta E_{00}(v_i, v_j)`,
+    String.raw`[L_k^*,a_k^*,b_k^*]\;\longrightarrow\;[L_k^*,C_k',h_k'],
+\qquad a_k'=(1+G_{ij})a_k^*.`,
+    String.raw`d_{ij}=\sqrt{x_L^2+x_C^2+x_H^2+R_Tx_Cx_H}.`,
+    String.raw`s = \max\!\left(0,\min\!\left(1,1-\frac{d}{\tau}\right)\right)`,
   ]);
   await expect(equations.locator('math[display="block"]')).toHaveCount(5);
   await expect(

@@ -168,10 +168,16 @@ test("the write-up theme switch changes the page and only persists on desktop", 
   page,
   isMobile,
 }) => {
-  await page.emulateMedia({ colorScheme: "light" });
+  // The server renders an unchecked input. Observe the hydrated control
+  // following the system preference before testing keyboard interaction.
+  await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/write-ups/bot-or-not");
   const nav = page.locator("main > header > nav");
   const theme = nav.getByRole("checkbox", { name: "Dark mode" });
+  await expect(theme).toBeChecked();
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(theme).not.toBeChecked();
+  await expect(page.locator("html")).toHaveCSS("color-scheme", "light");
   await theme.focus();
   await page.keyboard.press("Space");
   await expect(theme).toBeChecked();
@@ -212,20 +218,26 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
     await expect(outlines).toHaveCount(11);
     const canvas = heading.locator("canvas[data-painted]");
     await expect(canvas).toBeVisible();
-    expect(
-      await canvas.evaluate((element: HTMLCanvasElement) =>
-        element
-          .getContext("2d")!
-          .getImageData(0, 0, element.width, element.height)
-          .data.some((value, index) => index % 4 === 3 && value > 0),
-      ),
-    ).toBe(true);
+    const painted = () =>
+      canvas.evaluate((element: HTMLCanvasElement) => {
+        const box = element.getBoundingClientRect();
+        return (
+          element.width === Math.round(box.width * devicePixelRatio) &&
+          element.height === Math.round(box.height * devicePixelRatio) &&
+          element
+            .getContext("2d")!
+            .getImageData(0, 0, element.width, element.height)
+            .data.some((value, index) => index % 4 === 3 && value > 0)
+        );
+      });
+    await expect.poll(painted).toBe(true);
     const corners = frame.locator(':scope > span[aria-hidden="true"]');
     await expect(corners).toHaveCount(4);
 
     for (const width of [320, 375, 390, 430, 639, 640, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await heading.scrollIntoViewIfNeeded();
+      await expect.poll(painted).toBe(true);
       const stroke = await outlines
         .first()
         .evaluate(
@@ -434,10 +446,12 @@ test("the contact hover sweep uses the panel's white in dark mode", async ({
 
 test("About keeps every write-up visible on mobile and bounds the desktop list", async ({
   page,
+  request,
 }, info) => {
   await page.goto("/#about");
   await waitForProjectRail(page);
   const about = page.getByRole("region", { name: "About", exact: true });
+  await expect(about).toBeFocused();
   await expect(about.getByRole("heading", { name: "About" })).toBeVisible();
   const introduction = about.locator("[data-about-introduction]");
   await expect(introduction.locator("p")).toHaveCount(3);
@@ -454,6 +468,11 @@ test("About keeps every write-up visible on mobile and bounds the desktop list",
     name: "Project write-ups",
   });
   const projects = projectCatalog.filter((project) => project.writeUpHref);
+  // Allow 30s for the initial dev compilation, then time keyboard navigation
+  // independently with the standard assertion deadline.
+  const destination = projects.at(-1)!.writeUpHref!;
+  const article = await request.get(destination, { timeout: 30_000 });
+  expect(article.status()).toBe(200);
   const links = navigation.getByRole("link");
   await expect(links).toHaveCount(projects.length);
   await expect(links).toHaveText(projects.map((project) => project.title));
@@ -562,8 +581,15 @@ test("About keeps every write-up visible on mobile and bounds the desktop list",
     const labelAfterScroll = (await writeUpsHeading.boundingBox())!;
     expect(labelAfterScroll.y).toBeCloseTo(labelBeforeScroll.y, 0);
   }
+  await links.nth(projects.length - 2).focus();
   await page.keyboard.press("Tab");
-  await links.last().focus();
+  if (info.project.name === "mobile") {
+    await expect(
+      navigation.getByRole("button").nth(projects.length - 2),
+    ).toBeFocused();
+    await page.keyboard.press("Tab");
+  }
+  await expect(links.last()).toBeFocused();
   await expect(links.last()).toBeInViewport();
   const lastRow = navigation.locator(
     `[data-write-up-id="${projects.at(-1)!.id}"]`,
@@ -580,20 +606,23 @@ test("About keeps every write-up visible on mobile and bounds the desktop list",
   await expect(navigation.locator('[class*="mix-blend"]')).toHaveCount(0);
   await expect(links.last()).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(new RegExp(`${projects.at(-1)!.writeUpHref}$`), {
-    timeout: 30_000, // First request can compile the article in the dev fixture.
-  });
+  await expect(page).toHaveURL(destination);
 });
 
 test("write-up synopses expand on hover, keyboard focus and touch without losing title links", async ({
   page,
+  request,
 }, info) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/#about");
+  await expect(page.locator("#about")).toBeFocused();
   const navigation = page.getByRole("navigation", {
     name: "Project write-ups",
   });
   const projects = projectCatalog.filter((project) => project.writeUpHref);
+  // Compile the destination on the disposable dev server before timing the
+  // real navigation. This request does not populate the page's router cache.
+  expect((await request.get(projects[0].writeUpHref!)).status()).toBe(200);
   const first = navigation.locator(`[data-write-up-id="${projects[0].id}"]`);
   const second = navigation.locator(`[data-write-up-id="${projects[1].id}"]`);
   const firstDisclosure = first.getByRole("button");

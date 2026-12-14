@@ -1,5 +1,19 @@
 import { expect, type Locator } from "@playwright/test";
 
+// Cross the real autoplay threshold even for a player near the article top.
+// Scroll towards the side with more space, just far enough to leave the view.
+export async function leavePlayer(player: Locator) {
+  await player.evaluate((node) => {
+    const box = node.getBoundingClientRect();
+    const above = window.scrollY + box.top - window.innerHeight - 1;
+    const below = window.scrollY + box.bottom + 1;
+    const end = document.documentElement.scrollHeight - window.innerHeight;
+    const top = above >= end - below ? above : below;
+    window.scrollTo({ top, behavior: "instant" });
+  });
+  await expect(player).not.toBeInViewport({ ratio: 0.5 });
+}
+
 // Start with reduced motion and an installed Playwright clock. Drive the
 // actual loop, not the settled keyframes selected by the seek slider.
 export async function samplePlayback(figure: Locator) {
@@ -17,7 +31,9 @@ export async function samplePlayback(figure: Locator) {
 
   await page.evaluate(() => document.fonts.ready);
   await centre();
-  await page.clock.pauseAt(new Date(Date.now() + 1000));
+  await page.clock.pauseAt(
+    new Date((await page.evaluate(() => Date.now())) + 1000),
+  );
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await expect(pause).toBeEnabled();
   await page.clock.fastForward(32);
@@ -27,21 +43,25 @@ export async function samplePlayback(figure: Locator) {
 
   let previous = 0;
   return async (time: number) => {
+    const gap = time - previous;
+    // The installed clock schedules animation frames every 16 ms. Both
+    // advances must reach a frame when we check the first 32 ms separately.
+    expect(gap).toBeGreaterThanOrEqual(16);
     if (previous) {
-      // Capturing a figure taller than the mobile viewport can queue multiple
-      // intersection changes. Give the paused player a distinct exit and
-      // re-entry before resuming, even if it already looks centred.
-      await player.evaluate((element) => {
-        const { bottom } = element.getBoundingClientRect();
-        window.scrollBy({ top: bottom + 1, behavior: "instant" });
-      });
+      // A mobile screenshot can move the viewport while the clock is frozen.
+      // Cross the player's real visibility threshold while still paused so
+      // the observer has reactivated the timeline before the next frame.
+      await leavePlayer(player);
       await expect(player).not.toBeInViewport();
       await centre();
+      await expect(player).toHaveAttribute("data-time", String(previous));
       await play.evaluate((button: HTMLButtonElement) => button.click());
       await expect(pause).toBeEnabled();
-      await page.clock.fastForward(32);
-      previous += 32;
-      await expect(player).toHaveAttribute("data-time", String(previous));
+      if (gap >= 32 + 16) {
+        await page.clock.fastForward(32);
+        previous += 32;
+        await expect(player).toHaveAttribute("data-time", String(previous));
+      }
     }
     await page.clock.fastForward(time - previous);
     previous = time;
@@ -49,5 +69,7 @@ export async function samplePlayback(figure: Locator) {
     await expect(player).toHaveAttribute("data-resetting", "false");
     await pause.evaluate((button: HTMLButtonElement) => button.click());
     await expect(play).toBeEnabled();
+    await page.clock.fastForward(100);
+    await expect(player).toHaveAttribute("data-time", String(time));
   };
 }
