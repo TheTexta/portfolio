@@ -1,5 +1,19 @@
 import { expect, type Locator } from "@playwright/test";
 
+// Cross the real autoplay threshold even for a player near the article top.
+// Scroll towards the side with more space, just far enough to leave the view.
+export async function leavePlayer(player: Locator) {
+  await player.evaluate((node) => {
+    const box = node.getBoundingClientRect();
+    const above = window.scrollY + box.top - window.innerHeight - 1;
+    const below = window.scrollY + box.bottom + 1;
+    const end = document.documentElement.scrollHeight - window.innerHeight;
+    const top = above >= end - below ? above : below;
+    window.scrollTo({ top, behavior: "instant" });
+  });
+  await expect(player).not.toBeInViewport({ ratio: 0.5 });
+}
+
 // Start with reduced motion and an installed Playwright clock. Drive the
 // actual loop, not the settled keyframes selected by the seek slider.
 export async function samplePlayback(figure: Locator) {
@@ -30,19 +44,22 @@ export async function samplePlayback(figure: Locator) {
   let previous = 0;
   return async (time: number) => {
     if (previous) {
+      expect(time).toBeGreaterThan(previous);
       // A mobile screenshot can move the viewport while the clock is frozen.
       // Cross the player's real visibility threshold while still paused so
       // the observer has reactivated the timeline before the next frame.
-      await page.evaluate(() =>
-        window.scrollTo({ top: 0, behavior: "instant" }),
-      );
+      await leavePlayer(player);
       await expect(player).not.toBeInViewport();
       await centre();
       await expect(player).toHaveAttribute("data-time", String(previous));
       await play.evaluate((button: HTMLButtonElement) => button.click());
       await expect(pause).toBeEnabled();
+      const firstFrame = Math.min(32, time - previous);
+      await page.clock.fastForward(firstFrame);
+      previous += firstFrame;
+      await expect(player).toHaveAttribute("data-time", String(previous));
     }
-    await page.clock.fastForward(time - previous);
+    if (time > previous) await page.clock.fastForward(time - previous);
     previous = time;
     await expect(player).toHaveAttribute("data-time", String(time));
     await expect(player).toHaveAttribute("data-resetting", "false");

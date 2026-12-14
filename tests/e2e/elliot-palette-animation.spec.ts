@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { leavePlayer } from "./fixtures/playback";
 import recording from "../../public/projects/elliot-mairet/palette-extraction/mmcq-v1/recording.json";
 
 const figureName = `${recording.palette.length}-swatch MMCQ extraction from Elliot Mairet’s photograph`;
@@ -20,19 +21,70 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       name: figureName,
     });
     const player = figure.locator("[data-animation-player]");
-    // Settle the surrounding article before crossing the autoplay threshold.
+    const scene = figure.locator("[data-palette-scene]");
+    const range = figure.getByRole("slider", {
+      name: "Colour extraction timeline",
+    });
+    // Warm the lazy image first, then cross the autoplay threshold with
+    // the hydrated player and its observer already mounted.
+    await figure.scrollIntoViewIfNeeded();
+    await expect(range).toBeEnabled();
     await page.evaluate(() => document.fonts.ready);
+    await leavePlayer(player);
     // Centre the entire capture, including the caption, so each screenshot
     // leaves the photograph in the same viewport coordinates.
     await figure.evaluate((node) =>
       node.scrollIntoView({ block: "center", behavior: "instant" }),
     );
     await expect(player).toBeInViewport({ ratio: 0.5 });
-    const scene = figure.locator("[data-palette-scene]");
-    const range = figure.getByRole("slider", {
-      name: "Colour extraction timeline",
-    });
     const photograph = figure.locator("img");
+    const sourceBox = await photograph.boundingBox();
+    if (reducedMotion === "no-preference") {
+      // Watch the live loop on animation frames. A slow locator round trip
+      // between stages can otherwise land in the next cycle.
+      const element = await player.elementHandle();
+      const frame = { polling: "raf", timeout: 5000 } as const;
+      await page.waitForFunction(
+        (node) => node?.getAttribute("data-stage") === "group",
+        element,
+        frame,
+      );
+      await page.waitForFunction(
+        (node) => node?.getAttribute("data-stage") === "palette",
+        element,
+        frame,
+      );
+      await page.waitForFunction(
+        (node) => {
+          const palette = node?.querySelector("[data-palette-scene]");
+          return (
+            node?.getAttribute("data-stage") === "palette" &&
+            palette?.getAttribute("data-palette-progress") === "1"
+          );
+        },
+        element,
+        frame,
+      );
+      await page.waitForFunction(
+        (node) => {
+          const progress = Number(
+            node?.getAttribute("data-transition-progress"),
+          );
+          return (
+            node?.getAttribute("data-resetting") === "true" &&
+            progress > 0 &&
+            progress < 1
+          );
+        },
+        element,
+        frame,
+      );
+      await expect
+        .poll(async () => Number(await player.getAttribute("data-cycle")))
+        .toBeGreaterThanOrEqual(1);
+      await range.hover();
+      await figure.getByRole("button", { name: "Pause animation" }).click();
+    }
     await expect(range).toBeEnabled();
     expect(
       await photograph.evaluate(
@@ -45,7 +97,6 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
           new URL((image as HTMLImageElement).src).origin === location.origin,
       ),
     ).toBe(true);
-    const sourceBox = await photograph.boundingBox();
     await expect(
       figure.getByRole("list", {
         name: "Extracted palette, in production selection order",
@@ -59,32 +110,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     );
     await expect(figure.locator("iframe")).toHaveCount(0);
 
-    if (reducedMotion === "no-preference") {
-      await expect(player).toHaveAttribute("data-stage", "group", {
-        timeout: 5000,
-      });
-      await expect(player).toHaveAttribute("data-stage", "palette");
-      await expect(scene).toHaveAttribute("data-palette-progress", "1");
-      await page.waitForFunction(
-        (element) => {
-          const progress = Number(
-            element?.getAttribute("data-transition-progress"),
-          );
-          return (
-            element?.getAttribute("data-resetting") === "true" &&
-            progress > 0 &&
-            progress < 1
-          );
-        },
-        await player.elementHandle(),
-        { polling: "raf", timeout: 5000 },
-      );
-      await expect
-        .poll(async () => Number(await player.getAttribute("data-cycle")))
-        .toBeGreaterThanOrEqual(1);
-      await range.hover();
-      await figure.getByRole("button", { name: "Pause animation" }).click();
-    } else {
+    if (reducedMotion === "reduce") {
       await expect(player).toHaveAttribute("data-time", "7500");
       await expect(scene).toHaveAttribute("data-palette-progress", "1");
       await expect(
