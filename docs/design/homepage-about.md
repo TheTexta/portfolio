@@ -16,8 +16,8 @@ At desktop size the two 432px columns have a 48px gap. The right frame is
 above and below the list. The cap-trimmed “Write ups” label ends flush with
 the bottom of the interrupted 1px rule, 25px below the frame's top edge.
 
-On mobile, leave 32px after the bio. All seven 48px rows and six 1px dividers
-fit in the 390px frame, with no internal scrolling. The frame grows when a
+On mobile, leave 32px after the bio. Eight 48px rows and seven 1px dividers
+form a 391px list inside a 439px frame, with no internal scrolling. The frame grows when a
 synopsis opens. Tap a title to navigate immediately or the separate plus/minus
 button to toggle its synopsis. Desktop hover and keyboard focus reveal the
 synopsis; Space toggles it and Enter opens the article. Only one synopsis is

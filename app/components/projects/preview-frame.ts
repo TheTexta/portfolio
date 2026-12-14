@@ -7,9 +7,11 @@ export function getPreviewFrameSize(
   width: number,
   height: number,
   scale: number,
+  clipScrollbars = true,
 ) {
+  const gutter = clipScrollbars ? PREVIEW_SCROLLBAR_GUTTER : 0;
   return {
-    width: width / scale + PREVIEW_SCROLLBAR_GUTTER,
-    height: height / scale + PREVIEW_SCROLLBAR_GUTTER,
+    width: width / scale + gutter,
+    height: height / scale + gutter,
   };
 }

@@ -22,6 +22,7 @@ type PublicPage = {
 const photoGraph = getProject("photo-graph");
 const elliotMairet = getProject("elliotmairet");
 const bur1alrites = getProject("bur1alrites");
+const anyaKasuri = getProject("anya-kasuri");
 const grailedPlus = getProject("grailed-plus");
 const tvmDiscordBot = getProject("tvm-discord-bot");
 const botOrNot = getProject("bot-or-not");
@@ -59,6 +60,14 @@ export const PUBLIC_PAGES = {
     lastModified: dates.bur1alrites,
     image: bur1alrites,
     project: bur1alrites,
+  },
+  anyaKasuri: {
+    path: PROJECT_ROUTES.anyaKasuriWriteUp,
+    title: `${anyaKasuri.title} — ${SITE_PROFILE.name}`,
+    description: anyaKasuri.summary,
+    lastModified: dates.anyaKasuri,
+    image: anyaKasuri,
+    project: anyaKasuri,
   },
   grailedPlusEngineering: {
     path: PROJECT_ROUTES.grailedPlusWriteUp,

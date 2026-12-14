@@ -16,6 +16,7 @@ export const articleLinks = {
   photoGraph: ["experienceHref", "sourceHref"],
   elliotMairet: ["liveHref", "sourceHref"],
   bur1alrites: ["liveHref"],
+  anyaKasuri: ["liveHref", "sourceHref"],
   grailedPlusEngineering: [],
   tvmDiscordBot: ["sourceHref"],
   botOrNot: ["sourceHref"],
@@ -169,7 +170,9 @@ function metadata(read: (file: string) => string) {
   const registry = fields(binding(seo, "PUBLIC_PAGES"));
   assert.deepEqual(
     Object.keys(registry).sort(),
-    pages.toSorted(),
+    pages
+      .filter((key) => key !== "anyaKasuri" || Object.hasOwn(registry, key))
+      .sort(),
     "Review page mapping",
   );
   const definitions = binding(catalog, "projectCatalogDefinition");
@@ -209,7 +212,11 @@ function metadata(read: (file: string) => string) {
         ]),
         resolve(entry.experienceHref ?? entry.liveHref),
       );
-    return { card, poster: resolve(entry.posterSrc) };
+    return {
+      card,
+      poster: resolve(entry.posterSrc),
+      previewPoster: resolve(entry.previewPosterSrc),
+    };
   });
   // RootLayout emits site JSON-LD on every canonical page.
   const profile = fields(binding(site, "SITE_PROFILE"));
@@ -232,6 +239,7 @@ function metadata(read: (file: string) => string) {
   return {
     routes,
     page(key: Page) {
+      if (key === "anyaKasuri" && !Object.hasOwn(registry, key)) return null;
       const home = key === "portfolio";
       const meta = fields(registry[key]);
       // Resolve this tree's registry, even during a partial stage or a push
@@ -261,9 +269,12 @@ function metadata(read: (file: string) => string) {
         : [];
       return {
         route,
-        posters: (home ? cards.map((card) => card.poster) : [poster[0]]).map(
-          String,
-        ),
+        posters: (home
+          ? cards.flatMap(({ poster, previewPoster }) =>
+              previewPoster ? [poster, previewPoster] : [poster],
+            )
+          : [poster[0]]
+        ).map(String),
         catalogue: hash([
           poster,
           home ? cards : pick(project, ["title", "summary"]),
@@ -360,15 +371,30 @@ export function contentReader(blob: (oid: string) => string) {
   return (files: Map<string, string>) => {
     const meta = metadata((file) => blob(files.get(file)!));
     return pages.map((key) => {
-      const { route, posters, catalogue, metadata } = meta.page(key);
+      const page = meta.page(key);
+      // Preserve the slot in older trees so other pages never change indices.
+      if (!page) return null;
+      const { route, posters, catalogue, metadata } = page;
       const articlePage = route.startsWith("/write-ups/");
       const root = key === "grailedPlus" ? "app" : "app/(portfolio)";
       const entry = path.join(root, route, "page.tsx");
       assert(files.has(entry), `Review missing page: ${entry}`);
       const queue = new Set([entry, ...posters.map((p) => "public" + p)]);
       // ProjectPreview and Gallery are supplied globally by mdx-components.tsx.
-      if (key === "elliotMairet" || key === "bur1alrites")
+      if (
+        key === "elliotMairet" ||
+        key === "bur1alrites" ||
+        key === "anyaKasuri"
+      )
         queue.add(projects + "project-write-up-preview.tsx");
+      if (key === "anyaKasuri") {
+        for (const asset of [
+          "folded-stripes.frag",
+          "portfolio-wordmark.svg",
+          "marbling.webp",
+        ])
+          queue.add(`public/projects/anya-kasuri/write-up/${asset}`);
+      }
       if (key === "photoGraph")
         queue.add(projects + "project-write-up-gallery.tsx");
       if (key === "grailedPlus" || key === "grailedPlusEngineering")

@@ -16,7 +16,7 @@ import { PUBLIC_PAGES } from "@/lib/seo";
 import { scan, type Publication } from "@/scripts/seo/date-history.mjs";
 import { article, articleLinks, pages } from "@/scripts/seo/page-content.mjs";
 
-const dates = {
+const earlierDates = {
   portfolio: "2026-12-12",
   photoGraph: "2026-12-13",
   elliotMairet: "2026-12-12",
@@ -27,6 +27,11 @@ const dates = {
   botOrNot: "2026-11-23",
   grailedPlus: "2026-11-23",
 };
+const dates = { ...earlierDates, anyaKasuri: "2026-12-13" };
+const anyaEntry = "app/(portfolio)/write-ups/anya-kasuri/page.tsx";
+const anyaArticle = "app/write-ups/anya-kasuri/write-up.mdx";
+const earlierRegistry = () =>
+  text("lib/seo.ts").replace(/  anyaKasuri: \{[\s\S]*?\n  \},/, "");
 const elliot = "app/write-ups/elliot-mairet/write-up.mdx";
 const catalog = "app/components/projects/project-catalog.ts";
 const install =
@@ -36,7 +41,7 @@ const demo =
 const home = "app/components/home-page-content.tsx";
 const text = (file: string) => readFileSync(file, "utf8");
 
-function fixture() {
+function fixture(beforeAnya = false) {
   const root = mkdtempSync(join(tmpdir(), "sitemap-"));
   onTestFinished(() => rmSync(root, { force: true, recursive: true }));
   const cwd = join(root, "source");
@@ -81,6 +86,7 @@ function fixture() {
   ])
     write(file, text(file));
   for (const page of pages) {
+    if (beforeAnya && page === "anyaKasuri") continue;
     const { path } = PUBLIC_PAGES[page];
     const entry = join(
       page === "grailedPlus" ? "app" : "app/(portfolio)",
@@ -94,7 +100,12 @@ function fixture() {
     }
   }
   write(demo, "export const Demo = () => <p>Three colours</p>;");
-  const state: Publication = { sha: commit(when), dates, overrides: [] };
+  if (beforeAnya) write("lib/seo.ts", earlierRegistry());
+  const state: Publication = {
+    sha: commit(when),
+    dates: beforeAnya ? earlierDates : dates,
+    overrides: [],
+  };
   const report = () => scan(cwd, state);
   const proposed = () => JSON.parse(report().json);
   return {
@@ -110,6 +121,88 @@ function fixture() {
     },
   };
 }
+
+it(
+  "dates only registered pages, from first appearance in a pending or committed tree",
+  { timeout: 30000 },
+  () => {
+    const { cwd, git, commit, write, state, proposed } = fixture(true);
+    write("docs/plan.md", "planning");
+    const old = commit("2026-12-14T12:00:00Z");
+    write("lib/seo.ts", text("lib/seo.ts"));
+    write(anyaEntry, text(anyaEntry));
+    write(anyaArticle, text(anyaArticle));
+    expect(proposed()).toEqual(earlierDates);
+    expect(() => scan(cwd, { ...state, dates })).toThrow(/published pages/);
+    const pending = () =>
+      scan(cwd, state, {
+        pending: {
+          tree: git("write-tree"),
+          time: String(Date.parse("2026-12-15T00:00:00Z") / 1000),
+        },
+      });
+    git("add", "lib/seo.ts");
+    expect(pending).toThrow(/missing page/);
+    git("add", anyaEntry);
+    expect(pending).toThrow(/article import/);
+    git("add", anyaArticle);
+    expect(JSON.parse(pending().json)).toEqual({
+      ...earlierDates,
+      anyaKasuri: "2026-12-15",
+    });
+    commit("2026-12-15T23:30:00-05:00");
+    expect(proposed()).toEqual({ ...earlierDates, anyaKasuri: "2026-12-16" });
+    expect(JSON.parse(scan(cwd, state, { head: old }).json)).toEqual(
+      earlierDates,
+    );
+    const media = "public/projects/anya-kasuri/write-up/";
+    write(media + "folded-stripes.frag", "shader");
+    commit("2026-12-17T00:00:00Z");
+    expect(proposed()).toEqual({ ...earlierDates, anyaKasuri: "2026-12-17" });
+    write(media + "portfolio-wordmark.svg", "mask");
+    commit("2026-12-18T00:00:00Z");
+    write(elliot, text(elliot) + "\nAn unrelated change.\n");
+    write("docs/plan.md", "revision");
+    commit("2026-12-19T00:00:00Z");
+    expect(proposed()).toEqual({
+      ...earlierDates,
+      anyaKasuri: "2026-12-18",
+      elliotMairet: "2026-12-19",
+    });
+    write("lib/seo.ts", earlierRegistry());
+    commit("2026-12-20T00:00:00Z");
+    expect(proposed).toThrow(/Missing page: anyaKasuri/);
+  },
+);
+
+it("requires a matching published registry and restores the verified date on reversion", () => {
+  const { cwd, state, write, commit, proposed } = fixture();
+  expect(() => scan(cwd, { ...state, dates: earlierDates })).toThrow(
+    /published pages/,
+  );
+  write(anyaArticle, text(anyaArticle) + "\nNew evidence\n");
+  commit("2026-12-14T00:00:00Z");
+  expect(proposed()).toEqual({ ...dates, anyaKasuri: "2026-12-14" });
+  write(anyaArticle, text(anyaArticle));
+  commit("2026-12-15T00:00:00Z");
+  expect(proposed()).toEqual(dates);
+  write(
+    "lib/seo.ts",
+    text("lib/seo.ts").replace("anyaKasuri: {", "unknown: {"),
+  );
+  commit("2026-12-16T00:00:00Z");
+  expect(proposed).toThrow(/page mapping/);
+});
+
+it("dates the homepage alone when the carousel artwork changes", () => {
+  const { write, commit, proposed } = fixture();
+  write("public/projects/posters/anya-kasuri.webp", "new print");
+  commit("2026-12-16T00:00:00Z");
+  expect(proposed()).toEqual({
+    ...dates,
+    portfolio: "2026-12-16",
+  });
+});
 
 it("covers exactly the registry and actual MDX project destinations", () => {
   expect(Object.keys(articleLinks).sort()).toEqual(

@@ -55,7 +55,7 @@ from overwriting the section destination.
 
 Write-up **Index** links return to the list; **Back to projects** returns to that
 article's project, or About for write-up-only entries. Closing previous/next links
-cycle through all seven articles in catalogue order, skipping entries without an
+cycle through all eight articles in catalogue order, skipping entries without an
 article. Standalone experiences return to their article/product page.
 Grailed Plus install links retain the product page in history and reset their
 busy state after browser-cache restoration; tracking remains separate.
@@ -142,7 +142,7 @@ Photo Graph stays interactive inside its overview: drag/zoom/select without
 leaving the page. **Launch experience** opens the full gallery. It is exempt from
 other overview previews' click-to-open behavior.
 
-Grailed Plus and three separately hosted sites use HTML previews. In overview
+Grailed Plus and four separately hosted sites use HTML previews. In overview
 mode, reported clicked links navigate the top-level page while wheel/touch
 scrolling stays inside the frame. Grailed Plus links can be read on the same
 origin. External sites send URLs via a `dextery-preview-navigation` `postMessage`;
@@ -176,7 +176,11 @@ left, 44px open action on the right. `ProjectPreview` accepts
 `showControls={false}`; project-browser previews omit the strip by default and
 retain launch actions in project details. Native article interaction is preserved.
 HTML frames draw an unscaled 24px gutter beyond clipped right/bottom edges to hide
-scrollbars without disabling wheel, touch or keyboard scrolling. Grailed Plus's
+scrollbars without disabling wheel, touch or keyboard scrolling. Anya's carousel
+and article previews use the exact frame size so the right-aligned Contact link fits.
+Her desktop and mobile cards and focus loading frame share a 16:9 `previewPosterSrc`
+render of her wordmark on marbled ink with the glint confined to the upper left.
+The article retains its wide cover. Grailed Plus's
 hero retains its fixed 1280px viewport; canvas and narrow-screen static launch
 panels are separate.
 

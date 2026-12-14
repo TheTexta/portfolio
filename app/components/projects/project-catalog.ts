@@ -21,6 +21,7 @@ export type ProjectId =
   | "portfolio-design"
   | "elliotmairet"
   | "bur1alrites"
+  | "anya-kasuri"
   | "grailed-plus"
   | "nepobabiesruntheunderground";
 
@@ -43,6 +44,8 @@ export type ProjectDefinition = {
   liveHref?: string;
   sourceHref?: string;
   posterSrc: string;
+  /** Optional carousel artwork when the article cover uses a different crop. */
+  previewPosterSrc?: string;
   posterAlt: string;
   posterWidth: number;
   posterHeight: number;
@@ -181,6 +184,32 @@ const projectCatalogDefinition = [
     ],
   },
   {
+    id: "anya-kasuri",
+    number: "09",
+    title: "Anya Kasuri",
+    titleTreatment: "software",
+    eyebrow: "Media / Film portfolio",
+    summary:
+      "A film and media portfolio that lets Anya select projects by the work she wants to pursue and explain her role in each production.",
+    technologies: ["Astro", "TypeScript", "Three.js", "WebGL", "Cloudflare R2"],
+    writeUpHref: PROJECT_ROUTES.anyaKasuriWriteUp,
+    liveHref: PROJECT_ROUTES.anyaKasuriLive,
+    sourceHref: PROJECT_ROUTES.anyaKasuriGithub,
+    posterSrc: "/projects/anya-kasuri/write-up/cover.webp",
+    previewPosterSrc: "/projects/posters/anya-kasuri.webp",
+    posterWidth: 1344,
+    posterHeight: 600,
+    posterAspectRatio: 16 / 9,
+    posterAlt: "Anya Kasuri’s name across a scarlet and violet marbled print.",
+    previewKind: "html",
+    role: "Design and development",
+    date: "2026",
+    status: "Live",
+    outcome:
+      "An editable portfolio with featured films, an indexed archive and resumable video uploads.",
+    links: [],
+  },
+  {
     id: "elliotmairet",
     number: "04",
     title: "Elliot Mairet",
@@ -316,6 +345,7 @@ const projectOrder: readonly ProjectId[] = [
   "photo-graph",
   "elliotmairet",
   "bur1alrites",
+  "anya-kasuri",
   "bot-or-not",
   "nepobabiesruntheunderground",
   "portfolio-design",

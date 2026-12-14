@@ -44,6 +44,7 @@ type ProjectPreviewRendererProps = {
 type ProjectPreviewRenderer = (props: ProjectPreviewRendererProps) => ReactNode;
 
 const elliotMairet = getProject("elliotmairet");
+const anyaKasuri = getProject("anya-kasuri");
 
 function StaticProjectPreview({ projectId }: { projectId: ProjectId }) {
   const project = getProject(projectId);
@@ -65,6 +66,15 @@ const PROJECT_PREVIEW_RENDERERS: Record<ProjectId, ProjectPreviewRenderer> = {
   ),
   "tvm-discord-bot": () => <StaticProjectPreview projectId="tvm-discord-bot" />,
   "bot-or-not": () => <StaticProjectPreview projectId="bot-or-not" />,
+  "anya-kasuri": ({ onPreviewReady }) => (
+    <HtmlProjectPreview
+      onPreviewReady={onPreviewReady}
+      title={anyaKasuri.title}
+      previewSrc={PROJECT_ROUTES.anyaKasuriLive}
+      projectHref={PROJECT_ROUTES.anyaKasuriLive}
+      clipScrollbars={false}
+    />
+  ),
   bur1alrites: ({ onPreviewReady }) => (
     <HtmlProjectPreview
       onPreviewReady={onPreviewReady}

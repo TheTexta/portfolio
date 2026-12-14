@@ -1,0 +1,88 @@
+import FilmPairDemo from "./_components/film-pair-demo";
+import PrintDemo from "./_components/print-demo";
+
+<header data-write-up-header>
+
+# {props.project.title}
+
+<ProjectMeta>
+  <ProjectDetails project={props.project} />
+  <nav aria-label={`${props.project.title} project links`}>
+    <a href={props.project.liveHref}>Visit site</a>
+    <a href={props.project.sourceHref}>View source</a>
+  </nav>
+</ProjectMeta>
+
+<Lead>
+  {
+    "A portfolio for a media strategist, told through her part in each production."
+  }
+</Lead>
+
+</header>
+
+Anya Kasuri and I work together at TVM, McGill’s student television station. It takes a few seconds of [our November broadcast](https://anya-portfolio-liard.vercel.app/work/tvm-broadcast-november-3c983ec8) to see that Anya anchors the news. You could watch all nineteen minutes and still have very little idea of what she did as executive producer.
+
+Anya coordinated more than fifteen student producers and editors to get four segments ready for the same deadline. On [_Aqualung_](https://anya-portfolio-liard.vercel.app/work/aqualung-5d950684), she organised costume fittings and actors’ call times. A reel could put those two projects back to back and leave you guessing what Anya had contributed to either.
+
+I designed and built her portfolio around those individual contributions. I also built the editor she uses to decide which ones a prospective employer sees first.
+
+<ProjectPreview projectId="anya-kasuri" />
+
+## Starting with a paragraph
+
+My [first pass](https://github.com/TheTexta/anya-portfolio/blob/234344d7c3e02fb5684748393480ea9f3367b5c9/DESIGN.md#layout) at the homepage was a single paragraph of black type on white. Hovering over the name of an organisation brought up a small card about it. I’d given someone unfamiliar with TVM a better introduction to the station than to Anya.
+
+I kept the paragraph and changed where the links went. Click _TVM President_ on [Anya’s homepage](https://anya-portfolio-liard.vercel.app/) and you land on the November episode. Anya can highlight a few words in her biography and choose which project they open. If she takes the project down, the words stay in the sentence and the dotted underline disappears.
+
+## Two ways to organise the same work
+
+My original categories, Film Projects, Social Media and TVM Productions, described the work Anya had already done. The headings she suggested for the homepage described the work she wanted to do next.
+
+[SSMU Open Air Cinema](https://anya-portfolio-liard.vercel.app/work/ssmu-open-air-cinema-a09c978e) and [SSUNS 2026](https://anya-portfolio-liard.vercel.app/work/ssuns-2026-4f5ae494) both appear under Social Media. The trailer for the outdoor screening turns the camera on the audience. At SSUNS, Anya organised five videographers and editors across a three-day conference so every delegation got coverage.
+
+I made the homepage labels independent of the archive. Anya features the trailer under **Media Communications**, the conference under **Audience Strategy** and _Aqualung_ under **Production**. She can change which piece leads the homepage for a particular application without moving anything in the archive.
+
+## Fitting three films on a page
+
+In an [earlier layout](https://github.com/TheTexta/anya-portfolio/commit/4dd9a1737b08c9d7417a5949ff656d3d1ea8b41a), each project had its own row and a set of tabs followed you down the page. The tabs told you what was coming, but you had to scroll past one film to see the next.
+
+I brought all three into one spread. _Open Air Cinema_ leads with a short introduction beside it. Compare [_Aqualung_ and _SSUNS_](https://anya-portfolio-liard.vercel.app/#selected-works) in the row underneath and you’ll notice _Aqualung_ gets more of the page.
+
+I give the frames the same height and use their [aspect ratios](https://github.com/TheTexta/anya-portfolio/blob/176984d9e9cfba0ad55a26ae1b87cf7883a22ad2/src/components/WorksEdition.astro#L137-L149) to divide up the width. That keeps both the actor and her reflection in the _Aqualung_ shot. Anya can replace either film without preparing a separate crop. If she picks a portrait video for either spot, the frames stack.
+
+<FilmPairDemo />
+
+## Choosing between stripes and marbling
+
+I wanted to keep the contrast of the prints Anya liked and see what they’d look like in motion. I started with evenly spaced lines. By writing a shader that pinched the lines together in some places and spread them apart in others, I could make a flat sheet appear to fold.
+
+I sent Anya two versions to compare. In [the first](https://anya-portfolio-liard.vercel.app/?variant=a), the pink, scarlet and violet stripes drifted across those folds. In [the second](https://anya-portfolio-liard.vercel.app/?variant=d), I’d pulled the colours into much broader curls, like ink on marbled paper.
+
+I preferred the marbling. Anya kept coming back to the striped version, even though she was losing her name in the lines. I’d assumed most people would arrive from one of her profiles and already know whose site they were on. That was a fairly convenient excuse for making her name difficult to read.
+
+Once we talked through what she liked about the stripes, I could separate the amount of movement from the density of the pattern. I kept the broad curls and [doubled the speed](https://github.com/TheTexta/anya-portfolio/commit/eeb95a748a6cd90a3e8d9334fbf9ad18c2c7a645) of the marbling.
+
+<PrintDemo />
+
+## How her name catches the light
+
+Originally the paragraph and Anya’s name were both in Instrument Serif Italic, one on top of the other. I set the biography in white, upright Source Serif 4 to give it priority. That left me free to treat the much larger Gilda Display lettering as part of the print. Her name stays visible in plain type in the header.
+
+I use the [outline of her name](https://github.com/TheTexta/anya-portfolio/blob/176984d9e9cfba0ad55a26ae1b87cf7883a22ad2/src/assets/portfolio-wordmark.svg) as a mask in a WebGL fragment shader. Follow a scarlet ribbon across the edge of a letter and it turns violet, then picks up in scarlet on the other side.
+
+The tricky part was the reflection. If I used the brightness of the new colours to decide where the light fell, a highlight could break at the edge of a letter. I [calculate it once](https://github.com/TheTexta/anya-portfolio/blob/176984d9e9cfba0ad55a26ae1b87cf7883a22ad2/src/components/folded-stripes.frag#L112-L136) on the unlettered print. The same glint comes out pearl on the paper and deep indigo in the type.
+
+As the biography scrolls away, a reflection like the one on the back of a CD sweeps across her name. I timed it to reach the centre as the last line clears the letters. On phones the name in the header is enough. You scroll straight from the biography into the films.
+
+## One broadcast, two episodes
+
+Anya wanted to write about producing the TVM broadcast in a single post. I suggested stitching the two episodes together. She pointed out that even the newsroom looked different between shoots. It made sense to keep the episodes separate and give each its own player.
+
+I’d built the editor so she could put a paragraph, a photograph or another film anywhere in a post. Getting the films into it was another matter. One of Anya’s shorts was **3.06 GB**. My uploader stopped at **2 GB**.
+
+I connected the editor to my shared video service. It sends the original to Cloudflare R2 in parts and prepares several resolutions so playback can adapt to the viewer’s connection. Anya can close the tab mid-upload, reopen the draft and select the same file to pick up where she left off.
+
+In a [production check on 8 December](https://github.com/TheTexta/anya-portfolio/blob/176984d9e9cfba0ad55a26ae1b87cf7883a22ad2/docs/work-publishing.md#film-release--2026-12-08-utc), I let the first of two parts finish, interrupted the second and reloaded the editor. Only the missing part transferred again. The stored file matched the original byte for byte and played in both the private draft and the published post.
+
+The November episode is live. Anya can add another to the same page and explain what changed between shoots. Anyone following _TVM President_ from her biography will still end up in the right place.

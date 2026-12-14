@@ -14,6 +14,54 @@ import {
 import { SITE_ORIGIN } from "@/lib/site-config";
 
 describe("canonical sitemap URLs", () => {
+  it("lists Anya’s article and local cover on the page and homepage", () => {
+    const page = PUBLIC_PAGES.anyaKasuri;
+    const url = `${SITE_ORIGIN}/write-ups/anya-kasuri`;
+    const image = `${SITE_ORIGIN}/projects/anya-kasuri/write-up/cover.webp`;
+    const title = "Anya Kasuri — Dexter Young";
+    expect(sitemap().filter((row) => row.url === url)).toEqual([
+      {
+        url,
+        images: [image],
+        lastModified: expect.stringMatching(/^\d{4}-\d\d-\d\d$/),
+      },
+    ]);
+    expect(
+      sitemap().find((row) => row.url === `${SITE_ORIGIN}/`)?.images,
+    ).toContain(image);
+    expect(createPageMetadata(page)).toMatchObject({
+      title,
+      alternates: { canonical: url },
+      openGraph: {
+        title,
+        url,
+        images: [{ url: image, width: 1344, height: 600 }],
+      },
+      twitter: { title, images: [{ url: image }] },
+    });
+    expect(createPageStructuredData(page)["@graph"]).toContainEqual(
+      expect.objectContaining({
+        "@type": "WebPage",
+        url,
+        mainEntity: expect.objectContaining({
+          "@type": "CreativeWork",
+          name: "Anya Kasuri",
+        }),
+      }),
+    );
+    expect(
+      createPageStructuredData(PUBLIC_PAGES.portfolio)["@graph"],
+    ).toContainEqual(
+      expect.objectContaining({
+        mainEntity: expect.objectContaining({
+          itemListElement: expect.arrayContaining([
+            expect.objectContaining({ url }),
+          ]),
+        }),
+      }),
+    );
+  });
+
   it("includes only unique public pages on the canonical site origin", () => {
     const urls = sitemap().map((entry) => entry.url);
 

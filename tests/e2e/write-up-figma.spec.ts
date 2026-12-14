@@ -66,7 +66,16 @@ test("previous and next write-ups cycle through every article in catalogue order
   page,
 }) => {
   const articles = projectCatalog.filter((project) => project.writeUpHref);
-  expect(articles).toHaveLength(7);
+  expect(articles.map((project) => project.writeUpHref)).toEqual([
+    "/write-ups/grailed-plus",
+    "/write-ups/tvm-discord-bot",
+    "/write-ups/photo-graph",
+    "/write-ups/elliot-mairet",
+    "/write-ups/bur1alrites",
+    "/write-ups/anya-kasuri",
+    "/write-ups/bot-or-not",
+    "/write-ups/portfolio-design",
+  ]);
   for (let i = 0; i < articles.length; i++) {
     const project = articles[i];
     const previous = articles[(i - 1 + articles.length) % articles.length];
