@@ -351,6 +351,7 @@ for (const failure of ["WebGL2", "shader", "context loss"]) {
       study.getByText(/Interactive print unavailable/),
     ).toBeVisible();
     await expect(study.locator("img")).toBeVisible();
+    await expect(study.locator("img")).toHaveCSS("opacity", "1");
     await expect(study.locator("img")).toHaveJSProperty("naturalWidth", 1344);
     await expect(study.locator("button")).toHaveCount(0);
     await expect(study.locator("canvas")).toBeHidden();
@@ -374,6 +375,7 @@ test.describe("server content", () => {
     const poster = page.locator(`${print} img`);
     await poster.scrollIntoViewIfNeeded();
     await expect(poster).toBeVisible();
+    await expect(poster).toHaveCSS("opacity", "1");
     await expect(poster).toHaveJSProperty("naturalWidth", 1344);
     await expect(page.locator("[data-write-up-header] nav a")).toHaveCount(2);
     await expect(page.locator("article footer")).toBeVisible();
