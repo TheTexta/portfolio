@@ -38,6 +38,9 @@ test.beforeEach(async ({ context }) => {
 
 async function expectHome(page: Page) {
   await expect(page).toHaveURL("/");
+  // The brand link loads a new document, even from a homepage fragment.
+  // Its URL commits before the browser finishes loading the client scripts.
+  await page.waitForLoadState("load", { timeout: 5000 });
   await expect(page.locator(".project-focus-view")).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   await waitForProjectRail(page);

@@ -117,6 +117,7 @@ validation and browser jobs check out that exact recovery revision and remove
 Git credentials before running project code. Only `dates` fetches full history.
 GitHub lists the recovery run against the dispatch branch. All five recovery
 jobs use a `Recovery ` prefix so they cannot satisfy regular push or PR checks.
+Skipped branch-deletion jobs use `Deletion ` for the same reason.
 Desktop and mobile each run the complete single-worker Playwright suite with a
 40-minute step limit. The comparison selector fixture exists only in the
 disposable browser-test copy; the public article uses the colour animation.

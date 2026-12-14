@@ -15,7 +15,7 @@ permissions:
   contents: read
 jobs:
   dates:
-    name: ${{ github.event_name == 'workflow_dispatch' && 'Recovery dates' || 'dates' }}
+    name: ${{ github.event.deleted && 'Deletion dates' || github.event_name == 'workflow_dispatch' && 'Recovery dates' || 'dates' }}
     if: github.event.deleted != true
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -43,7 +43,7 @@ jobs:
       - run: npm run seo:dates -- --check
 
   validate:
-    name: ${{ github.event_name == 'workflow_dispatch' && 'Recovery validate' || 'validate' }}
+    name: ${{ github.event.deleted && 'Deletion validate' || github.event_name == 'workflow_dispatch' && 'Recovery validate' || 'validate' }}
     if: github.event.deleted != true
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -66,7 +66,7 @@ jobs:
 
   browser:
     needs: validate
-    name: ${{ github.event_name == 'workflow_dispatch' && 'Recovery Browser' || 'Browser' }} (${{ matrix.project }})
+    name: ${{ github.event.deleted && 'Deletion Browser' || github.event_name == 'workflow_dispatch' && 'Recovery Browser' || 'Browser' }} (${{ matrix.project }})
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -93,7 +93,7 @@ jobs:
           retention-days: 7
 
   check:
-    name: ${{ github.event_name == 'workflow_dispatch' && 'Recovery check' || 'check' }}
+    name: ${{ github.event.deleted && 'Deletion check' || github.event_name == 'workflow_dispatch' && 'Recovery check' || 'check' }}
     if: always() && github.event.deleted != true
     needs: [dates, validate, browser]
     runs-on: ubuntu-latest
