@@ -32,7 +32,7 @@ const portfolioDesign = getProject("portfolio-design");
 export const PUBLIC_PAGES = {
   portfolio: {
     path: PROJECT_ROUTES.home,
-    title: `${SITE_PROFILE.name} — Software Developer & Creative Technologist`,
+    title: `${SITE_PROFILE.name} - Software Development and Interactive Media`,
     description: SITE_PROFILE.description,
     lastModified: dates.portfolio,
     image: photoGraph,
