@@ -299,7 +299,11 @@ async function validate() {
       for (const [route, method] of protectedRoutes) {
         const response = await fetch(`${base}/api/admin/photo-graph/${route}`, {
           method,
-          headers: { cookie },
+          // Cleanup validates the request origin and media type before auth.
+          headers:
+            route === "cleanup"
+              ? { cookie, origin: base, "content-type": "application/json" }
+              : { cookie },
         });
         assert.equal(
           response.status,
