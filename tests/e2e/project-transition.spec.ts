@@ -52,11 +52,24 @@ test("Back before the first preview frame cancels the pending open", async ({
   const trigger = page.getByRole("button", {
     name: "Show Photo Node-Gallery in focus view",
   });
+  // The rail starts as server markup. Wait for its motion effect before
+  // focusing: hydration can replace the trigger and lose the test's focus.
+  await expect
+    .poll(() =>
+      page
+        .locator(".project-rail-track")
+        .evaluate((track: HTMLElement) => track.style.animationName),
+    )
+    .toBe("none");
   await trigger.focus();
-  await trigger.evaluate((el) => {
+  await expect(trigger).toBeFocused();
+  const pending = await trigger.evaluate((el) => {
     (el as HTMLButtonElement).click();
+    const motion = document.documentElement.dataset.projectMotion;
     history.back();
+    return motion;
   });
+  expect(pending).toBe("open");
   await expect(page).toHaveURL("/");
   await expect(page.locator("html")).not.toHaveAttribute("data-project-motion");
   await expect(trigger).toBeFocused();

@@ -5,10 +5,9 @@ import { createProcessor } from "@mdx-js/mdx";
 import remarkMath from "remark-math";
 import ts from "typescript";
 import type { ProjectDefinition } from "@/app/components/projects/project-catalog";
-import { PUBLIC_PAGES } from "@/lib/seo";
+import type { PUBLIC_PAGES } from "@/lib/seo";
 
 export type Page = keyof typeof PUBLIC_PAGES;
-export const pages = Object.keys(PUBLIC_PAGES) as Page[];
 
 // Extra destinations read by the individual MDX bodies (not neighbouring
 // navigation or content inside an embedded site).
@@ -17,12 +16,13 @@ export const articleLinks = {
   photoGraph: ["experienceHref", "sourceHref"],
   elliotMairet: ["liveHref", "sourceHref"],
   bur1alrites: ["liveHref"],
-  portfolioDesign: ["sourceHref"],
   grailedPlusEngineering: [],
   tvmDiscordBot: ["sourceHref"],
   botOrNot: ["sourceHref"],
+  portfolioDesign: ["sourceHref"],
   grailedPlus: [],
 } satisfies Record<Page, (keyof ProjectDefinition)[]>;
+export const pages = Object.keys(articleLinks) as Page[];
 
 const projects = "app/components/projects/";
 const mdx = createProcessor({ remarkPlugins: [remarkMath] });
@@ -167,6 +167,11 @@ function metadata(read: (file: string) => string) {
     binding(file(projects + "project-routes.ts"), "PROJECT_ROUTES"),
   );
   const registry = fields(binding(seo, "PUBLIC_PAGES"));
+  assert.deepEqual(
+    Object.keys(registry).sort(),
+    pages.toSorted(),
+    "Review page mapping",
+  );
   const definitions = binding(catalog, "projectCatalogDefinition");
   assert(ts.isArrayLiteralExpression(definitions));
   const entries = definitions.elements.map(fields);
@@ -229,15 +234,23 @@ function metadata(read: (file: string) => string) {
     page(key: Page) {
       const home = key === "portfolio";
       const meta = fields(registry[key]);
-      const info = PUBLIC_PAGES[key];
-      const project = byId(info.image.id);
+      // Resolve this tree's registry, even during a partial stage or a push
+      // of a different branch. Never import the working copy's page data.
+      const route = resolve(meta.path);
+      assert(typeof route === "string", `Review route for ${key}`);
+      const image = binding(seo, meta.image.getText());
+      assert(
+        ts.isCallExpression(image) &&
+          image.expression.getText() === "getProject",
+      );
+      const project = byId(resolve(image.arguments[0]));
       const poster = pick(project, [
         "posterSrc",
         "posterAlt",
         "posterWidth",
         "posterHeight",
       ]);
-      const details = info.path.startsWith("/write-ups/")
+      const details = route.startsWith("/write-ups/")
         ? pick(project, [
             "date",
             "role",
@@ -247,6 +260,7 @@ function metadata(read: (file: string) => string) {
           ])
         : [];
       return {
+        route,
         posters: (home ? cards.map((card) => card.poster) : [poster[0]]).map(
           String,
         ),
@@ -346,8 +360,7 @@ export function contentReader(blob: (oid: string) => string) {
   return (files: Map<string, string>) => {
     const meta = metadata((file) => blob(files.get(file)!));
     return pages.map((key) => {
-      const { posters, catalogue, metadata } = meta.page(key);
-      const route = PUBLIC_PAGES[key].path;
+      const { route, posters, catalogue, metadata } = meta.page(key);
       const articlePage = route.startsWith("/write-ups/");
       const root = key === "grailedPlus" ? "app" : "app/(portfolio)";
       const entry = path.join(root, route, "page.tsx");

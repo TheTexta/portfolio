@@ -198,17 +198,41 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
       level: 1,
     });
     const frame = heading.locator("..").locator("..");
-    await expect(heading).toHaveCSS("-webkit-text-stroke-width", "1px");
-    await expect(heading).toHaveCSS(
-      "-webkit-text-fill-color",
+    // The accessible text sets the layout; the SVG draws each letter before
+    // the supersampled canvas takes over the static outline.
+    await expect(heading.getByText("Dexter Young", { exact: true })).toHaveCSS(
+      "color",
       "rgba(0, 0, 0, 0)",
     );
+    const svg = heading.locator("svg");
+    await expect(svg).toHaveAttribute("fill", "none");
+    await expect(svg).toHaveAttribute("stroke", "currentColor");
+    const outlines = svg.locator("path.name-outline");
+    await expect(outlines).toHaveCount(11);
+    const canvas = heading.locator("canvas[data-painted]");
+    await expect(canvas).toBeVisible();
+    expect(
+      await canvas.evaluate((element: HTMLCanvasElement) =>
+        element
+          .getContext("2d")!
+          .getImageData(0, 0, element.width, element.height)
+          .data.some((value, index) => index % 4 === 3 && value > 0),
+      ),
+    ).toBe(true);
     const corners = frame.locator(':scope > span[aria-hidden="true"]');
     await expect(corners).toHaveCount(4);
 
     for (const width of [320, 375, 390, 430, 639, 640, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await heading.scrollIntoViewIfNeeded();
+      const stroke = await outlines
+        .first()
+        .evaluate(
+          (path: SVGPathElement) =>
+            parseFloat(getComputedStyle(path).strokeWidth) *
+            path.getScreenCTM()!.a,
+        );
+      expect(stroke).toBeCloseTo(1, 0);
       const frameBounds = (await frame.boundingBox())!;
       for (const corner of await corners.all()) {
         const bounds = (await corner.boundingBox())!;
@@ -231,7 +255,7 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
 
       const text = await heading.evaluate((element) => {
         const range = document.createRange();
-        range.selectNodeContents(element);
+        range.selectNodeContents(element.querySelector(".text-transparent")!);
         const bounds = element.getBoundingClientRect();
         const textBounds = range.getBoundingClientRect();
         const style = getComputedStyle(element);

@@ -79,6 +79,9 @@ test("bur1alrites' write-up preview preserves native desktop room controls and m
     // The media-query subscription must also handle resizing an existing preview.
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(iframe).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)");
+    await expect
+      .poll(() => frame.locator("body").evaluate(() => innerWidth))
+      .toBeLessThan(768);
     await frame.getByRole("button", { name: "Open clip" }).click();
     await expect(
       frame.getByText("Mobile preview playing", { exact: true }),

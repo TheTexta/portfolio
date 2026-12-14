@@ -193,13 +193,17 @@ test("click pulses a paused comparison with a firm edge, then returns to soft", 
   page,
   isMobile,
 }, info) => {
+  await page.clock.install();
   await page.emulateMedia({ reducedMotion: "no-preference" });
   const figure = await openDemo(page);
   await figure.getByRole("button", { name: "Pause", exact: true }).click();
+  await page.clock.pauseAt(new Date(Date.now() + 1000));
   const scene = figure.getByRole("button", { name: "Expand the clear area" });
   if (isMobile) await scene.tap();
   else await scene.click();
+  await page.clock.runFor(48);
   await expect(scene).toHaveAttribute("data-pulse", "expand");
+  await page.clock.runFor(240);
   await expect(scene).toHaveAttribute("data-pulse", "return");
   await expect
     .poll(async () => Number(await scene.getAttribute("data-brush-hardness")))
@@ -207,15 +211,18 @@ test("click pulses a paused comparison with a firm edge, then returns to soft", 
   await figure.screenshot({ path: info.outputPath("pulse-expanded.png") });
   // A second activation continues from the current brush, not a small-circle snap.
   await scene.press("Enter");
+  await page.clock.runFor(48);
   await expect(scene).toHaveAttribute("data-pulse", "expand");
   await expect
     .poll(async () => Number(await scene.getAttribute("data-reveal-scale")))
     .toBeGreaterThan(2);
+  await page.clock.fastForward(1200);
   await expect(scene).toHaveAttribute("data-pulse", "return");
   await expect
     .poll(async () => Number(await scene.getAttribute("data-brush-hardness")))
     .toBeLessThan(0.7);
   await figure.screenshot({ path: info.outputPath("pulse-returning.png") });
+  await page.clock.fastForward(1000);
   await expect(scene).toHaveAttribute("data-pulse", "none", { timeout: 5000 });
   await expect(scene).toHaveAttribute("data-reveal-scale", "1.0000");
   await expect(scene).toHaveAttribute("data-brush-hardness", "0.0000");

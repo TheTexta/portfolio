@@ -337,9 +337,22 @@ test("Elliot's completed write-up is linked, illustrated, and indexable", async 
   const article = page.getByRole("article");
   await expect(article).not.toContainText(/in progress|placeholder/i);
   await expect(article).not.toContainText("Mairêt");
-  await expect(
-    article.locator("figure:not(:has([data-animation-player])) img"),
-  ).toHaveCount(3);
+  const stills = article.locator(
+    "figure:not(:has([data-animation-player])) img",
+  );
+  await expect(stills).toHaveCount(2);
+  await expect(stills.first()).toHaveAttribute(
+    "alt",
+    /^A photograph of golden leaves/,
+  );
+  await expect(stills.last()).toHaveAttribute(
+    "alt",
+    /^The ochre palette swatch/,
+  );
+  await expect(article.locator("[data-palette-scene] img")).toHaveAttribute(
+    "alt",
+    /photographed by Elliot Mairet/,
+  );
   const robots = await page
     .locator('meta[name="robots"], meta[name="googlebot"]')
     .evaluateAll((metas) => metas.map((meta) => meta.getAttribute("content")));

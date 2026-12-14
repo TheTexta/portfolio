@@ -127,7 +127,9 @@ test("one semantic browser survives both renderers with selection, disclosure an
 async function open2D(page: Page) {
   await page.goto(experience);
   await openSettings(page);
-  await toggle(page).uncheck();
+  await expect(toggle(page)).toBeEnabled();
+  if (await toggle(page).isChecked()) await toggle(page).press("Space");
+  await expect(toggle(page)).not.toBeChecked();
   await page.getByRole("button", { name: "Close graph controls" }).click();
   await expect(mode(page, "2d").locator("canvas").first()).toBeVisible();
 }
@@ -688,6 +690,7 @@ for (const renderer of ["2d", "3d"] as const) {
     page,
   }, info) => {
     test.skip(info.project.name !== "desktop", "Desktop wheel gesture");
+    await page.clock.install();
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.emulateMedia({ reducedMotion: "no-preference" });
     const { previews, originals } = await previewScene(context, page);
@@ -706,13 +709,18 @@ for (const renderer of ["2d", "3d"] as const) {
     await page.mouse.move(180, 400);
     await expect.poll(() => previews).toEqual(["0.webp"]);
     expect(originals).toEqual([]);
+    // Keep driver/GPU latency outside the gesture's 60ms release interval.
+    // Advance time explicitly from the first wheel tick through the hold.
+    await page.clock.pauseAt(
+      new Date((await page.evaluate(() => Date.now())) + 100),
+    );
     await page.mouse.wheel(0, -100);
-    await twoFrames(page);
+    await page.clock.runFor(32);
     await expect(dialog).toHaveCount(0);
     // Zoom into the left-hand photograph, away from the orbit centre.
     for (let i = 0; i < 8 && !(await dialog.count()); i++) {
       await page.mouse.wheel(0, -400);
-      await twoFrames(page);
+      await page.clock.runFor(32);
     }
     await expect(dialog).toBeVisible();
     const image = dialog.locator("img");
@@ -720,23 +728,20 @@ for (const renderer of ["2d", "3d"] as const) {
       const box = (await image.boundingBox())!;
       return Math.round(box.x + box.width / 2);
     };
-    // Send a trackpad stream in-page. Two driver round trips on software
-    // WebGL can exceed the entire 60ms release interval between wheel ticks.
-    const heldCentre = await image.evaluate(async (image) => {
-      for (let i = 0; i < 12; i++) {
-        image.dispatchEvent(
-          new WheelEvent("wheel", {
-            deltaY: -12,
-            bubbles: true,
-            cancelable: true,
-          }),
-        );
-        await new Promise((resolve) => setTimeout(resolve, 12));
-      }
+    for (let i = 0; i < 12; i++) {
+      await image.dispatchEvent("wheel", {
+        deltaY: -12,
+        bubbles: true,
+        cancelable: true,
+      });
+      await page.clock.runFor(12);
+    }
+    const heldCentre = await image.evaluate((image) => {
       const box = image.getBoundingClientRect();
       return box.x + box.width / 2;
     });
     expect(heldCentre).toBeLessThan(320);
+    await page.clock.resume();
     await expect(dialog.getByRole("button")).toBeInViewport();
     await expect.poll(centre).toBe(640);
     await expect(dialog.getByRole("link")).toHaveAttribute("href", /^blob:/);

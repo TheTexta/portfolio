@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   browserProjects,
   projectCatalog,
@@ -41,6 +41,21 @@ async function expectHome(page: Page) {
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 }
 
+async function activateHeaderLink(
+  page: Page,
+  link: Locator,
+  isMobile: boolean,
+) {
+  if (!isMobile) return link.click();
+  // Mobile navigation deliberately scrolls away. Keyboard focus reveals it
+  // without resetting the section scroll that these navigation tests measure.
+  await page.keyboard.press("Tab");
+  await link.focus();
+  await expect(link).toBeFocused();
+  await expect(link).toBeInViewport();
+  await link.press("Enter");
+}
+
 for (const path of [
   "/",
   "/?navigation=test",
@@ -70,6 +85,7 @@ for (const path of [
 
 test("the legacy homepage preserves query and project-hash links while home navigation uses the root", async ({
   page,
+  isMobile,
 }) => {
   await page.goto("/portfolio?navigation=legacy#project-photo-graph");
   await expect(page).toHaveURL(
@@ -80,7 +96,7 @@ test("the legacy homepage preserves query and project-hash links while home navi
     .getByRole("navigation", { name: "Site navigation" })
     .getByRole("link", { name: "Dexter Young", exact: true });
   await expect(home).toHaveAttribute("href", "/");
-  await home.click();
+  await activateHeaderLink(page, home, isMobile);
   await expectHome(page);
 });
 
@@ -261,6 +277,7 @@ test("article return links do not highlight section targets", async ({
 
 test("the home brand resets project focus, section scroll, and history", async ({
   page,
+  isMobile,
 }) => {
   for (const hash of ["", "#about", "#contact", "#project-elliotmairet"]) {
     await page.goto(`/${hash}`);
@@ -268,10 +285,10 @@ test("the home brand resets project focus, section scroll, and history", async (
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     if (hash.startsWith("#project-"))
       await expect(page.locator(".project-focus-view")).toBeVisible();
-    await page
+    const home = page
       .getByRole("navigation", { name: "Site navigation" })
-      .getByRole("link", { name: "Dexter Young", exact: true })
-      .click();
+      .getByRole("link", { name: "Dexter Young", exact: true });
+    await activateHeaderLink(page, home, isMobile);
     await expectHome(page);
     if (!hash) continue;
     await page.goBack();
@@ -321,14 +338,15 @@ test("the homepage directory shows the section rather than individual project na
 for (const reducedMotion of ["reduce", "no-preference"] as const) {
   test(`About link leaves project focus at the requested section with ${reducedMotion} motion`, async ({
     page,
+    isMobile,
   }) => {
     await page.emulateMedia({ reducedMotion });
     await page.goto("/#project-elliotmairet");
     await expect(page.locator(".project-focus-view")).toBeVisible();
-    await page
+    const about = page
       .getByRole("navigation", { name: "Site navigation" })
-      .getByRole("link", { name: "About", exact: true })
-      .click();
+      .getByRole("link", { name: "About", exact: true });
+    await activateHeaderLink(page, about, isMobile);
     await expectSection(page, "about");
     await page.goBack();
     await expect(page).toHaveURL(/#project-elliotmairet$/);

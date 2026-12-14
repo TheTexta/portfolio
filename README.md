@@ -115,10 +115,13 @@ tests use local fixtures, not production services. For a local production server
 run `npm run build`, then `npm start`. Browser-test setup and isolated Auth checks
 are in the [development guide](docs/development.md#tests).
 
-`npm run seo:dates` reports per-page sitemap dates for committed `HEAD`.
-See [date review and overrides](docs/seo/indexing.md#sitemap-dates) and the
-[release procedure](docs/development.md#frontend-deployment) for preparing
-the tracked manifest and running `npm run release:prepare` before approval.
+**Once per development clone**, review `.githooks/` and run
+`git config --local core.hooksPath .githooks` if you don't already have hooks.
+Normal commits then stage sitemap dates automatically, and pushes check the
+outgoing commits before Vercel can build them. See [setup and existing hooks](docs/seo/indexing.md#sitemap-dates)
+for agents, overrides and recovery. `npm run seo:dates` is a read-only report
+for committed `HEAD`. The [CLI release procedure](docs/development.md#frontend-deployment)
+still uses `npm run release:prepare` before approval.
 
 ## Architecture and design
 

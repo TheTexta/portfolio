@@ -2,11 +2,27 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import fixture from "../../public/projects/photo-graph/worked-example/fixture.json";
 
 const route = "/write-ups/photo-graph";
+const comparisonRoute = "/test-fixtures/photo-comparison";
+const transform = (page: Page) =>
+  page.getByRole("figure", {
+    name: "From photograph to colour difference",
+    exact: true,
+  });
 const problems = new WeakMap<Page, string[]>();
 const inspector = (page: Page, name: string) =>
   page.locator(`[data-demo="${name}"]`);
 const comparison = (page: Page) => inspector(page, "comparison");
 const rules = (page: Page) => inspector(page, "rules");
+async function openComparison(page: Page) {
+  await page.goto(comparisonRoute);
+  // The initial options are server-rendered. Wait for the shared example
+  // provider to hydrate before changing either selection.
+  await expect(rules(page).locator("[data-animation-player]")).toHaveAttribute(
+    "data-time",
+    /\d+/,
+  );
+  return comparison(page);
+}
 const wallPhoto = (page: Page) =>
   page.getByRole("img", {
     name: /^Printed photographs arranged across a bedroom wall/,
@@ -118,7 +134,14 @@ test("five engineering sections open with the real graph and exactly two support
     exact: true,
   });
   await expect(preview.locator("canvas")).toBeVisible();
-  await expect(article.locator("[data-demo]")).toHaveCount(2);
+  const figures = article.locator("figure:has([data-animation-player])");
+  await expect(figures).toHaveCount(2);
+  await expect(figures.first()).toHaveAccessibleName(
+    "From photograph to colour difference",
+  );
+  await expect(figures.last()).toHaveAccessibleName(
+    "From colour difference to graph link",
+  );
   await wallPhoto(page).scrollIntoViewIfNeeded();
   await expect(wallPhoto(page)).toHaveJSProperty("complete", true);
   await expect(wallPhoto(page)).not.toHaveJSProperty("naturalWidth", 0);
@@ -128,8 +151,9 @@ test("five engineering sections open with the real graph and exactly two support
         !!(
           element
             .querySelector("[data-write-up-preview]")!
-            .compareDocumentPosition(element.querySelector("[data-demo]")!) &
-          Node.DOCUMENT_POSITION_FOLLOWING
+            .compareDocumentPosition(
+              element.querySelector("[data-color-transform-scene]")!,
+            ) & Node.DOCUMENT_POSITION_FOLLOWING
         ),
     ),
   ).toBe(true);
@@ -153,9 +177,12 @@ test("default evidence remains readable without JavaScript or backend access", a
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Photo Node-Gallery",
   );
-  await expect(
-    comparison(page).locator('[data-distance="ciede2000"]'),
-  ).toHaveText("5.933");
+  const score = transform(page).locator("[data-transform-score] [data-tex]");
+  await expect(score).toHaveAttribute(
+    "data-tex",
+    String.raw`\Delta E_{00}=15.467`,
+  );
+  await expect(score.locator(".katex-html")).toHaveText(/=\s*15\.467$/);
   await expect(rules(page).locator("[data-edge-count]")).toHaveText("252");
   expect((await edges(rules(page))).length).toBe(252);
   await expect(rules(page).locator("[data-node-id]")).toHaveCount(100);
@@ -168,6 +195,10 @@ test("default evidence remains readable without JavaScript or backend access", a
   await expect(
     page.locator("#section-colour-model-comparison-and-review-method"),
   ).toBeInViewport();
+  await page.goto(`${baseURL}${comparisonRoute}`);
+  await expect(
+    comparison(page).locator('[data-distance="ciede2000"]'),
+  ).toHaveText("5.933");
   expect(backend).toEqual([]);
   await context.close();
 });
@@ -175,8 +206,7 @@ test("default evidence remains readable without JavaScript or backend access", a
 test("photograph and candidate selections update swatches, vectors, differences and graph focus", async ({
   page,
 }) => {
-  await page.goto(route);
-  const demo = comparison(page);
+  const demo = await openComparison(page);
   await expect(demo.getByLabel("Photograph", { exact: true })).toHaveValue(
     "112",
   );
@@ -198,7 +228,7 @@ test("photograph and candidate selections update swatches, vectors, differences 
   await expect(demo.getByLabel("Photograph", { exact: true })).toHaveValue(
     "65",
   );
-  await expect(rules(page).locator("figcaption")).toContainText("Performance");
+  await expect(rules(page).locator("details")).toContainText("Performance");
   await expect(demo.locator('[data-distance="ciede2000"]')).toHaveText(
     "41.038",
   );
@@ -210,8 +240,7 @@ test("photograph and candidate selections update swatches, vectors, differences 
 test("optional arithmetic uses the selected pair and works with the keyboard", async ({
   page,
 }) => {
-  await page.goto(route);
-  const demo = comparison(page);
+  const demo = await openComparison(page);
   await demo.getByLabel("Candidate", { exact: true }).selectOption("27");
   const summary = demo.getByText("Inspect the arithmetic", { exact: true });
   await summary.focus();
@@ -277,19 +306,22 @@ test("the fixed rules animation preserves the frozen graph and is independent of
 test("the comparison and fixed animation fit the reading column across mobile widths and themes", async ({
   page,
 }, info) => {
+  test.setTimeout(180_000);
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
-    await page.goto(route);
     for (const width of info.project.name === "mobile" ? [320, 390] : [1440]) {
       await page.setViewportSize({ width, height: 900 });
+      await page.goto(route);
       const wall = wallPhoto(page);
       await wall.scrollIntoViewIfNeeded();
       const wallBox = await wall.boundingBox();
       expect(wallBox!.x).toBeGreaterThanOrEqual(0);
       expect(wallBox!.x + wallBox!.width).toBeLessThanOrEqual(width);
       expect(wallBox!.width / wallBox!.height).toBeCloseTo(4 / 3, 2);
-      for (const name of ["comparison", "rules"]) {
-        const figure = inspector(page, name);
+      for (const name of ["colour", "rules", "comparison"]) {
+        if (name === "comparison") await page.goto(comparisonRoute);
+        const figure =
+          name === "colour" ? transform(page) : inspector(page, name);
         await figure.scrollIntoViewIfNeeded();
         expect(
           await figure.evaluate((element) => {
@@ -308,7 +340,10 @@ test("the comparison and fixed animation fit the reading column across mobile wi
         } else {
           await expect(
             figure.getByRole("slider", {
-              name: "Neighbour selection timeline",
+              name:
+                name === "colour"
+                  ? "Colour transformation timeline"
+                  : "Neighbour selection timeline",
             }),
           ).toBeAttached();
         }

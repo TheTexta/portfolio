@@ -1,9 +1,22 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import portfolio from "../../public/projects/portfolio-design/homepage-history/sources.json";
 
 test.beforeEach(async ({ context }) => {
   await context.route("https://**/*", (route) => route.abort());
 });
+
+async function pauseWithImageInView(figure: Locator) {
+  await figure.scrollIntoViewIfNeeded();
+  await figure.getByRole("button", { name: "Pause" }).click();
+  // On narrow screens, clicking the caption can scroll the wipe out of view.
+  // Autoplay needs the image in view, as do coordinate-based gestures.
+  const image = figure.getByRole("img");
+  await image.evaluate((element) =>
+    element.scrollIntoView({ block: "center", behavior: "instant" }),
+  );
+  await expect(image).toBeInViewport({ ratio: 0.5 });
+  return image;
+}
 
 test("portfolio history loads every capture and loops alongside the live examples", async ({
   page,
@@ -109,8 +122,7 @@ test("taking over the second half of an automatic wipe cannot skip a version", a
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/write-ups/bur1alrites");
   const figure = page.getByRole("figure", { name: "Homepage evolution" });
-  await figure.scrollIntoViewIfNeeded();
-  await figure.getByRole("button", { name: "Pause" }).click();
+  await pauseWithImageInView(figure);
   await page.clock.pauseAt(
     new Date((await page.evaluate(() => Date.now())) + 100),
   );
@@ -178,9 +190,8 @@ test("a cancelled touch restores the original and allows rapid swipes", async ({
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/write-ups/bur1alrites");
   const figure = page.getByRole("figure", { name: "Homepage evolution" });
-  await figure.scrollIntoViewIfNeeded();
-  await figure.getByRole("button", { name: "Pause" }).click();
-  const box = (await figure.getByRole("img").boundingBox())!;
+  const image = await pauseWithImageInView(figure);
+  const box = (await image.boundingBox())!;
   const touch = await context.newCDPSession(page);
   const point = (fraction: number) => ({
     x: box.x + box.width * fraction,
@@ -260,16 +271,17 @@ test("rapid manual steps respond within 100 ms and count every press during a wi
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/write-ups/portfolio-design");
   const figure = page.getByRole("figure", { name: "Homepage evolution" });
-  await figure.scrollIntoViewIfNeeded();
-  await figure.getByRole("button", { name: "Pause" }).click();
+  const image = await pauseWithImageInView(figure);
   await page.clock.pauseAt(
     new Date((await page.evaluate(() => Date.now())) + 100),
   );
-  const box = (await figure.getByRole("img").boundingBox())!;
+  const box = (await image.boundingBox())!;
+  const y = box.y + box.height / 2;
+  expect(y).toBeGreaterThan(0);
+  expect(y).toBeLessThan(page.viewportSize()!.height);
   const counter = figure.locator("output");
   const press = (fraction: number) => {
     const x = box.x + box.width * fraction;
-    const y = box.y + box.height / 2;
     return isMobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
   };
   await press(0.75);

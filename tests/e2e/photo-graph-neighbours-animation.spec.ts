@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { samplePlayback } from "./fixtures/playback";
 
 const figure = (page: Page) =>
   page.getByRole("figure", {
@@ -137,54 +138,27 @@ test("records the carried input, reverse nomination and exact zero-weight bounda
   page,
 }, info) => {
   test.setTimeout(120000);
+  await page.clock.install();
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/write-ups/photo-graph");
   const demo = figure(page);
   await demo.scrollIntoViewIfNeeded();
   await expect(demo.getByRole("slider")).toBeEnabled({ timeout: 45000 });
-  const node = await demo.locator("[data-neighbour-scene]").elementHandle();
+  const scene = demo.locator("[data-neighbour-scene]");
+  const sample = await samplePlayback(demo);
   const records = [
-    { field: "weight", target: 0.2, name: "carrying-distance" },
-    { field: "weight", target: 0.8, name: "fading-weight" },
-    { field: "reverse", target: 0.55, name: "reverse-nomination" },
-    { field: "boundary", target: 0.5, name: "exact-cutoff" },
+    { field: "weight", target: 0.2, name: "carrying-distance", time: 8192 },
+    { field: "weight", target: 0.8, name: "fading-weight", time: 8960 },
+    { field: "reverse", target: 0.55, name: "reverse-nomination", time: 14960 },
+    { field: "boundary", target: 0.5, name: "exact-cutoff", time: 20160 },
   ] as const;
   for (const record of records) {
-    const captured = page.waitForFunction(
-      ({ node, field, target }) => {
-        const player = node!.closest<HTMLElement>("[data-animation-player]")!;
-        const key = `${field}/${target}`;
-        if (player.dataset.captureTarget !== key) {
-          player.dataset.captureTarget = key;
-          player.scrollIntoView({ block: "center" });
-          player
-            .querySelector<HTMLButtonElement>(
-              'button[aria-label="Play animation"]',
-            )
-            ?.click();
-        }
-        if (player.dataset.resetting === "true") return false;
-        const pose = JSON.parse(node!.getAttribute("data-pose")!);
-        const pause = player.querySelector<HTMLButtonElement>(
-          'button[aria-label="Pause animation"]',
-        );
-        if (
-          pose[field] < target ||
-          pose[field] >= (field === "boundary" ? 0.7 : 1) ||
-          !pause ||
-          pause.disabled
-        )
-          return false;
-        pause.click();
-        return pose;
-      },
-      { node, ...record },
-      { polling: "raf", timeout: 30000 },
+    await sample(record.time);
+    const pose = JSON.parse((await scene.getAttribute("data-pose"))!);
+    expect(pose[record.field]).toBeGreaterThanOrEqual(record.target);
+    expect(pose[record.field]).toBeLessThan(
+      record.field === "boundary" ? 0.7 : 1,
     );
-    if (record.name === "carrying-distance")
-      await page.emulateMedia({ reducedMotion: "no-preference" });
-    const pose = (await (await captured).jsonValue()) as Record<string, number>;
-    const scene = demo.locator("[data-neighbour-scene]");
     if (record.field === "weight") {
       expect(Number(await scene.getAttribute("data-carry"))).toBeCloseTo(
         Math.min(1, pose.weight / 0.4),

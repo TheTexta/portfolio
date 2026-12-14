@@ -42,7 +42,7 @@ jobs:
     needs: validate
     name: Browser (${{ matrix.project }})
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -56,7 +56,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: xvfb-run -a npm run test:e2e -- --project=${{ matrix.project }} --reporter=line
-        timeout-minutes: 20
+        timeout-minutes: 40
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

@@ -31,23 +31,68 @@ redirect. Current navigation and section links use `/` and its fragments.
 ## Sitemap dates
 
 Use the **UTC date of significant public change**. The committer date is an
-estimate, not proof of publication. Start in a full checkout of the release
-revision, after committing content locally:
+estimate, not proof of publication.
+
+### One-time setup for developers and agents
+
+Use a full clone, the project's Node version and `npm ci`. Review `.githooks/`
+and `scripts/seo/date-hooks.mts`. Check `git config --show-origin --get core.hooksPath`
+and `.git/hooks/` for existing hooks. If there is no custom hook setup:
+
+```bash
+git config --local core.hooksPath .githooks
+```
+
+This is local Git configuration, shared by linked worktrees. Repeat for a
+new clone, including an agent's separate clone. If you already have hooks,
+chain the corresponding scripts instead of replacing them. Pass the original
+ref list to each pre-push check (standard input can only be read once).
+To undo the setup above, use `git config --local --unset core.hooksPath`.
+Installing dependencies, CI and Vercel builds never install hooks.
+
+### Normal Git workflow
+
+Stage the intended files, then use ordinary `git commit` and `git push`,
+including on `main`. `pre-commit` and `pre-merge-commit` compare the index
+tree against `HEAD` using Git's committer clock. They stage only the generated
+`lib/sitemap-dates.json` when necessary. They don't create a second commit,
+rewrite history, or push. Review any flagged logic changes before pushing.
+Use `git add -p` for partial changes rather than passing paths to `git commit`.
+
+Git can freeze a merge tree before calling `pre-merge-commit`. If a local
+merge needs different dates (for instance across UTC days), the hook stages
+the correction and pauses. Review it and finish with `git commit --no-edit`.
+Fast-forwards and merges with correct dates need no extra step.
+
+`pre-push` checks each outgoing branch tip against its **actual** history,
+manifest and publication state, even if a different branch is checked out.
+It blocks stale dates rather than trying to replace a commit mid-push. This
+also catches a commit crossing UTC midnight, amendments, and Git operations
+that can skip commit hooks (including reverts, rebases and cherry-picks).
+If blocked, check out the affected tip with a clean index, review
+`npm run seo:dates`, then use `git commit --allow-empty -m "Correct sitemap dates"`
+with the hooks enabled and retry the push. The hook adds the correction.
+
+The committed manifest is what Vercel builds. Read-only Actions validation
+cannot stop an independent deployment. Use hook-enabled local commits and
+fast-forward pushes; a web edit, server-side merge/squash or client that
+skips hooks can bypass both local checks. Don't use those paths for production
+changes. Resolve invalidated SHA overrides after rewriting history.
+
+### Reports and fallback without hooks
 
 ```bash
 npm run seo:dates               # read-only, compares published snapshot to HEAD
-npm run seo:dates -- --prepare  # write only lib/sitemap-dates.json
 npm run seo:dates -- --check    # read-only, fails on stale or unverifiable input
+npm run seo:dates -- --prepare  # manual fallback after committing content
 ```
 
-Review the report and include the prepared manifest in the release change.
+Without hooks, review and commit the prepared manifest before pushing, then
+verify `--check` at the exact tip.
 The CLI [release procedure](../development.md#frontend-deployment) also
 prepares dates inside the actual upload directory before the dry run.
-For a Git-triggered build the manifest **must already be in the branch**:
-CI checks it, never writes it. Prefer fast-forwarding the reviewed history.
-Recheck the actual production history after a merge, rebase or squash; a new
-merge timestamp can change the UTC day and rewritten SHAs invalidate overrides.
-Don't rely on a separate CI job to update or hold a Vercel deployment.
+
+### Publication history and overrides
 
 `scripts/seo/published.json` starts at the reviewed `e81dec2` correction.
 The scanner walks first parents from that checkpoint, comparing each snapshot
@@ -84,8 +129,8 @@ external update on the initial snapshot:
 for both. `published` uses a verified `YYYY-MM-DD` instead, including a held
 release, later promotion or CMS-only change (bind to the revision serving it).
 Never use admin save times, object timestamps or today's date. Decisions
-apply at their SHA only; a later substantive update supersedes them. Re-run
-preparation and review the diff. Keep reasons free of sensitive information.
+apply at their SHA only; a later substantive update supersedes them. Stage
+the override file and commit normally. Keep reasons free of sensitive information.
 
 **Only after confirmed promotion**, copy the exact promoted source SHA into
 `sha`, its verified page dates into `dates`, and retire consumed overrides.

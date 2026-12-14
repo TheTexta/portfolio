@@ -131,14 +131,10 @@ for (const slug of articles) {
         expect(sidebar!.x).toBeGreaterThanOrEqual(20);
         expect(sidebar!.x + sidebar!.width).toBeLessThan(article!.x - 20);
         const gutter = await page
-          .locator("main > header > nav")
-          .evaluate(
-            (navigation) =>
-              navigation.getBoundingClientRect().left +
-              parseFloat(getComputedStyle(navigation).paddingLeft),
-          );
+          .locator("main > header [data-header-gutter-ticks]")
+          .boundingBox();
         expect((await contents.locator("ol").boundingBox())!.x).toBeCloseTo(
-          gutter,
+          gutter!.x,
           1,
         );
       }
@@ -333,12 +329,14 @@ test("contents follows scrolling, native anchor navigation and browser history",
   await expect(links.last()).toHaveAttribute("aria-current", "location");
   await expect(page).toHaveURL(new RegExp(`${secondHref}$`));
   const headerBounds = (await page.locator("main > header").boundingBox())!;
-  // Document-end scroll rounding can move the sticky boundary by a subpixel.
-  expect(
-    Math.abs(
-      (await contents.boundingBox())!.y - headerBounds.y - headerBounds.height,
-    ),
-  ).toBeLessThan(1);
+  // The sticky rail stops at the end of its aside, above the site footer.
+  const aside = (await page.locator("main > aside").boundingBox())!;
+  const rail = (await contents.boundingBox())!;
+  const stickyTop = Math.min(
+    headerBounds.y + headerBounds.height,
+    aside.y + aside.height - rail.height,
+  );
+  expect(Math.abs(rail.y - stickyTop)).toBeLessThan(1);
 
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(contents.locator("[data-contents-title]")).toHaveAttribute(

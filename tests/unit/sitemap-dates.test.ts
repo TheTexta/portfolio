@@ -1,9 +1,11 @@
 import { execFileSync } from "node:child_process";
 import {
+  cpSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -43,6 +45,7 @@ function fixture() {
     execFileSync("git", args, {
       cwd,
       encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
       env: {
         ...process.env,
         GIT_CONFIG_GLOBAL: "/dev/null",
@@ -94,11 +97,24 @@ function fixture() {
   const state: Publication = { sha: commit(when), dates, overrides: [] };
   const report = () => scan(cwd, state);
   const proposed = () => JSON.parse(report().json);
-  return { cwd, git, commit, write, state, report, proposed };
+  return {
+    cwd,
+    git,
+    commit,
+    write,
+    state,
+    report,
+    proposed,
+    setTime: (time: string) => {
+      when = time;
+    },
+  };
 }
 
 it("covers exactly the registry and actual MDX project destinations", () => {
-  expect(Object.keys(articleLinks).sort()).toEqual(pages.toSorted());
+  expect(Object.keys(articleLinks).sort()).toEqual(
+    Object.keys(PUBLIC_PAGES).sort(),
+  );
   for (const key of pages) {
     const { path } = PUBLIC_PAGES[key];
     if (!path.startsWith("/write-ups/")) continue;
@@ -108,6 +124,86 @@ it("covers exactly the registry and actual MDX project destinations", () => {
     expect(articleLinks[key].toSorted()).toEqual([...new Set(links)].sort());
   }
 });
+
+it(
+  "prepares only staged content and verifies the actual outgoing branch with ordinary Git",
+  { timeout: 60_000 },
+  () => {
+    const { cwd, git, commit, write, state, setTime } = fixture();
+    const manifest = "lib/sitemap-dates.json";
+    const remote = join(cwd, "../remote.git");
+    const read = (ref = "HEAD") =>
+      JSON.parse(git("show", `${ref}:${manifest}`));
+    cpSync(".githooks", join(cwd, ".githooks"), { recursive: true });
+    cpSync("scripts/seo", join(cwd, "scripts/seo"), { recursive: true });
+    symlinkSync(
+      join(process.cwd(), "node_modules"),
+      join(cwd, "node_modules"),
+      "dir",
+    );
+    write(".gitignore", "/node_modules\n");
+    write("scripts/seo/published.json", JSON.stringify(state));
+    write(
+      manifest,
+      JSON.stringify(
+        Object.fromEntries(pages.map((key) => [key, dates[key]])),
+        null,
+        2,
+      ) + "\n",
+    );
+    const start = commit("2026-12-14T00:00:00Z");
+    git("init", "-q", "--bare", "-b", "main", remote);
+    git("remote", "add", "origin", remote);
+    git("config", "--local", "core.hooksPath", ".githooks");
+    setTime("2026-12-14T19:01:00-05:00");
+    write(elliot, text(elliot) + "\nA new worked example.\n");
+    git("add", elliot);
+    write(home, text(home).replace("About</", "Unstaged</"));
+    git("commit", "-qm", "article");
+    const articleTip = git("rev-parse", "HEAD");
+    const changed = { ...dates, elliotMairet: "2026-12-15" };
+    expect(read()).toEqual(changed);
+    expect(git("diff", "--name-only")).toBe(home);
+    expect(git("diff", "--name-only", start, "HEAD").split("\n")).toEqual([
+      elliot,
+      manifest,
+    ]);
+    write(home, text(home));
+    write("app/globals.css", "p { color: blue; }");
+    commit("2026-12-16T00:00:00Z");
+    expect(read()).toEqual(changed);
+    git("push", "-u", "origin", "main");
+    expect(read("origin/main")).toEqual(changed);
+    setTime("2026-12-17T00:00:00Z");
+    git("revert", "--no-edit", articleTip);
+    git("push");
+    expect(read("origin/main")).toEqual(dates);
+    expect(git("rev-list", "--count", `${start}..origin/main`)).toBe("3");
+    expect(git("status", "--porcelain")).toBe("");
+
+    // Simulate a client without the hooks. Push a non-HEAD stale ref.
+    git("switch", "-qc", "stale");
+    git("config", "--unset", "core.hooksPath");
+    write(elliot, text(elliot) + "\nUnprepared content\n");
+    commit("2026-12-18T00:00:00Z");
+    git("switch", "-q", "main");
+    git("config", "--local", "core.hooksPath", ".githooks");
+    expect(() => git("push", "origin", "stale")).toThrow(/Stale sitemap dates/);
+    expect(git("ls-remote", "origin", "refs/heads/stale")).toBe("");
+
+    setTime("2026-12-19T00:00:00Z");
+    expect(() => git("merge", "--no-ff", "--no-edit", "stale")).toThrow(
+      /Finish with git commit --no-edit/,
+    );
+    git("commit", "--no-edit");
+    git("push");
+    expect(read("origin/main")).toEqual({
+      ...dates,
+      elliotMairet: "2026-12-19",
+    });
+    expect(git("status", "--porcelain")).toBe("");
+  },
+);
 
 it("normalizes prose and JSX but retains code, headings, destinations and examples", () => {
   const content = (s: string) => article(s).content;

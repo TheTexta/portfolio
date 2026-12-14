@@ -23,7 +23,11 @@ function checkDate(date?: string) {
   );
 }
 
-export function scan(cwd: string, published: Publication) {
+export function scan(
+  cwd: string,
+  published: Publication,
+  candidate: { head?: string; pending?: { tree: string; time: string } } = {},
+) {
   const git = (...args: string[]) =>
     execFileSync("git", args, {
       cwd,
@@ -50,7 +54,8 @@ export function scan(cwd: string, published: Publication) {
     "false",
     "Shallow checkout: full history required",
   );
-  const head = git("rev-parse", "HEAD").trim();
+  const head = candidate.head ?? git("rev-parse", "HEAD").trim();
+  assert(/^[0-9a-f]{40}$/.test(head), "Expected a commit SHA");
   const history = git(
     "log",
     "--first-parent",
@@ -129,6 +134,10 @@ export function scan(cwd: string, published: Publication) {
     notes: [] as string[],
   }));
   const sections = ["body", "catalogue", "metadata", "media"] as const;
+  // A hook can compare the index tree to HEAD without creating a commit.
+  // Only real commits above are eligible for publication overrides.
+  if (candidate.pending)
+    history.push([candidate.pending.tree, candidate.pending.time]);
   for (const [id, time] of [[sha, "0"], ...history]) {
     const current = id === sha ? original : snapshot(id);
     rows.forEach((row, i) => {

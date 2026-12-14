@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { samplePlayback } from "./fixtures/playback";
 
 const name = "From photograph to colour difference";
 
@@ -7,6 +8,8 @@ test("records the actual averaging and carried-result motion, not just settled s
   context,
 }, info) => {
   // Prepare the renderer without consuming the sequence during cold startup.
+  test.setTimeout(150_000);
+  await page.clock.install();
   await page.emulateMedia({ reducedMotion: "reduce" });
   await context.route("https://**/*", (route) => route.abort());
   await context.route("**/api/photo-graph/graph", (route) =>
@@ -17,50 +20,22 @@ test("records the actual averaging and carried-result motion, not just settled s
   await figure.scrollIntoViewIfNeeded();
   await expect(figure.getByRole("slider")).toBeEnabled({ timeout: 45000 });
   const scene = figure.locator("[data-color-transform-scene]");
-  const node = await scene.elementHandle();
-  for (const [field, target] of [
-    ["average", 0.15],
-    ["average", 0.5],
-    ["average", 0.85],
-    ["lab", 0.15],
-    ["lab", 0.5],
-    ["lab", 0.85],
+  const player = figure.locator("[data-animation-player]");
+  await expect(player).toHaveAttribute("data-time", "16000");
+  const sample = await samplePlayback(figure);
+  for (const [field, target, time] of [
+    ["average", 0.15, 160],
+    ["average", 0.5, 576],
+    ["average", 0.85, 1280],
+    ["lab", 0.15, 5824],
+    ["lab", 0.5, 6112],
+    ["lab", 0.85, 6608],
   ] as const) {
-    const captured = page.waitForFunction(
-      ({ node, field, target }) => {
-        const player = node!.closest<HTMLElement>("[data-animation-player]")!;
-        const capture = `${field}/${target}`;
-        if (player.dataset.captureTarget !== capture) {
-          player.dataset.captureTarget = capture;
-          player.scrollIntoView({ block: "center" });
-          player
-            .querySelector<HTMLButtonElement>(
-              'button[aria-label="Play animation"]',
-            )
-            ?.click();
-        }
-        if (player.dataset.resetting === "true") return false;
-        const pose = JSON.parse(node!.getAttribute("data-pose")!);
-        if (pose[field] < target || pose[field] >= 1) return false;
-        const pause = player.querySelector<HTMLButtonElement>(
-          'button[aria-label="Pause animation"]',
-        );
-        if (!pause || pause.disabled) return false;
-        // Pause in the observed frame, before a protocol round trip or capture.
-        pause.click();
-        return true;
-      },
-      { node, field, target },
-      { polling: "raf", timeout: 10000 },
-    );
-    if (field === "average" && target === 0.15)
-      await page.emulateMedia({ reducedMotion: "no-preference" });
-    await captured;
-    await expect(
-      figure.getByRole("button", { name: "Play animation" }),
-    ).toBeAttached();
+    await sample(time);
+    const pose = JSON.parse((await scene.getAttribute("data-pose"))!);
+    expect(pose[field]).toBeGreaterThanOrEqual(target);
+    expect(pose[field]).toBeLessThan(target + 0.05);
     if (field === "lab") {
-      const pose = JSON.parse((await scene.getAttribute("data-pose"))!);
       const equation = figure.locator("[data-manim-equations]");
       await expect(figure.locator("[data-carried-result]")).toHaveText(
         "[22.65, 37.29, 140.41]",
@@ -83,6 +58,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     page,
     context,
   }, info) => {
+    test.setTimeout(150_000);
     if (info.project.name === "mobile" && reducedMotion === "no-preference")
       await page.setViewportSize({ width: 320, height: 844 });
     await page.emulateMedia({

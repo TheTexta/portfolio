@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { samplePlayback } from "./fixtures/playback";
 
 const figure = (page: Page, kind: "vectors" | "clustering") =>
   page.getByRole("figure", {
@@ -232,61 +233,30 @@ test("real playback carries a value before its result and supports interrupted s
   page,
 }, info) => {
   test.setTimeout(90000);
+  await page.clock.install();
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/write-ups/elliot-mairet");
   const demo = figure(page, "vectors");
   await demo.scrollIntoViewIfNeeded();
   const slider = demo.getByRole("slider");
   await expect(slider).toBeEnabled({ timeout: 45000 });
-  await demo
-    .locator("[data-animation-player]")
-    .evaluate((player) =>
-      player.scrollIntoView({ block: "center", behavior: "instant" }),
-    );
-  const node = await demo.locator("[data-elliot-demo]").elementHandle();
-  for (const [target, filename] of [
-    [0.08, "original-photograph"],
-    [0.7, "revealing-pixels"],
-    [1.12, "retiring-pixels"],
-    [1.75, "revealing-candidates"],
-    [2.2, "carrying-vector-input"],
+  const sample = await samplePlayback(demo);
+  const scene = demo.locator("[data-elliot-demo]");
+  for (const [time, target, filename] of [
+    [320, 0.08, "original-photograph"],
+    [2592, 0.7, "revealing-pixels"],
+    [5008, 1.12, "retiring-pixels"],
+    [7280, 1.75, "revealing-candidates"],
+    [9696, 2.2, "carrying-vector-input"],
   ] as const) {
-    const capture = page.waitForFunction(
-      ({ element, target }) => {
-        const player = element!.closest<HTMLElement>(
-          "[data-animation-player]",
-        )!;
-        if (player.dataset.captureTarget !== String(target)) {
-          player.dataset.captureTarget = String(target);
-          player.scrollIntoView({ block: "center", behavior: "instant" });
-          player
-            .querySelector<HTMLButtonElement>(
-              'button[aria-label="Play animation"]',
-            )
-            ?.click();
-        }
-        if (player.dataset.resetting === "true") return false;
-        const pose = Number(element!.getAttribute("data-pose"));
-        const upper = target === 1.12 ? 1.24 : target + 0.2;
-        if (pose < target || pose >= upper) return false;
-        const pause = player.querySelector<HTMLButtonElement>(
-          'button[aria-label="Pause animation"]',
-        );
-        if (!pause || pause.disabled) return false;
-        pause.click();
-        return {
-          pose,
-          carry: Number(element!.getAttribute("data-carry")),
-          result: Number(element!.getAttribute("data-result-opacity")),
-        };
-      },
-      { element: node, target },
-      { polling: "raf", timeout: 30000 },
-    );
-    if (target === 0.08)
-      await page.emulateMedia({ reducedMotion: "no-preference" });
-    const captured = await capture;
-    const state = await captured.jsonValue();
-    if (!state) throw new Error(`The ${filename} frame was not captured`);
+    await sample(time);
+    const state = await scene.evaluate((element) => ({
+      pose: Number(element.getAttribute("data-pose")),
+      carry: Number(element.getAttribute("data-carry")),
+      result: Number(element.getAttribute("data-result-opacity")),
+    }));
+    expect(state.pose).toBeGreaterThanOrEqual(target);
+    expect(state.pose).toBeLessThan(target === 1.12 ? 1.24 : target + 0.2);
     if (target === 1.12) {
       await expect(demo.locator("[data-candidate-strip]")).toBeHidden();
       expect(
@@ -312,8 +282,11 @@ test("real playback carries a value before its result and supports interrupted s
     await demo.screenshot({ path: info.outputPath(`${filename}.png`) });
   }
   await slider.press("End");
+  await page.clock.fastForward(100);
   await slider.press("Home");
+  await page.clock.fastForward(100);
   await slider.press("End");
+  await page.clock.fastForward(480);
   await expect(demo.locator("[data-elliot-demo]")).toHaveAttribute(
     "data-phase",
     "palette",

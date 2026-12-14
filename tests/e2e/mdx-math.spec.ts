@@ -4,6 +4,33 @@ import { renderToString } from "katex";
 const route = "/write-ups/photo-graph";
 const errors = new WeakMap<Page, string[]>();
 
+async function expectAuthoredMath(page: Page) {
+  const article = page.locator("#write-up-content");
+  const equations = article.locator(".katex-display");
+  // The current article explains the descriptor, pair adjustment and final
+  // score as well as the link weight. Keep all five authored equations exact;
+  // the interactive examples have their own additional, inline mathematics.
+  await expect(equations).toHaveCount(5);
+  await expect(
+    equations.locator('annotation[encoding="application/x-tex"]'),
+  ).toContainText([
+    String.raw`\operatorname{Lab}`,
+    String.raw`\Delta E_{00}`,
+    String.raw`\longrightarrow`,
+    "R_Tx_Cx_H",
+    String.raw`\frac{d}{\tau}`,
+  ]);
+  await expect(equations.locator('math[display="block"]')).toHaveCount(5);
+  await expect(
+    equations.locator('.katex-html[aria-hidden="true"]'),
+  ).toHaveCount(5);
+  await expect(article.locator(":scope > p .katex-mathml math")).toHaveCount(
+    10,
+  );
+  await expect(article.locator(".katex-error")).toHaveCount(0);
+  return equations;
+}
+
 test.beforeEach(async ({ context, page }) => {
   const messages: string[] = [];
   errors.set(page, messages);
@@ -26,9 +53,7 @@ test("authored equations render during compilation with local fonts and MathML",
   page,
 }, info) => {
   await page.goto(route);
-  const article = page.getByRole("article");
-  const equations = article.locator(".katex-display");
-  await expect(equations).toHaveCount(2);
+  const equations = await expectAuthoredMath(page);
   await equations.first().scrollIntoViewIfNeeded();
   await expect(equations.first().locator("math")).toHaveAttribute(
     "display",
@@ -38,7 +63,6 @@ test("authored equations render during compilation with local fonts and MathML",
     "aria-hidden",
     "true",
   );
-  await expect(article.locator(".katex-error")).toHaveCount(0);
   expect(
     await equations
       .first()
@@ -66,8 +90,7 @@ test("default math remains fully rendered without JavaScript", async ({
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
   await page.goto(`${baseURL}${route}`);
-  await expect(page.locator(".katex-display")).toHaveCount(2);
-  await expect(page.locator(".katex-mathml math")).toHaveCount(3);
+  await expectAuthoredMath(page);
   await expect(page.locator(".katex-error")).toHaveCount(0);
   await context.close();
 });

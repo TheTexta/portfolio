@@ -171,6 +171,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
 test("late resize callbacks are harmless after leaving the extraction", async ({
   page,
   context,
+  isMobile,
 }) => {
   await context.route("https://**/*", (route) => route.abort());
   await context.route("**/api/photo-graph/graph", (route) =>
@@ -214,7 +215,17 @@ test("late resize callbacks are harmless after leaving the extraction", async ({
     "data-palette-progress",
     "1",
   );
-  await page.getByRole("link", { name: "Index", exact: true }).click();
+  const index = page.getByRole("link", { name: "Index", exact: true });
+  if (isMobile) {
+    // The article header scrolls away on mobile, but keyboard focus reveals it.
+    await page.keyboard.press("Tab");
+    await index.focus();
+    await expect(index).toBeFocused();
+    await expect(index).toBeInViewport();
+    await index.press("Enter");
+  } else {
+    await index.click();
+  }
   await expect(page).toHaveURL("/#projects");
   await expect(figure).toHaveCount(0);
   const unchanged = await page.evaluate(() =>

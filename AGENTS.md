@@ -128,7 +128,7 @@ The homepage, project browsing interfaces, case studies, and navigation should r
 
 Treat public project URLs as persistent unless the task explicitly involves changing routing. Add redirects when replacing existing public routes where appropriate.
 
-Review `npm run seo:dates` on committed release content. Prepare `lib/sitemap-dates.json` before release; `PUBLIC_PAGES` consumes it directly. UTC committer dates estimate significant changes; verified UTC production publication dates take precedence. Follow [the date policy](docs/seo/indexing.md#sitemap-dates) for overrides, external updates and the post-promotion checkpoint. Never advance dates just for builds or deployments.
+Use the [repository hooks](docs/seo/indexing.md#sitemap-dates) for commits and pushes, including direct work on `main`. Verify `git config --get core.hooksPath` in a new clone; don't replace existing hooks without approval. Stage specific files and use normal `git commit` and `git push`. The hooks prepare `lib/sitemap-dates.json` from staged content and verify outgoing commits. If hooks are unavailable, follow the manual fallback before pushing. UTC committer dates estimate significant changes; verified UTC publication dates take precedence. Preserve overrides and the post-promotion checkpoint.
 
 ## Supabase
 

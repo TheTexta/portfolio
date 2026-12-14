@@ -50,6 +50,8 @@ required.
 - `docs/`: design, operational, research and evidence guides.
 
 Never commit deployment environment files or temporary infrastructure snapshots.
+The optional local `.agents/docs/react-force-graph/` reference checkout is
+ignored. Keep it out of the index: it isn't a submodule or a build dependency.
 `.gitignore` excludes `.env*`, `*.env`, `*.env.*` and `.tmp`; ignore rules do not
 remove already tracked files. `npm run check:repository` reads paths from the Git
 index and rejects tracked temporary paths/environment filenames, even forced
@@ -113,8 +115,9 @@ Linux needs `xvfb-run -a npm run test:e2e`.
 
 [Checks CI](../.github/workflows/check.yml) runs validation, tests, Auth checks and
 a production build for pull requests and pushes to `main`. Desktop/mobile browser
-projects run in separate jobs after validation, with failure artifacts and bounded
-timeouts. Only the read-only sitemap date job fetches full history. The final
+projects run in separate jobs after validation, with failure artifacts and a
+40-minute browser step limit inside each 45-minute job. Only the read-only
+sitemap date job fetches full history. The final
 `check` gate requires date validation, project checks and both browser jobs.
 
 For a local production build, run `npm run build`, then `npm start`. Search-signal
@@ -124,7 +127,13 @@ Neither a build nor a test run authorizes migration, backfill or deployment.
 
 ## Frontend deployment
 
-Deployment is a separately approved production action, not a setup step.
+Treat a push to `main` as production-capable. Vercel has recorded ready
+production deployments for `main` SHAs including `5841c3a`, independently
+of Actions results. Enable the [sitemap hooks](seo/indexing.md#sitemap-dates)
+once per development clone before working directly on `main`. A normal push
+already includes the dates; it does not need a separate CLI deployment.
+
+Manual CLI deployment is a separately approved production action.
 The documented Vercel target is `thetextas-projects/portfolio` (`dextery.dev`);
 verify the linked project and scope before using CLI commands.
 
@@ -133,9 +142,8 @@ Production variables are managed in Vercel, not copied from stale local files.
 and browser artifacts from CLI uploads. The reviewed release sequence is:
 
 1. Select the intended first-parent release commit by checking it out in a
-   full clone. Follow [sitemap date review](seo/indexing.md#sitemap-dates);
-   include the reviewed manifest in the release change. Verify the production
-   branch and automatic deployment settings separately. This repository's
+   full clone. Check the included manifest with `npm run seo:dates -- --check`.
+   Verify the production branch and automatic deployment settings separately. This repository's
    workflow validates source; it doesn't control Vercel's Git integration.
 2. With `vercel` on PATH and the intended CLI account verified, run
    `npm run release:prepare`. This scans committed `HEAD`, extracts that SHA

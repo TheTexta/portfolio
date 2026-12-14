@@ -178,12 +178,17 @@ for (const mode of ["2d", "3d"] as const) {
     await expect
       .poll(async () => (await viewer.getByRole("button").boundingBox())?.y)
       .toBe(273);
-    const photo = (await viewer.locator("img").boundingBox())!;
     const close = (await viewer.getByRole("button").boundingBox())!;
     const download = (await viewer.locator("a").boundingBox())!;
     expect(close.y).toBe(download.y);
     expect(close.height).toBeGreaterThanOrEqual(44);
-    expect(download.y).toBeGreaterThanOrEqual(photo.y + photo.height);
+    // The photograph follows the viewport resize after the CSS bar reflows.
+    await expect
+      .poll(async () => {
+        const photo = (await viewer.locator("img").boundingBox())!;
+        return photo.y + photo.height;
+      })
+      .toBeLessThanOrEqual(download.y);
     const clipped = await openPhoto(page).evaluate((element) => {
       const scroll = element
         .closest("details")!

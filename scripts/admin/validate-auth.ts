@@ -152,6 +152,7 @@ async function startNext(authPort: number, allowedIds: string) {
         SUPABASE_ADMIN_USER_IDS: allowedIds,
         CMS_ACCESS_MODE: "legacy",
         CMS_OPERATOR_USER_ID: operatorId,
+        CMS_MEDIA_DELETE_ENABLED: "false",
       },
       stdio: ["ignore", "pipe", "pipe"],
     },
@@ -274,6 +275,33 @@ async function validate() {
       ...memberSession,
       user: users[0],
     });
+    const cleanupPost = (headers: HeadersInit) =>
+      fetch(`${base}/api/admin/photo-graph/cleanup`, {
+        method: "POST",
+        headers,
+        // Bytes avoid fetch adding text/plain in the missing-header case.
+        body: Buffer.from("{}"),
+      });
+    const json = { "content-type": "application/json" };
+    assert.equal((await cleanupPost(json)).status, 403, "Missing Origin");
+    assert.equal(
+      (await cleanupPost({ ...json, origin: "https://other.example" })).status,
+      403,
+      "Foreign Origin",
+    );
+    assert.equal(
+      (await cleanupPost({ origin: base })).status,
+      415,
+      "Missing Content-Type",
+    );
+    assert.equal(
+      (await cleanupPost({ origin: base, "content-type": "text/plain" }))
+        .status,
+      415,
+      "Non-JSON Content-Type",
+    );
+    console.log("PASS: cleanup checks Origin and JSON before authentication");
+
     const protectedRoutes = [
       ["graph", "GET"],
       ["graph-preview", "GET"],
@@ -286,7 +314,7 @@ async function validate() {
       ["upload-status", "POST"],
       ["upload", "POST"],
       ["delete", "POST"],
-      ["cleanup", "POST"],
+      ["cleanup", "GET"],
       ["apply-correlations", "POST"],
     ];
     for (const cookie of [
@@ -296,14 +324,14 @@ async function validate() {
       forgedUserCookie,
       operatorCookie,
     ]) {
+      // Cleanup validates the request origin and media type before auth.
+      const cleanup = await cleanupPost({ ...json, origin: base, cookie });
+      assert.equal(cleanup.status, 401, "Cleanup POST requires a graph admin");
+      assert.deepEqual(await cleanup.json(), { error: "Unauthorized" });
       for (const [route, method] of protectedRoutes) {
         const response = await fetch(`${base}/api/admin/photo-graph/${route}`, {
           method,
-          // Cleanup validates the request origin and media type before auth.
-          headers:
-            route === "cleanup"
-              ? { cookie, origin: base, "content-type": "application/json" }
-              : { cookie },
+          headers: { cookie },
         });
         assert.equal(
           response.status,
@@ -327,6 +355,10 @@ async function validate() {
         ),
     );
     const cookie = responseCookies(signedIn);
+    const disabled = await cleanupPost({ ...json, origin: base, cookie });
+    assert.equal(disabled.status, 403);
+    assert.match((await disabled.json()).error, /inspection-only/);
+    console.log("PASS: inspection-only cleanup denies even a signed-in admin");
     const authorizedPage = await fetch(`${base}/admin`, {
       headers: { cookie },
     });

@@ -60,19 +60,31 @@ test("portfolio design uses live shared components without changing the article 
   const frame = article.getByRole("figure", {
     name: "Portfolio frame example",
   });
-  const theme = frame.getByRole("checkbox");
+  await expect(frame).toBeVisible();
+  await expect(frame.getByRole("checkbox")).toHaveCount(0);
+  // The frame is a typography example. Appearance now belongs to the shared
+  // article navbar, including its temporary mobile reading preference.
+  const theme = page
+    .getByRole("navigation", {
+      name: "Portfolio design navigation",
+      exact: true,
+    })
+    .getByRole("checkbox", { name: "Dark mode", exact: true });
+  await expect(theme).toBeVisible();
+  const wasChecked = await theme.isChecked();
+  await theme.focus();
+  await theme.press("Space");
+  await expect(theme).toBeChecked({ checked: !wasChecked });
+  await expect(page.locator("html")).toHaveClass(
+    wasChecked ? /^(?!.*\bdark\b)/ : /\bdark\b/,
+  );
+  await theme.press("Space");
+  await expect(theme).toBeChecked({ checked: wasChecked });
   if (info.project.name === "mobile") {
-    await expect(theme).toHaveCount(0);
     await page.emulateMedia({ colorScheme: "dark" });
     await expect(page.locator("html")).toHaveClass(/dark/);
     await page.emulateMedia({ colorScheme: "light" });
     await expect(page.locator("html")).not.toHaveClass(/dark/);
-  } else {
-    const wasChecked = await theme.isChecked();
-    await theme.focus();
-    await theme.press("Space");
-    await expect(theme).toBeChecked({ checked: !wasChecked });
-    await theme.press("Space");
   }
 
   const browser = article.getByRole("region", {
@@ -160,6 +172,8 @@ test("portfolio design uses live shared components without changing the article 
 test("Figma write-up metadata and links share a wrapping row above the lead", async ({
   page,
 }) => {
+  // This case compiles every write-up on a cold dev server.
+  test.setTimeout(120_000);
   for (const project of projectCatalog.filter(
     (project) => project.writeUpHref,
   )) {
