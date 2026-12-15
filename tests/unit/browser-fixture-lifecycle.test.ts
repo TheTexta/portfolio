@@ -150,11 +150,8 @@ it.skipIf(process.platform === "win32")(
     try {
       const bulk = join(dir, "app", "bulk");
       await mkdir(bulk);
-      await Promise.all(
-        Array.from({ length: 3000 }, (_, i) =>
-          writeFile(join(bulk, `${i}.txt`), "fixture"),
-        ),
-      );
+      for (let i = 0; i < 3000; i++)
+        await writeFile(join(bulk, `${i}.txt`), "fixture");
       processUnderTest = run(dir, port, [
         "--import",
         "tsx",
