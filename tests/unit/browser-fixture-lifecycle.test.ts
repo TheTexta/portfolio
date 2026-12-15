@@ -184,6 +184,108 @@ it.skipIf(process.platform === "win32")(
 );
 
 it.skipIf(process.platform === "win32")(
+  "stops a slow recursive copy within the shutdown timeout",
+  async () => {
+    const dir = await makeRoot();
+    const port = await availablePort();
+    let processUnderTest: ReturnType<typeof run> | undefined;
+    try {
+      const bulk = join(dir, "app", "bulk");
+      await mkdir(bulk);
+      for (let i = 0; i < 80; i++)
+        await writeFile(join(bulk, `${i}.txt`), "fixture");
+      const script = join(dir, "scripts/tests/start-browser-fixture.mts");
+      const source = await readFile(script, "utf8");
+      expect(source).toContain("  cp,\n");
+      await writeFile(
+        script,
+        `import { cp } from "./slow-copy.mjs";\n${source.replace("  cp,\n", "")}`,
+      );
+      await writeFile(
+        join(dir, "scripts/tests/slow-copy.mjs"),
+        `import { cp as copy, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
+export function cp(source, destination, options) {
+  return copy(source, destination, {
+    ...options,
+    async filter(path, target) {
+      const accepted = options?.filter ? await options.filter(path, target) : true;
+      if (accepted && dirname(path) === ${JSON.stringify(bulk)}) {
+        await writeFile(${JSON.stringify(join(dir, "copy-started"))}, "");
+        await new Promise(resolve => setTimeout(resolve, 300));
+      }
+      return accepted;
+    },
+  });
+}`,
+      );
+      processUnderTest = run(dir, port, [
+        "--import",
+        "tsx",
+        "scripts/tests/start-browser-fixture.mts",
+      ]);
+      await waitFor(async () => {
+        if (
+          await access(join(dir, "copy-started")).then(
+            () => true,
+            () => false,
+          )
+        )
+          return true;
+      }, 20_000);
+      const entries = await readdir(join(dir, ".tmp"));
+      expect(
+        entries.filter((entry) => entry.startsWith("browser-tests-")),
+      ).toHaveLength(1);
+      expect(processUnderTest.child.kill("SIGTERM")).toBe(true);
+      const [code, signal] = await finish(
+        processUnderTest.child,
+        processUnderTest.exit,
+      );
+      expect([code, signal], processUnderTest.output()).toEqual([0, null]);
+      expect(await readdir(join(dir, ".tmp"))).toEqual([]);
+      await expectPortReleased(port);
+    } finally {
+      if (processUnderTest?.child.pid) stopGroup(processUnderTest.child.pid);
+      await rm(dir, { recursive: true, force: true });
+    }
+  },
+  60_000,
+);
+
+it.skipIf(process.platform === "win32")(
+  "removes the fixture when setup throws",
+  async () => {
+    const dir = await makeRoot();
+    const port = await availablePort();
+    let processUnderTest: ReturnType<typeof run> | undefined;
+    try {
+      await writeFile(join(dir, "next.config.ts"), "export default {};");
+      processUnderTest = run(dir, port, [
+        "--import",
+        "tsx",
+        "scripts/tests/start-browser-fixture.mts",
+      ]);
+      const [code, signal] = await finish(
+        processUnderTest.child,
+        processUnderTest.exit,
+      );
+      expect(code, processUnderTest.output()).not.toBe(0);
+      expect(signal).toBeNull();
+      expect(processUnderTest.output()).toContain(
+        "Missing fixture Next config anchor",
+      );
+      expect(await readdir(join(dir, ".tmp"))).toEqual([]);
+      await expectPortReleased(port);
+    } finally {
+      if (processUnderTest?.child.pid) stopGroup(processUnderTest.child.pid);
+      await rm(dir, { recursive: true, force: true });
+    }
+  },
+  60_000,
+);
+
+it.skipIf(process.platform === "win32")(
   "removes the fixture and stops the server on normal Playwright teardown",
   async () => {
     const dir = await makeRoot();

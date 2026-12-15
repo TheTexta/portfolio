@@ -147,7 +147,10 @@ async function runFixture(authPort: number) {
     "package-lock.json",
   ]) {
     if (stopping) return;
-    await cp(join(root, path), join(fixture, path), { recursive: true });
+    await cp(join(root, path), join(fixture, path), {
+      recursive: true,
+      filter: () => !stopping,
+    });
   }
   for (const path of ["node_modules", "public"])
     await symlink(join(root, path), join(fixture, path), "dir");
