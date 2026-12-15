@@ -65,13 +65,31 @@ test("bur1alrites' write-up preview preserves native desktop room controls and m
       frame.getByRole("dialog", { name: "Projector room" }),
     ).toBeVisible();
     await page.bringToFront();
-    await frame.locator("canvas").click();
-    await expect(frame.locator("#look")).toHaveText("Looking around");
-    await page.keyboard.press("w");
-    await expect(
-      frame.getByText("Moving forward", { exact: true }),
-    ).toBeVisible();
-    await frame.locator("body").evaluate(() => document.exitPointerLock());
+    const canvas = frame.locator("canvas");
+    await frame.getByRole("button", { name: "Close room" }).focus();
+    await expect(canvas).not.toBeFocused();
+    await expect
+      .poll(() =>
+        canvas.evaluate(
+          (node) =>
+            node.isConnected &&
+            document.visibilityState === "visible" &&
+            document.hasFocus(),
+        ),
+      )
+      .toBe(true);
+    try {
+      await canvas.click();
+      await expect(iframe).toBeFocused();
+      await expect(canvas).toBeFocused();
+      await expect(frame.locator("#look")).toHaveText("Looking around");
+      await page.keyboard.press("w");
+      await expect(
+        frame.getByText("Moving forward", { exact: true }),
+      ).toBeVisible();
+    } finally {
+      await frame.locator("body").evaluate(() => document.exitPointerLock());
+    }
     await expect(frame.getByText("Cursor free", { exact: true })).toBeVisible();
     await frame.getByRole("button", { name: "Close room" }).focus();
     await page.keyboard.press("Enter");

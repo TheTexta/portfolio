@@ -54,6 +54,8 @@ keyboard-accessible dialog; Close or Escape returns to the editor.
 **Graph defaults** expands the existing runtime and collision controls. Model
 and runtime defaults still save separately, only through the authenticated server
 endpoints; changing a control or opening a preview does not publish anything.
+Each **Save as Default** saves the settings shown when you press it. Edits made
+while that save is pending stay in the preview until you save again or reset.
 **Add photos** opens Uploads. Check pending recovery before choosing another batch.
 **Photos** filters the loaded catalogue by node ID or storage path. Select a
 thumbnail for its image and expandable **Usage & source** metadata, then choose
