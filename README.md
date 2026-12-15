@@ -115,12 +115,36 @@ updated or ready-for-review pull requests. For missed pushes, dispatch `Checks`
 from the default branch with the original full 40-character commit SHA. Dates,
 validation and browser jobs check out that exact recovery revision and remove
 Git credentials before running project code. Only `dates` fetches full history.
-GitHub lists the recovery run against the dispatch branch. All five recovery
+GitHub lists the recovery run against the dispatch branch. Recovery
 jobs use a `Recovery ` prefix so they cannot satisfy regular push or PR checks.
 Skipped branch-deletion jobs use `Deletion ` for the same reason.
-Desktop and mobile each run the complete single-worker Playwright suite with a
-40-minute step limit. The comparison selector fixture exists only in the
-disposable browser-test copy; the public article uses the colour animation.
+
+`Browser inventory` lists the desktop and mobile Playwright suites and freezes
+their native shard assignments for this run and attempt. Reviewed per-test
+medians in `.github/playwright-durations.json` help choose the number of
+shards without filtering tests or splitting serial groups. Each shard uses
+one worker. The matrix lists the longest estimated groups first. A skipped
+serial retry cannot erase an earlier failure or establish a successful run.
+If a failure blocks every attempt of a later serial test, the report keeps
+both the failure and the blocked test. Passing shards require declared skips.
+`Browser (desktop)` and `Browser (mobile)` verify complete, disjoint
+coverage against that plan using only Playwright and its core dependency
+from a separately pinned main lockfile. Use **Re-run all jobs** to create a new attempt;
+results from different attempts cannot be combined. The comparison selector
+fixture exists only in the disposable browser-test copy; the public article
+uses the colour animation.
+
+GitHub-hosted execution is the default when the plan has no authenticated GMK
+offer. Eligible owner revisions may use disposable offline Linux VMs. Once an
+offer is accepted, the aggregate verifies the routing decision for each slot,
+including hosted overflow. Missing, changed or conflicting decisions block
+execution or aggregation. Transient API failures can retry the receipt read
+before execution or aggregation. Slot polling honors provider cooldowns within
+its eight-minute deadline. Each slot uploads a compact result for settlement.
+An earlier unexpected attempt cannot count as a clean pass, and a skipped retry
+cannot satisfy a flaky outcome.
+A test failure is final for that assignment. No repository secrets or
+persistent self-hosted runner are needed.
 
 Run `npx --no-install vitest run --coverage` for V8 coverage of the Vitest
 suite only. Keep running `npm test` separately for the Photo Graph algorithm
