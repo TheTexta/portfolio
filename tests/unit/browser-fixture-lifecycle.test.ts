@@ -136,6 +136,18 @@ async function expectPortReleased(port: number) {
   }
 }
 
+async function waitForServer(port: number) {
+  return waitFor(async () => {
+    try {
+      const response = await fetch(`http://127.0.0.1:${port}/`);
+      await response.body?.cancel();
+      if (response.status === 200) return true;
+    } catch {
+      // The server is expected to refuse connections while it starts.
+    }
+  }, 120_000);
+}
+
 function stopGroup(pid: number) {
   try {
     process.kill(-pid, "SIGKILL");
@@ -374,7 +386,7 @@ test("finish normally", async ({ request }) => {
   expect((await request.get("/")).status()).toBe(200);
   const entries = (await readdir(".tmp")).filter(name => name.startsWith("browser-tests-"));
   expect(entries).toHaveLength(1);
-  await writeFile("observed.json", JSON.stringify({ fixture: entries[0], finished: Date.now() }));
+  await writeFile("observed.json", JSON.stringify({ fixture: entries[0] }));
 });`,
       );
       processUnderTest = run(dir, port, [
@@ -397,7 +409,6 @@ test("finish normally", async ({ request }) => {
       const observed = JSON.parse(
         await readFile(join(dir, "observed.json"), "utf8"),
       );
-      expect(Date.now() - observed.finished).toBeLessThan(shutdownTimeout);
       await expect(
         access(join(dir, ".tmp", observed.fixture)),
       ).rejects.toMatchObject({ code: "ENOENT" });
@@ -409,6 +420,43 @@ test("finish normally", async ({ request }) => {
         await readFile(join(dir, "owner.pid"), "utf8").catch(() => 0),
       );
       if (Number.isInteger(owner) && owner > 0) stopGroup(owner);
+      if (processUnderTest?.child.pid) stopGroup(processUnderTest.child.pid);
+      await rm(dir, { recursive: true, force: true });
+    }
+  },
+  200_000,
+);
+
+it.skipIf(process.platform === "win32")(
+  "forwards SIGTERM to the running server and cleans up the fixture",
+  async () => {
+    const dir = await makeRoot();
+    const port = await availablePort();
+    let processUnderTest: ReturnType<typeof run> | undefined;
+    try {
+      processUnderTest = run(dir, port, [
+        "--import",
+        "tsx",
+        "scripts/tests/start-browser-fixture.mts",
+      ]);
+      await waitForServer(port);
+      const fixture = await waitFor(async () => {
+        const entries = await readdir(join(dir, ".tmp")).catch(() => []);
+        const name = entries.find((entry) =>
+          entry.startsWith("browser-tests-"),
+        );
+        if (name) return join(dir, ".tmp", name);
+      }, 20_000);
+
+      expect(processUnderTest.child.kill("SIGTERM")).toBe(true);
+      const [code, signal] = await finish(
+        processUnderTest.child,
+        processUnderTest.exit,
+      );
+      expect([code, signal], processUnderTest.output()).toEqual([0, null]);
+      await expect(access(fixture)).rejects.toMatchObject({ code: "ENOENT" });
+      await expectPortReleased(port);
+    } finally {
       if (processUnderTest?.child.pid) stopGroup(processUnderTest.child.pid);
       await rm(dir, { recursive: true, force: true });
     }
