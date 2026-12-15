@@ -351,6 +351,97 @@ test("login keeps labels and errors without account boilerplate", async ({
   ).toHaveAttribute("aria-current", "page");
 });
 
+test("sign-in admits one submission and retains credentials on rejection", async ({
+  page,
+  context,
+}) => {
+  await context.clearCookies();
+  const login = Promise.withResolvers<void>();
+  let attempts = 0;
+  await page.route("**/api/admin/photo-graph/login", async (route) => {
+    attempts++;
+    await login.promise;
+    await route.fulfill({ status: 401, json: { error: "Try again" } });
+  });
+  await page.goto("/admin");
+  await page.getByLabel("Email").fill("admin@example.test");
+  await page.getByLabel("Password").fill("wrong");
+  const form = page.locator("main form");
+  await form.evaluate((node: HTMLFormElement) => {
+    node.requestSubmit();
+    node.requestSubmit();
+  });
+  const pending = form.getByRole("button", { name: "Signing in…" });
+  await expect(pending).toBeDisabled();
+  await page.getByLabel("Password").press("Enter");
+  login.resolve();
+  await expect(form.getByRole("alert")).toHaveText("Try again");
+  await expect(page.getByLabel("Email")).toHaveValue("admin@example.test");
+  await expect(page.getByLabel("Password")).toHaveValue("wrong");
+  await expect(form.getByRole("button", { name: "Sign in" })).toBeEnabled();
+  expect(attempts).toBe(1);
+  await form.getByRole("button", { name: "Sign in" }).click();
+  await expect.poll(() => attempts).toBe(2);
+  await expect(form.getByRole("alert")).toHaveText("Try again");
+});
+
+test("Photos maintenance keeps only the requested action busy", async ({
+  page,
+}) => {
+  await page.route("**/api/admin/photo-graph/graph", (route) =>
+    route.fulfill({ json: graph }),
+  );
+  await page.goto("/admin#photos");
+  const tools = page.locator("#photos .pg-actions");
+  await expect(
+    tools.getByRole("button", { name: "Check R2 Access" }),
+  ).toBeEnabled();
+  await page.evaluate(() => document.fonts.ready);
+  const geometry = () =>
+    tools.getByRole("button").evaluateAll((buttons) =>
+      buttons.map((el) => {
+        const { x, width } = el.getBoundingClientRect();
+        return [x, width];
+      }),
+    );
+  for (const [path, name, pending, other] of [
+    ["graph", "Refresh", "Refreshing...", "Check R2 Access"],
+    ["r2-diagnostic", "Check R2 Access", "Checking...", "Refresh"],
+  ]) {
+    const gate = Promise.withResolvers<void>();
+    let requests = 0;
+    await page.route(`**/api/admin/photo-graph/${path}`, async (route) => {
+      requests++;
+      await gate.promise;
+      await route.fulfill({ json: path === "graph" ? graph : { ok: true } });
+    });
+    const before = await geometry();
+    const button = tools.getByRole("button", { name, exact: true });
+    await button.evaluate((node: HTMLButtonElement) => {
+      node.click();
+      node.click();
+    });
+    const busy = tools.locator('[aria-busy="true"]');
+    await expect(busy).toHaveAccessibleName(pending);
+    await expect(busy).toBeDisabled();
+    await expect(
+      tools.getByRole("button", { name: other, exact: true }),
+    ).toBeVisible();
+    expect(await geometry()).toEqual(before);
+    gate.resolve();
+    await expect(button).toBeEnabled();
+    expect(requests).toBe(1);
+  }
+
+  const result =
+    "R2 published read and private staging write/read/cleanup passed.";
+  const live = page.getByRole("status").filter({ hasText: result });
+  await expect(live).toHaveCount(1);
+  await expect(page.locator("#photos")).toContainText(result);
+  await page.getByRole("link", { name: "Graph preview" }).click();
+  await expect(live).toHaveCount(1);
+});
+
 test("refresh activity rows remain unique when timestamps and random values coincide", async ({
   page,
 }) => {
@@ -482,6 +573,169 @@ test("view navigation, runtime settings and enlarged preview remain functional",
   expect(writes).toBe(0);
 });
 
+test("saving a snapshot does not replace a newer preview", async ({ page }) => {
+  const saved = structuredClone(graph);
+  // Only the newer model has a photograph, so a stale debounced preview
+  // is distinguishable from the selected value even after the save returns.
+  await page.route("**/api/admin/photo-graph/graph-preview?**", (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const photo = {
+      id: "10",
+      sourceUrl: "/preview.svg",
+      baseSize: 100,
+      aspectRatio: 1,
+      hasKnownAspectRatio: true,
+      layerNoise: 0,
+      w: 100,
+      h: 100,
+      renderArea: 10000,
+      x: 0,
+      y: 0,
+    };
+    const nodes = params.get("model") === "mean-lab-cie76" ? [photo] : [];
+    return route.fulfill({ json: { nodes, links: [] } });
+  });
+  await page.route("**/preview.svg", (route) =>
+    route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="gray"/></svg>',
+    }),
+  );
+  const preview = page.getByRole("region", {
+    name: "Interactive photograph graph",
+  });
+  await page.route("**/api/admin/photo-graph/graph", (route) =>
+    route.fulfill({ json: saved }),
+  );
+  const model = page.getByLabel("Color model");
+  const defaults = page.locator(".pg-defaults");
+  const lines = defaults.getByLabel("Show connecting lines");
+  await page.goto("/admin");
+  await model.selectOption("mean-oklab");
+  await expect(
+    page.getByText("Unsaved preview", { exact: true }),
+  ).toBeVisible();
+  await expect(preview.getByText("No photographs available")).toBeVisible();
+  await defaults.locator("summary").click();
+  await lines.uncheck();
+  const requests: string[] = [];
+  await page.route("**/api/admin/photo-graph/*-defaults", (route) => {
+    requests.push("unexpected");
+    return route.fulfill({ status: 409, json: { error: "Unexpected save" } });
+  });
+  for (const kind of ["edge", "graph"]) {
+    const gate = Promise.withResolvers<void>();
+    const url = `**/api/admin/photo-graph/${kind}-defaults`;
+    const edge = kind === "edge";
+    if (!edge) await model.selectOption("mean-lab-cie76");
+    const row = edge ? page.locator(".pg-model") : defaults;
+    const button = row.getByRole("button", { name: "Save as Default" });
+    await page.route(url, async (route) => {
+      requests.push(kind);
+      const data = route.request().postDataJSON();
+      await gate.promise;
+      if (edge) saved.defaultEdgeGeneration = data.config;
+      await route.fulfill({ json: { ...data, ok: true, edgeCount: 1 } });
+    });
+    const request = page.waitForRequest(url);
+    await expect(button).toBeEnabled();
+    const otherSave = (edge ? defaults : page.locator(".pg-model")).getByRole(
+      "button",
+      {
+        name: "Save as Default",
+        exact: true,
+      },
+    );
+    await expect(otherSave).toBeEnabled();
+    const otherHandle = await otherSave.elementHandle();
+    expect(otherHandle).not.toBeNull();
+    await button.evaluate(
+      (node: HTMLButtonElement, other: HTMLElement | SVGElement | null) => {
+        node.click();
+        node.click();
+        if (!(other instanceof HTMLButtonElement))
+          throw new Error("Other save is not a button");
+        other.click();
+      },
+      otherHandle,
+    );
+    await otherHandle?.dispose();
+    await request;
+    expect(requests).toEqual(edge ? ["edge"] : ["edge", "graph"]);
+    if (edge) {
+      await model.selectOption("mean-lab-cie76");
+      // On mobile the controls scroll the graph out of view, pausing its renderer.
+      await preview.scrollIntoViewIfNeeded();
+      await expect(preview).toBeInViewport();
+      await expect(preview.locator("canvas").first()).toBeVisible();
+      await expect(preview.getByRole("status")).toHaveCount(0);
+      await expect(preview.getByRole("alert")).toHaveCount(0);
+    } else await lines.check();
+    const refreshed = edge
+      ? page.waitForResponse("**/api/admin/photo-graph/graph-preview?**")
+      : null;
+    gate.resolve();
+    await expect(button).toBeEnabled();
+    if (refreshed) {
+      await expect(model).toHaveValue("mean-lab-cie76");
+      const params = new URL((await refreshed).url()).searchParams;
+      expect(params.get("model")).toBe("mean-lab-cie76");
+      await expect(preview.locator("canvas").first()).toBeVisible();
+      await expect(preview.getByRole("status")).toHaveCount(0);
+      await expect(preview.getByRole("alert")).toHaveCount(0);
+    } else await expect(lines).toBeChecked();
+    await row.getByRole("button", { name: "Reset", exact: true }).click();
+    if (edge) {
+      await expect(model).toHaveValue("mean-oklab");
+      await expect(preview.getByText("No photographs available")).toBeVisible();
+    } else await expect(lines).not.toBeChecked();
+    await expect(button).toBeDisabled();
+  }
+  await page
+    .locator(".pg-model")
+    .getByRole("button", { name: "Reset", exact: true })
+    .click();
+  await expect(
+    page.getByText("Saved default view", { exact: true }),
+  ).toBeVisible();
+  expect(requests).toEqual(["edge", "graph"]);
+});
+
+test("failed default save retains edits and permits a retry", async ({
+  page,
+}) => {
+  const saved = structuredClone(graph);
+  await page.route("**/api/admin/photo-graph/graph", (route) =>
+    route.fulfill({ json: saved }),
+  );
+  let requests = 0;
+  await page.route("**/api/admin/photo-graph/edge-defaults", (route) => {
+    requests++;
+    if (requests === 1)
+      return route.fulfill({ status: 503, json: { error: "Save failed" } });
+    const data = route.request().postDataJSON();
+    saved.defaultEdgeGeneration = data.config;
+    return route.fulfill({
+      json: { ok: true, config: data.config, edgeCount: 1 },
+    });
+  });
+  await page.goto("/admin");
+  const model = page.getByLabel("Color model", { exact: true });
+  await model.selectOption("mean-oklab");
+  const save = page
+    .locator(".pg-model")
+    .getByRole("button", { name: "Save as Default", exact: true });
+  await save.click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Save failed" }),
+  ).toBeVisible();
+  await expect(model).toHaveValue("mean-oklab");
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect.poll(() => requests).toBe(2);
+  await expect(save).toBeDisabled();
+});
+
 test("model and runtime defaults save independently through their existing endpoints", async ({
   page,
 }) => {
@@ -490,9 +744,12 @@ test("model and runtime defaults save independently through their existing endpo
   await page.route("**/api/admin/photo-graph/graph", (route) =>
     route.fulfill({ json: saved }),
   );
-  await page.route("**/api/admin/photo-graph/edge-defaults", (route) => {
+  const edge = Promise.withResolvers<void>();
+  const runtime = Promise.withResolvers<void>();
+  await page.route("**/api/admin/photo-graph/edge-defaults", async (route) => {
     const data = route.request().postDataJSON();
     writes.push({ path: "edge-defaults", data });
+    await edge.promise;
     saved.defaultEdgeGeneration = data.config;
     return route.fulfill({
       json: {
@@ -503,18 +760,35 @@ test("model and runtime defaults save independently through their existing endpo
       },
     });
   });
-  await page.route("**/api/admin/photo-graph/graph-defaults", (route) => {
+  await page.route("**/api/admin/photo-graph/graph-defaults", async (route) => {
     const data = route.request().postDataJSON();
     writes.push({ path: "graph-defaults", data });
+    await runtime.promise;
     return route.fulfill({ json: { ok: true, controls: data.controls } });
   });
   await page.goto("/admin");
-  await page.locator("#photo-graph-model").selectOption("mean-oklab");
+  const model = page.getByLabel("Color model", { exact: true });
+  await expect(model).toHaveId("photo-graph-model");
+  await expect(page.locator(".pg-model .cms-field-label")).toHaveCSS(
+    "font-size",
+    "16px",
+  );
+  await expect(page.locator(".pg-model .cms-select svg")).toHaveCount(1);
+  await expect(model).toHaveCSS("padding-inline-end", "40px");
+  await model.selectOption("mean-oklab");
+  await page.evaluate(() => document.fonts.ready);
+  expect(writes).toHaveLength(0);
   const modelSave = page
     .locator(".pg-model")
     .getByRole("button", { name: "Save as Default" });
+  const width = (await modelSave.boundingBox())?.width;
   await modelSave.click();
   await expect.poll(() => writes.length).toBe(1);
+  const saving = page.getByRole("button", { name: "Saving...", exact: true });
+  await expect(saving).toHaveAttribute("aria-busy", "true");
+  await expect(saving).toBeDisabled();
+  expect((await saving.boundingBox())?.width).toBe(width);
+  edge.resolve();
   await expect(modelSave).toBeDisabled();
   expect(writes).toEqual([
     {
@@ -533,8 +807,13 @@ test("model and runtime defaults save independently through their existing endpo
     .getByRole("checkbox", { name: "Show connecting lines" })
     .uncheck();
   const runtimeSave = defaults.getByRole("button", { name: "Save as Default" });
+  const runtimeWidth = (await runtimeSave.boundingBox())?.width;
   await runtimeSave.click();
   await expect.poll(() => writes.length).toBe(2);
+  await expect(saving).toHaveAttribute("aria-busy", "true");
+  await expect(saving).toBeDisabled();
+  expect((await saving.boundingBox())?.width).toBe(runtimeWidth);
+  runtime.resolve();
   await expect(runtimeSave).toBeDisabled();
   expect(writes[1]).toEqual({
     path: "graph-defaults",

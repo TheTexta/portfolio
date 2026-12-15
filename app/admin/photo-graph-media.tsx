@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { Action, Review } from "@/lib/shared-cms/react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Action, Field, Review, Select } from "@/lib/shared-cms/react";
 import type {
   AdminPhotoGraphNode,
   PhotoGraphCleanupAsset,
@@ -43,6 +43,7 @@ export default function PhotoGraphMedia({
   );
   const [verified, setVerified] = useState(false);
   const [loading, setLoading] = useState(true);
+  const refreshing = useRef(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -83,12 +84,18 @@ export default function PhotoGraphMedia({
   }, [readSnapshot]);
 
   const refresh = async () => {
+    if (refreshing.current) return;
+    refreshing.current = true;
     setVerified(false);
     setLoading(true);
     setReview(null);
     setSelected(null);
     setError(null);
-    await readSnapshot();
+    try {
+      await readSnapshot();
+    } finally {
+      refreshing.current = false;
+    }
   };
 
   const permanentDelete = async (asset: PhotoGraphCleanupAsset) => {
@@ -162,9 +169,11 @@ export default function PhotoGraphMedia({
         <h2>Media</h2>
         <Action
           disabled={blocked || loading || deleting}
+          loading={loading}
+          loadingLabel="Refreshing…"
           onClick={() => void refresh()}
         >
-          {loading ? "Refreshing…" : "Refresh media"}
+          Refresh media
         </Action>
       </div>
       <p className="pg-note">
@@ -177,28 +186,29 @@ export default function PhotoGraphMedia({
         </p>
       )}
       <div className="pg-media-filters">
-        <label>
-          Find an upload
+        <Field label="Find an upload">
           <input
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Node ID or storage path"
           />
-        </label>
-        <label>
-          Filter cleanup candidates
-          <select
-            value={filter}
-            onChange={(event) => setFilter(event.target.value)}
-          >
-            <option value="all">All candidates</option>
-            <option value="unused">Unused</option>
-            <option value="in-use">In use</option>
-            <option value="protected">Protected</option>
-            <option value="uncertain">Uncertain</option>
-          </select>
-        </label>
+        </Field>
+        <Field label="Filter cleanup candidates">
+          {(binding) => (
+            <Select
+              {...binding}
+              value={filter}
+              onChange={(event) => setFilter(event.target.value)}
+            >
+              <option value="all">All candidates</option>
+              <option value="unused">Unused</option>
+              <option value="in-use">In use</option>
+              <option value="protected">Protected</option>
+              <option value="uncertain">Uncertain</option>
+            </Select>
+          )}
+        </Field>
       </div>
       {error && !selected && (
         <p role="alert" className="pg-message text-danger">

@@ -1,5 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
-import { batchSceneEntrance, samplePlayback } from "./fixtures/playback";
+import {
+  batchSceneEntrance,
+  revealScene,
+  samplePlayback,
+} from "./fixtures/playback";
 
 const figure = (page: Page, kind: "vectors" | "clustering") =>
   page.getByRole("figure", {
@@ -27,7 +31,7 @@ for (const kind of ["vectors", "clustering"] as const) {
       await page.setViewportSize({ width: 320, height: 844 });
     await page.goto("/write-ups/elliot-mairet");
     const demo = figure(page, kind);
-    await demo.scrollIntoViewIfNeeded();
+    await revealScene(demo);
     const scene = demo.locator("[data-elliot-demo]");
     const slider = demo.getByRole("slider");
     await expect(slider).toBeEnabled({ timeout: 45000 });
@@ -205,7 +209,7 @@ test("WebGL denial and unavailable images preserve recorded calculations", async
   );
   await page.goto("/write-ups/elliot-mairet");
   const vectors = figure(page, "vectors");
-  await vectors.scrollIntoViewIfNeeded();
+  await revealScene(vectors);
   await expect(vectors.getByRole("status")).toContainText(
     "Playback is unavailable",
     { timeout: 45000 },
@@ -227,7 +231,7 @@ test("WebGL denial and unavailable images preserve recorded calculations", async
     "data-test-intersection",
     "offscreen",
   );
-  await cluster.scrollIntoViewIfNeeded();
+  await revealScene(cluster);
   await expect(cluster.getByRole("status")).toContainText(
     "Playback is unavailable",
     { timeout: 45000 },
@@ -245,7 +249,7 @@ test("real playback carries a value before its result and supports interrupted s
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/write-ups/elliot-mairet");
   const demo = figure(page, "vectors");
-  await demo.scrollIntoViewIfNeeded();
+  await revealScene(demo);
   const slider = demo.getByRole("slider");
   await expect(slider).toBeEnabled({ timeout: 45000 });
   const sample = await samplePlayback(demo);
@@ -295,6 +299,10 @@ test("real playback carries a value before its result and supports interrupted s
   await page.clock.fastForward(100);
   await slider.press("End");
   await page.clock.fastForward(480);
+  await expect(demo.locator("[data-animation-player]")).toHaveAttribute(
+    "data-seeking",
+    "false",
+  );
   await expect(demo.locator("[data-elliot-demo]")).toHaveAttribute(
     "data-phase",
     "palette",
@@ -312,7 +320,7 @@ test("tablet widths retain the numerical answer and accessible photograph identi
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/write-ups/elliot-mairet");
     const demo = figure(page, "clustering");
-    await demo.scrollIntoViewIfNeeded();
+    await revealScene(demo);
     const slider = demo.getByRole("slider");
     await expect(slider).toBeEnabled({ timeout: 45000 });
     await slider.press("Home");

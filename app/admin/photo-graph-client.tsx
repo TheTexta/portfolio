@@ -24,6 +24,7 @@ import {
   Field,
   GalleryFilters,
   Review,
+  Select,
   Transfer,
 } from "@/lib/shared-cms/react";
 import AdminWorkspace from "./admin-workspace";
@@ -351,6 +352,7 @@ export default function PhotoGraphAdminClient({
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [isSavingEdgeDefaults, setIsSavingEdgeDefaults] = useState(false);
   const [isSavingGraphDefaults, setIsSavingGraphDefaults] = useState(false);
+  const graphActionPending = useRef(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [createdIds, setCreatedIds] = useState<string[]>([]);
@@ -751,8 +753,10 @@ export default function PhotoGraphAdminClient({
       }
 
       setSavedEdgeGeneration(body.config);
-      setPreviewConfig(body.config);
-      setDebouncedPreviewConfig(body.config);
+      // A newer local preview may already exist when the save returns.
+      setPreviewConfig((current) =>
+        current === previewConfig ? body.config : current,
+      );
       await fetchGraphNodes({
         silent: true,
         syncPreviewParams: false,
@@ -813,7 +817,9 @@ export default function PhotoGraphAdminClient({
       }
 
       setSavedGraphControls(body.controls);
-      setPreviewGraphControls(body.controls);
+      setPreviewGraphControls((current) =>
+        current === previewGraphControls ? body.controls : current,
+      );
       setStatusWithLog(
         `Saved graph defaults (lines ${body.controls.hideConnections ? "hidden" : "shown"}, repel ${body.controls.chargeMult.toFixed(1)}x, collision ${body.controls.collideStrength.toFixed(1)}x).`,
         "success",
@@ -1027,6 +1033,20 @@ export default function PhotoGraphAdminClient({
     isCheckingR2 ||
     deletingNodeId !== null;
   const adminBusy = graphBusy || isManagingMedia;
+  // The Photos panel announces its own result while it is visible.
+  const announcedInPhotos =
+    activeSection === "photos" && statusMessage === r2DiagnosticMessage;
+
+  // Two commands can be activated before React commits the disabled state.
+  async function runGraphAction(action: () => Promise<void>) {
+    if (adminBusy || graphActionPending.current) return;
+    graphActionPending.current = true;
+    try {
+      await action();
+    } finally {
+      graphActionPending.current = false;
+    }
+  }
 
   return (
     <AdminWorkspace
@@ -1111,7 +1131,10 @@ export default function PhotoGraphAdminClient({
           )}
         </div>
         {statusMessage && !isProcessing && (
-          <p role="status" className="pg-message">
+          <p
+            role={announcedInPhotos ? undefined : "status"}
+            className="pg-message"
+          >
             {statusMessage}
           </p>
         )}
@@ -1131,7 +1154,7 @@ export default function PhotoGraphAdminClient({
               type="button"
               className="cms-link"
               disabled={adminBusy}
-              onClick={() => void fetchGraphNodes()}
+              onClick={() => void runGraphAction(fetchGraphNodes)}
             >
               {loadingGraphNodes ? "Refreshing..." : "Refresh graph"}
             </button>
@@ -1192,22 +1215,24 @@ export default function PhotoGraphAdminClient({
                   </span>
                 </div>
                 <div className="pg-model-fields">
-                  <Field label="Color model">
-                    <select
-                      id="photo-graph-model"
-                      value={previewConfig.model}
-                      onChange={(event) =>
-                        handleModelChange(
-                          event.target.value as PhotoGraphSimilarityModelId,
-                        )
-                      }
-                    >
-                      {PHOTO_GRAPH_SIMILARITY_MODELS.map((model) => (
-                        <option key={model.id} value={model.id}>
-                          {model.label}
-                        </option>
-                      ))}
-                    </select>
+                  <Field id="photo-graph-model" label="Color model">
+                    {(binding) => (
+                      <Select
+                        {...binding}
+                        value={previewConfig.model}
+                        onChange={(event) =>
+                          handleModelChange(
+                            event.target.value as PhotoGraphSimilarityModelId,
+                          )
+                        }
+                      >
+                        {PHOTO_GRAPH_SIMILARITY_MODELS.map((model) => (
+                          <option key={model.id} value={model.id}>
+                            {model.label}
+                          </option>
+                        ))}
+                      </Select>
+                    )}
                   </Field>
 
                   <div className="pg-range-field">
@@ -1288,14 +1313,16 @@ export default function PhotoGraphAdminClient({
                 <div className="pg-actions">
                   <Action
                     tone="primary"
-                    onClick={() => void handleSaveEdgeDefaults()}
+                    onClick={() => void runGraphAction(handleSaveEdgeDefaults)}
+                    loading={isSavingEdgeDefaults}
+                    loadingLabel="Saving..."
                     disabled={
                       adminBusy ||
                       previewMatchesSavedDefaults ||
                       persistenceUnavailable
                     }
                   >
-                    {isSavingEdgeDefaults ? "Saving..." : "Save as Default"}
+                    Save as Default
                   </Action>
                   <Action
                     onClick={handleResetPreview}
@@ -1364,14 +1391,16 @@ export default function PhotoGraphAdminClient({
                 <div className="pg-actions">
                   <Action
                     tone="primary"
-                    onClick={() => void handleSaveGraphDefaults()}
+                    onClick={() => void runGraphAction(handleSaveGraphDefaults)}
+                    loading={isSavingGraphDefaults}
+                    loadingLabel="Saving..."
                     disabled={
                       adminBusy ||
                       graphControlsMatchSavedDefaults ||
                       persistenceUnavailable
                     }
                   >
-                    {isSavingGraphDefaults ? "Saving..." : "Save as Default"}
+                    Save as Default
                   </Action>
                   <Action
                     onClick={handleResetGraphControls}
@@ -1687,10 +1716,12 @@ export default function PhotoGraphAdminClient({
             </p>
             <div className="pg-actions">
               <Action
-                onClick={() => void fetchGraphNodes()}
+                onClick={() => void runGraphAction(fetchGraphNodes)}
                 disabled={adminBusy}
+                loading={loadingGraphNodes}
+                loadingLabel="Refreshing..."
               >
-                {loadingGraphNodes ? "Refreshing..." : "Refresh"}
+                Refresh
               </Action>
               <Action
                 onClick={() => navigateTo("media")}
@@ -1699,10 +1730,12 @@ export default function PhotoGraphAdminClient({
                 Review R2 Cleanup
               </Action>
               <Action
-                onClick={() => void handleCheckR2Access()}
+                onClick={() => void runGraphAction(handleCheckR2Access)}
                 disabled={adminBusy || persistenceUnavailable}
+                loading={isCheckingR2}
+                loadingLabel="Checking..."
               >
-                {isCheckingR2 ? "Checking..." : "Check R2 Access"}
+                Check R2 Access
               </Action>
             </div>
             {r2DiagnosticMessage && (
