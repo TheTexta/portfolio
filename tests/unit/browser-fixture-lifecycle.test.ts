@@ -34,7 +34,7 @@ async function availablePort() {
   return address.port;
 }
 
-async function makeRoot() {
+async function makeRoot(lineEnding?: "\n" | "\r\n") {
   const dir = await realpath(
     await mkdtemp(join(tmpdir(), "browser-fixture-lifecycle-")),
   );
@@ -53,6 +53,11 @@ async function makeRoot() {
     "playwright.config.ts",
   ])
     await cp(join(root, path), join(dir, path));
+  if (lineEnding) {
+    const script = join(dir, "scripts/tests/start-browser-fixture.mts");
+    const source = (await readFile(script, "utf8")).replace(/\r\n/g, "\n");
+    await writeFile(script, source.replace(/\n/g, lineEnding));
+  }
   await symlink(join(root, "node_modules"), join(dir, "node_modules"), "dir");
   for (const [path, content] of Object.entries({
     "app/layout.js":
@@ -191,15 +196,18 @@ it("times out readiness polling when a server stalls", async () => {
   }
 }, 5_000);
 
-it.skipIf(process.platform === "win32")(
-  "removes the fixture when interrupted during directory creation",
-  async () => {
-    const dir = await makeRoot();
+it.skipIf(process.platform === "win32").each([
+  ["LF", "\n"],
+  ["CRLF", "\r\n"],
+] as const)(
+  "removes the fixture when interrupted during directory creation (%s)",
+  async (_name, lineEnding) => {
+    const dir = await makeRoot(lineEnding);
     const port = await availablePort();
     let processUnderTest: ReturnType<typeof run> | undefined;
     try {
       const script = join(dir, "scripts/tests/start-browser-fixture.mts");
-      const source = await readFile(script, "utf8");
+      const source = (await readFile(script, "utf8")).replace(/\r\n/g, "\n");
       expect(source).toContain("  mkdtemp,\n");
       await writeFile(
         script,
@@ -292,10 +300,13 @@ it.skipIf(process.platform === "win32")(
   60_000,
 );
 
-it.skipIf(process.platform === "win32")(
-  "stops a slow recursive copy within the shutdown timeout",
-  async () => {
-    const dir = await makeRoot();
+it.skipIf(process.platform === "win32").each([
+  ["LF", "\n"],
+  ["CRLF", "\r\n"],
+] as const)(
+  "stops a slow recursive copy within the shutdown timeout (%s)",
+  async (_name, lineEnding) => {
+    const dir = await makeRoot(lineEnding);
     const port = await availablePort();
     let processUnderTest: ReturnType<typeof run> | undefined;
     try {
@@ -304,7 +315,7 @@ it.skipIf(process.platform === "win32")(
       for (let i = 0; i < 80; i++)
         await writeFile(join(bulk, `${i}.txt`), "fixture");
       const script = join(dir, "scripts/tests/start-browser-fixture.mts");
-      const source = await readFile(script, "utf8");
+      const source = (await readFile(script, "utf8")).replace(/\r\n/g, "\n");
       expect(source).toContain("  cp,\n");
       await writeFile(
         script,
