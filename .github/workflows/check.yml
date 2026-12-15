@@ -19,7 +19,7 @@ env:
   BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
   PR_NUMBER: ${{ github.event.pull_request.number || '' }}
   IS_FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
-  HELPER_SHA256: 5e6e5058548ca3118afc6b5c3ab7dfca7f46bab30a1706291a8f12bbb9f4d4e7
+  HELPER_SHA256: 6de5528a0463137eb4306e2ab6873c59d9dd09b4dbe71ec7a90f196329738c11
 jobs:
   dates:
     name: ${{ github.event.deleted && 'Deletion dates' || github.event_name == 'workflow_dispatch' && 'Recovery dates' || 'dates' }}
@@ -228,12 +228,28 @@ jobs:
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
-            /package.json
             /package-lock.json
-      - run: cp .ci-verifier/package.json .ci-verifier/package-lock.json .
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
+      - name: Extract only the locked Playwright merger and its core dependency
+        run: |
+          node <<'NODE'
+          const { readFileSync, writeFileSync } = require("node:fs");
+          const lock = JSON.parse(readFileSync(".ci-verifier/package-lock.json"));
+          const version = "1.64.1";
+          const root = { private: true, dependencies: { playwright: version } };
+          const packages = { "": root };
+          for (const name of ["playwright", "playwright-core"]) {
+            const path = `node_modules/${name}`;
+            const entry = lock.packages[path];
+            if (entry.version !== version || !entry.integrity.startsWith("sha512-"))
+              throw Error("Unexpected verifier lock");
+            packages[path] = entry;
+          }
+          writeFileSync("package.json", JSON.stringify(root), { flag: "wx" });
+          writeFileSync("package-lock.json", JSON.stringify({ lockfileVersion: 3, packages }), { flag: "wx" });
+          NODE
       - run: npm ci --ignore-scripts --no-audit
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:

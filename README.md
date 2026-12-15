@@ -123,9 +123,11 @@ Skipped branch-deletion jobs use `Deletion ` for the same reason.
 their native shard assignments for this run and attempt. Reviewed per-test
 medians in `.github/playwright-durations.json` help choose the number of
 shards without filtering tests or splitting serial groups. Each shard uses
-one worker. A skipped serial retry cannot erase an earlier failure.
+one worker. The matrix lists the longest estimated groups first. A skipped
+serial retry cannot erase an earlier failure or establish a successful run.
 `Browser (desktop)` and `Browser (mobile)` verify complete, disjoint
-coverage against that plan. Use **Re-run all jobs** to create a new attempt;
+coverage against that plan using only Playwright and its core dependency
+from a separately pinned main lockfile. Use **Re-run all jobs** to create a new attempt;
 results from different attempts cannot be combined. The comparison selector
 fixture exists only in the disposable browser-test copy; the public article
 uses the colour animation.

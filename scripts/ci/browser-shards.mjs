@@ -479,7 +479,7 @@ export function inventory(
     "Incomplete Playwright report",
   );
   const rows = [];
-  let flakyNeedsFailure = false;
+  let needsFailure = false;
   const visit = (suite, titles) => {
     for (const spec of suite.specs ?? []) {
       const file = relative(root, resolve(report.config.rootDir, spec.file))
@@ -510,8 +510,9 @@ export function inventory(
               results.length > 0 &&
               ["passed", "failed", "skipped"].includes(expectedStatus) &&
               results.every(
-                (r) =>
+                (r, retry) =>
                   r &&
+                  r.retry === retry &&
                   Number.isFinite(r.duration) &&
                   r.duration >= 0 &&
                   ["passed", "failed", "timedOut", "skipped"].includes(
@@ -538,9 +539,13 @@ export function inventory(
                 (!declaredSkip || executed.length === results.length)),
             "Unsuccessful or interrupted test",
           );
-          // A predecessor can fail on retry and block a later case.
-          if (status === "flaky" && executed.at(-1).status !== expectedStatus)
-            flakyNeedsFailure = true;
+          // Only a failed shard can explain a serial retry that didn't
+          // finish as expected, including an earlier pass followed by a skip.
+          if (
+            (status === "expected" || status === "flaky") &&
+            results.at(-1).status !== expectedStatus
+          )
+            needsFailure = true;
         }
         rows.push({
           key: JSON.stringify([
@@ -567,7 +572,7 @@ export function inventory(
   };
   for (const suite of report.suites) visit(suite, []);
   ensure(
-    !flakyNeedsFailure || rows.some((row) => row.disposition === "F"),
+    !needsFailure || rows.some((row) => row.disposition === "F"),
     "Unsuccessful or interrupted test",
   );
   rows.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
@@ -890,13 +895,17 @@ async function plan(directory, context) {
 }
 
 export function matrixFor(plan) {
+  // Submit long native groups first when push and PR share the runner pool.
   return PROJECTS.flatMap((project) =>
-    plan.projects[project].shards.map(({ index, total }) => ({
+    plan.projects[project].shards.map(({ index, total, estimated_ms }) => ({
       project,
       index,
       total,
+      estimated_ms,
     })),
-  );
+  )
+    .sort((a, b) => b.estimated_ms - a.estimated_ms)
+    .map(({ project, index, total }) => ({ project, index, total }));
 }
 
 async function writeOutputs(plan) {
