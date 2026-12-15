@@ -66,9 +66,8 @@ test("bur1alrites' write-up preview preserves native desktop room controls and m
     ).toBeVisible();
     await page.bringToFront();
     const canvas = frame.locator("canvas");
-    await canvas.focus();
-    await expect(iframe).toBeFocused();
-    await expect(canvas).toBeFocused();
+    await frame.getByRole("button", { name: "Close room" }).focus();
+    await expect(canvas).not.toBeFocused();
     await expect
       .poll(() =>
         canvas.evaluate(
@@ -81,6 +80,8 @@ test("bur1alrites' write-up preview preserves native desktop room controls and m
       .toBe(true);
     try {
       await canvas.click();
+      await expect(iframe).toBeFocused();
+      await expect(canvas).toBeFocused();
       await expect(frame.locator("#look")).toHaveText("Looking around");
       await page.keyboard.press("w");
       await expect(

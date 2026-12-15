@@ -404,9 +404,9 @@ test("Photos maintenance keeps only the requested action busy", async ({
         return [x, width];
       }),
     );
-  for (const [path, name, pending] of [
-    ["graph", "Refresh", "Refreshing..."],
-    ["r2-diagnostic", "Check R2 Access", "Checking..."],
+  for (const [path, name, pending, other] of [
+    ["graph", "Refresh", "Refreshing...", "Check R2 Access"],
+    ["r2-diagnostic", "Check R2 Access", "Checking...", "Refresh"],
   ]) {
     const gate = Promise.withResolvers<void>();
     let requests = 0;
@@ -424,6 +424,9 @@ test("Photos maintenance keeps only the requested action busy", async ({
     const busy = tools.locator('[aria-busy="true"]');
     await expect(busy).toHaveAccessibleName(pending);
     await expect(busy).toBeDisabled();
+    await expect(
+      tools.getByRole("button", { name: other, exact: true }),
+    ).toBeVisible();
     expect(await geometry()).toEqual(before);
     gate.resolve();
     await expect(button).toBeEnabled();
@@ -635,15 +638,26 @@ test("saving a snapshot does not replace a newer preview", async ({ page }) => {
     });
     const request = page.waitForRequest(url);
     await expect(button).toBeEnabled();
-    await button.evaluate((node: HTMLButtonElement) => {
-      node.click();
-      node.click();
-      if (node.closest(".pg-model")) {
-        document
-          .querySelector<HTMLButtonElement>(".pg-defaults .pg-actions button")
-          ?.click();
-      }
+    const runtimeSave = defaults.getByRole("button", {
+      name: "Save as Default",
+      exact: true,
     });
+    if (edge) await expect(runtimeSave).toBeEnabled();
+    const runtimeHandle = edge ? await runtimeSave.elementHandle() : null;
+    if (edge) expect(runtimeHandle).not.toBeNull();
+    await button.evaluate(
+      (node: HTMLButtonElement, runtime: HTMLElement | SVGElement | null) => {
+        node.click();
+        node.click();
+        if (runtime) {
+          if (!(runtime instanceof HTMLButtonElement))
+            throw new Error("Runtime save is not a button");
+          runtime.click();
+        }
+      },
+      runtimeHandle,
+    );
+    await runtimeHandle?.dispose();
     await request;
     if (edge) {
       await model.selectOption("mean-lab-cie76");
@@ -755,7 +769,7 @@ test("model and runtime defaults save independently through their existing endpo
   await runtimeSave.click();
   await expect.poll(() => writes.length).toBe(2);
   await expect(saving).toHaveAttribute("aria-busy", "true");
-  await expect(modelSave).toBeDisabled();
+  await expect(saving).toBeDisabled();
   expect((await saving.boundingBox())?.width).toBe(runtimeWidth);
   runtime.resolve();
   await expect(runtimeSave).toBeDisabled();
