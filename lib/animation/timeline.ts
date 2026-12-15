@@ -199,6 +199,7 @@ export function createAnimationTimeline(
           progress: 1,
         };
       } else {
+        previous = scheduler.now();
         seek = {
           from: timeMs,
           to,
