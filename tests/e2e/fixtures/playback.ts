@@ -1,4 +1,34 @@
-import { expect, type Locator } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
+
+// Make the off-screen and entering notifications arrive in the same delivery
+// using real browser entries. Only intercept the specified renderer's observer.
+export async function batchSceneEntrance(page: Page, selector: string) {
+  await page.addInitScript((selector) => {
+    const NativeObserver = window.IntersectionObserver;
+    window.IntersectionObserver = class extends NativeObserver {
+      constructor(
+        callback: IntersectionObserverCallback,
+        options?: IntersectionObserverInit,
+      ) {
+        const queued: IntersectionObserverEntry[] = [];
+        super((entries, observer) => {
+          const target = entries[0]?.target;
+          if (!target?.matches(selector)) {
+            callback(entries, observer);
+            return;
+          }
+          queued.push(...entries);
+          if (entries.some((entry) => entry.isIntersecting)) {
+            callback(queued.splice(0), observer);
+          } else {
+            target.setAttribute("data-test-intersection", "offscreen");
+          }
+        }, options);
+      }
+    };
+  }, selector);
+  return page.locator(selector);
+}
 
 // Cross the real autoplay threshold even for a player near the article top.
 // Scroll towards the side with more space, just far enough to leave the view.
