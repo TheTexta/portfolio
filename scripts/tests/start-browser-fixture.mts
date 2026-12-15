@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { createHmac } from "node:crypto";
 import { once } from "node:events";
 import {
@@ -115,87 +115,109 @@ await once(auth, "listening");
 const address = auth.address();
 if (!address || typeof address === "string")
   throw new Error("Missing test Auth port");
+let child: ChildProcess | undefined;
+let stopping = false;
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.on(signal, () => {
+    stopping = true;
+    child?.kill(signal);
+  });
+}
+
 await mkdir(join(root, ".tmp"), { recursive: true });
 const fixture = await mkdtemp(join(root, ".tmp", "browser-tests-"));
-for (const path of [
-  "app",
-  "lib",
-  "types",
-  "mdx-components.tsx",
-  "next.config.ts",
-  "proxy.ts",
-  "tsconfig.json",
-  "postcss.config.mjs",
-  "package.json",
-  "package-lock.json",
-]) {
-  await cp(join(root, path), join(fixture, path), { recursive: true });
+try {
+  await runFixture(address.port);
+} finally {
+  auth.close();
+  await rm(fixture, { recursive: true, force: true, maxRetries: 3 });
 }
-for (const path of ["node_modules", "public"])
-  await symlink(join(root, path), join(fixture, path), "dir");
-if (process.env.PORTFOLIO_TEST_OFFLINE === "1") {
-  const layout = join(fixture, "app/layout.tsx");
-  await writeFile(layout, offlineLayout(await readFile(layout, "utf8")));
-}
-// The development-only badge can cover real bottom-left controls. Disable it
-// only in this disposable copy; keep the application's own config unchanged.
-const configPath = join(fixture, "next.config.ts");
-const config = await readFile(configPath, "utf8");
-const fixtureConfig = config.replace(
-  "const nextConfig: NextConfig = {",
-  "const nextConfig: NextConfig = {\n  devIndicators: false,",
-);
-if (fixtureConfig === config)
-  throw new Error("Missing fixture Next config anchor");
-await writeFile(configPath, fixtureConfig);
-// Exercise embedded/data-replacement states without shipping a public test route.
-const keyboardFixture = join(fixture, "app/test-fixtures/photo-graph-keyboard");
-await mkdir(keyboardFixture, { recursive: true });
-await cp(
-  join(root, "tests/fixtures/photo-graph-keyboard-page.tsx"),
-  join(keyboardFixture, "page.tsx"),
-);
-const animatedTextFixture = join(fixture, "app/test-fixtures/animated-text");
-await mkdir(animatedTextFixture, { recursive: true });
-await cp(
-  join(root, "tests/fixtures/animated-text-page.tsx"),
-  join(animatedTextFixture, "page.tsx"),
-);
-const comparisonFixture = join(fixture, "app/test-fixtures/photo-comparison");
-await mkdir(comparisonFixture, { recursive: true });
-await cp(
-  join(root, "tests/fixtures/photo-comparison-page.tsx"),
-  join(comparisonFixture, "page.tsx"),
-);
-const child = spawn(
-  process.execPath,
-  [
-    join(root, "node_modules/next/dist/bin/next"),
-    "dev",
-    "--webpack",
-    "--port",
-    String(port),
-  ],
-  {
-    cwd: fixture,
-    env: {
-      ...process.env,
-      NODE_ENV: "development",
-      NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${address.port}`,
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: "test-anon",
-      SUPABASE_SERVICE_ROLE_KEY: "test-service",
-      SUPABASE_ADMIN_USER_IDS: adminId,
-      CMS_OPERATOR_USER_ID: adminId,
-      CMS_ACCESS_MODE: "legacy",
-      // UI opt-in fixtures stub the capability and POST; never enable real cleanup.
-      CMS_MEDIA_DELETE_ENABLED: "",
+
+async function runFixture(authPort: number) {
+  for (const path of [
+    "app",
+    "lib",
+    "types",
+    "mdx-components.tsx",
+    "next.config.ts",
+    "proxy.ts",
+    "tsconfig.json",
+    "postcss.config.mjs",
+    "package.json",
+    "package-lock.json",
+  ]) {
+    if (stopping) return;
+    await cp(join(root, path), join(fixture, path), {
+      recursive: true,
+      filter: () => !stopping,
+    });
+  }
+  for (const path of ["node_modules", "public"])
+    await symlink(join(root, path), join(fixture, path), "dir");
+  if (process.env.PORTFOLIO_TEST_OFFLINE === "1") {
+    const layout = join(fixture, "app/layout.tsx");
+    await writeFile(layout, offlineLayout(await readFile(layout, "utf8")));
+  }
+  // The development-only badge can cover real bottom-left controls. Disable it
+  // only in this disposable copy; keep the application's own config unchanged.
+  const configPath = join(fixture, "next.config.ts");
+  const config = await readFile(configPath, "utf8");
+  const fixtureConfig = config.replace(
+    "const nextConfig: NextConfig = {",
+    "const nextConfig: NextConfig = {\n  devIndicators: false,",
+  );
+  if (fixtureConfig === config)
+    throw new Error("Missing fixture Next config anchor");
+  await writeFile(configPath, fixtureConfig);
+  // Exercise embedded/data-replacement states without shipping a public test route.
+  const keyboardFixture = join(
+    fixture,
+    "app/test-fixtures/photo-graph-keyboard",
+  );
+  await mkdir(keyboardFixture, { recursive: true });
+  await cp(
+    join(root, "tests/fixtures/photo-graph-keyboard-page.tsx"),
+    join(keyboardFixture, "page.tsx"),
+  );
+  const animatedTextFixture = join(fixture, "app/test-fixtures/animated-text");
+  await mkdir(animatedTextFixture, { recursive: true });
+  await cp(
+    join(root, "tests/fixtures/animated-text-page.tsx"),
+    join(animatedTextFixture, "page.tsx"),
+  );
+  const comparisonFixture = join(fixture, "app/test-fixtures/photo-comparison");
+  await mkdir(comparisonFixture, { recursive: true });
+  await cp(
+    join(root, "tests/fixtures/photo-comparison-page.tsx"),
+    join(comparisonFixture, "page.tsx"),
+  );
+  if (stopping) return;
+  child = spawn(
+    process.execPath,
+    [
+      join(root, "node_modules/next/dist/bin/next"),
+      "dev",
+      "--webpack",
+      "--port",
+      String(port),
+    ],
+    {
+      cwd: fixture,
+      env: {
+        ...process.env,
+        NODE_ENV: "development",
+        NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${authPort}`,
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: "test-anon",
+        SUPABASE_SERVICE_ROLE_KEY: "test-service",
+        SUPABASE_ADMIN_USER_IDS: adminId,
+        CMS_OPERATOR_USER_ID: adminId,
+        CMS_ACCESS_MODE: "legacy",
+        // UI opt-in fixtures stub the capability and POST; never enable real cleanup.
+        CMS_MEDIA_DELETE_ENABLED: "",
+      },
+      stdio: "inherit",
     },
-    stdio: "inherit",
-  },
-);
-for (const signal of ["SIGINT", "SIGTERM"] as const)
-  process.on(signal, () => child.kill(signal));
-const [code] = await once(child, "exit");
-auth.close();
-await rm(fixture, { recursive: true, force: true });
-process.exitCode = typeof code === "number" ? code : 0;
+  );
+  const [code] = await once(child, "exit");
+  process.exitCode = typeof code === "number" ? code : 0;
+}
