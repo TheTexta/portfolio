@@ -12,6 +12,7 @@ import {
   symlink,
   writeFile,
 } from "node:fs/promises";
+import { createServer as createHttpServer } from "node:http";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -95,12 +96,13 @@ function run(dir: string, port: number, args: string[]) {
 }
 
 async function waitFor<T>(
-  check: () => Promise<T | undefined>,
+  check: (remaining: number) => Promise<T | undefined>,
   timeout: number,
 ) {
   const deadline = Date.now() + timeout;
-  while (Date.now() < deadline) {
-    const result = await check();
+  let remaining: number;
+  while ((remaining = deadline - Date.now()) > 0) {
+    const result = await check(remaining);
     if (result !== undefined) return result;
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
@@ -136,16 +138,18 @@ async function expectPortReleased(port: number) {
   }
 }
 
-async function waitForServer(port: number) {
-  return waitFor(async () => {
+async function waitForServer(port: number, timeout = 120_000) {
+  return waitFor(async (remaining) => {
     try {
-      const response = await fetch(`http://127.0.0.1:${port}/`);
+      const response = await fetch(`http://127.0.0.1:${port}/`, {
+        signal: AbortSignal.timeout(Math.min(remaining, 10_000)),
+      });
       await response.body?.cancel();
       if (response.status === 200) return true;
     } catch {
-      // The server is expected to refuse connections while it starts.
+      // Connections can fail or time out while the server starts.
     }
-  }, 120_000);
+  }, timeout);
 }
 
 function stopGroup(pid: number) {
@@ -155,6 +159,37 @@ function stopGroup(pid: number) {
     if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
   }
 }
+
+it("times out readiness polling when a server stalls", async () => {
+  let requests = 0;
+  const server = createHttpServer(() => {
+    requests++;
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  try {
+    const address = server.address();
+    if (!address || typeof address === "string") throw Error("Missing port");
+    await expect(
+      Promise.race([
+        waitForServer(address.port, 200),
+        new Promise<never>((_, reject) => {
+          const timer = setTimeout(
+            () => reject(Error("Readiness hung")),
+            3_000,
+          );
+          timer.unref();
+        }),
+      ]),
+    ).rejects.toThrow("Timed out waiting for fixture lifecycle");
+    expect(requests).toBeGreaterThan(0);
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+  }
+}, 5_000);
 
 it.skipIf(process.platform === "win32")(
   "removes the fixture when interrupted during directory creation",
