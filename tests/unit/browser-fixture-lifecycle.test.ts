@@ -7,6 +7,7 @@ import {
   mkdtemp,
   readFile,
   readdir,
+  realpath,
   rm,
   symlink,
   writeFile,
@@ -33,7 +34,9 @@ async function availablePort() {
 }
 
 async function makeRoot() {
-  const dir = await mkdtemp(join(tmpdir(), "browser-fixture-lifecycle-"));
+  const dir = await realpath(
+    await mkdtemp(join(tmpdir(), "browser-fixture-lifecycle-")),
+  );
   for (const path of [
     "scripts/tests",
     "tests/fixtures",
@@ -87,7 +90,7 @@ function run(dir: string, port: number, args: string[]) {
   let output = "";
   child.stdout.on("data", (chunk) => (output += chunk));
   child.stderr.on("data", (chunk) => (output += chunk));
-  const exit = once(child, "exit");
+  const exit = once(child, "close");
   return { child, exit, output: () => output };
 }
 
