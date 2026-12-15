@@ -311,8 +311,8 @@ export default function MathematicalDemo({
       attributeFilter: ["class", "style"],
     });
     const near = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return;
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
         near.disconnect();
         void (async () => {
           try {
