@@ -145,6 +145,65 @@ function stopGroup(pid: number) {
 }
 
 it.skipIf(process.platform === "win32")(
+  "removes the fixture when interrupted during directory creation",
+  async () => {
+    const dir = await makeRoot();
+    const port = await availablePort();
+    let processUnderTest: ReturnType<typeof run> | undefined;
+    try {
+      const script = join(dir, "scripts/tests/start-browser-fixture.mts");
+      const source = await readFile(script, "utf8");
+      expect(source).toContain("  mkdtemp,\n");
+      await writeFile(
+        script,
+        `import { mkdtemp } from "./slow-mkdtemp.mjs";\n${source.replace("  mkdtemp,\n", "")}`,
+      );
+      await writeFile(
+        join(dir, "scripts/tests/slow-mkdtemp.mjs"),
+        `import { mkdtemp as create, writeFile } from "node:fs/promises";
+export async function mkdtemp(prefix) {
+  const fixture = await create(prefix);
+  await writeFile(${JSON.stringify(join(dir, "mkdtemp-started"))}, "");
+  await new Promise(resolve => setTimeout(resolve, 1000));
+  return fixture;
+}`,
+      );
+      processUnderTest = run(dir, port, [
+        "--import",
+        "tsx",
+        "scripts/tests/start-browser-fixture.mts",
+      ]);
+      await waitFor(async () => {
+        if (
+          await access(join(dir, "mkdtemp-started")).then(
+            () => true,
+            () => false,
+          )
+        )
+          return true;
+      }, 20_000);
+      expect(
+        (await readdir(join(dir, ".tmp"))).filter((entry) =>
+          entry.startsWith("browser-tests-"),
+        ),
+      ).toHaveLength(1);
+      expect(processUnderTest.child.kill("SIGTERM")).toBe(true);
+      const [code, signal] = await finish(
+        processUnderTest.child,
+        processUnderTest.exit,
+      );
+      expect([code, signal], processUnderTest.output()).toEqual([0, null]);
+      expect(await readdir(join(dir, ".tmp"))).toEqual([]);
+      await expectPortReleased(port);
+    } finally {
+      if (processUnderTest?.child.pid) stopGroup(processUnderTest.child.pid);
+      await rm(dir, { recursive: true, force: true });
+    }
+  },
+  60_000,
+);
+
+it.skipIf(process.platform === "win32")(
   "removes the fixture when interrupted during copying",
   async () => {
     const dir = await makeRoot();

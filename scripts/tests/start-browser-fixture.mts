@@ -115,8 +115,6 @@ await once(auth, "listening");
 const address = auth.address();
 if (!address || typeof address === "string")
   throw new Error("Missing test Auth port");
-await mkdir(join(root, ".tmp"), { recursive: true });
-const fixture = await mkdtemp(join(root, ".tmp", "browser-tests-"));
 let child: ChildProcess | undefined;
 let stopping = false;
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
@@ -126,6 +124,8 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
   });
 }
 
+await mkdir(join(root, ".tmp"), { recursive: true });
+const fixture = await mkdtemp(join(root, ".tmp", "browser-tests-"));
 try {
   await runFixture(address.port);
 } finally {
