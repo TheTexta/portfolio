@@ -19,7 +19,7 @@ env:
   BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
   PR_NUMBER: ${{ github.event.pull_request.number || '' }}
   IS_FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
-  HELPER_SHA256: c7468ce12cf567416bbb73f53579fbcdb71f0a16c66d20e72096735b34fe7f72
+  HELPER_SHA256: 5e6e5058548ca3118afc6b5c3ab7dfca7f46bab30a1706291a8f12bbb9f4d4e7
 jobs:
   dates:
     name: ${{ github.event.deleted && 'Deletion dates' || github.event_name == 'workflow_dispatch' && 'Recovery dates' || 'dates' }}
@@ -150,8 +150,14 @@ jobs:
         run: |
           echo "$HELPER_SHA256  .ci-tools/scripts/ci/browser-shards.mjs" | sha256sum -c -
           node .ci-tools/scripts/ci/browser-shards.mjs wait .ci-shard "$PROJECT" "$INDEX"
+      # Match the inventory's lock-only install. Reuse integrity-checked npm
+      # downloads; full validation still performs the ordinary lifecycle build.
       - run: npm ci
         if: steps.route.outputs.hosted == 'true'
+        env:
+          npm_config_ignore_scripts: "true"
+          npm_config_audit: "false"
+          npm_config_prefer_offline: "true"
       - run: npx playwright install --with-deps chromium
         if: steps.route.outputs.hosted == 'true'
       - name: Run and verify native shard

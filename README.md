@@ -120,8 +120,11 @@ jobs use a `Recovery ` prefix so they cannot satisfy regular push or PR checks.
 Skipped branch-deletion jobs use `Deletion ` for the same reason.
 
 `Browser inventory` lists the desktop and mobile Playwright suites and freezes
-their native shard assignments for this run and attempt. Each shard uses one
-worker. `Browser (desktop)` and `Browser (mobile)` verify complete, disjoint
+their native shard assignments for this run and attempt. Reviewed per-test
+medians in `.github/playwright-durations.json` help choose the number of
+shards without filtering tests or splitting serial groups. Each shard uses
+one worker. A skipped serial retry cannot erase an earlier failure.
+`Browser (desktop)` and `Browser (mobile)` verify complete, disjoint
 coverage against that plan. Use **Re-run all jobs** to create a new attempt;
 results from different attempts cannot be combined. The comparison selector
 fixture exists only in the disposable browser-test copy; the public article

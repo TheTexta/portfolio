@@ -13,9 +13,9 @@ import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
 export const PROJECTS = ["desktop", "mobile"];
-// Sixteen total matrix slots leave four of a twenty-runner group for control
-// jobs. A local receipt never depends on another (possibly queued) matrix job.
+// Leave four of twenty runners for control jobs.
 export const MAX_SHARDS = 8;
+const NO_BASE_SHA = "0".repeat(40);
 const DEFAULT_MS = 10_000;
 const TARGET_MS = 300_000;
 const MAX_DURATION_MS = 1_800_000;
@@ -144,8 +144,7 @@ export function publicReceipt(check, context, part) {
     "Unverified Reviews App receipt",
   );
   const body = JSON.parse(summary);
-  // The public allowlist is all ASCII. Canonical encoding also rejects duplicate
-  // JSON keys and ambiguity without accepting a second interpretation.
+  // Canonical ASCII encoding rejects duplicate JSON keys.
   ensure(
     JSON.stringify(canonical(body)) === summary &&
       body.schema === 1 &&
@@ -320,8 +319,7 @@ export function slotReceipt(check, plan, project, shard, manifest) {
   return body;
 }
 
-// Re-read by unique slot name, not just a recorded ID. A second receipt can
-// appear between the routing decision and the independent aggregate.
+// A second receipt can appear after routing. Recheck uniqueness and ID.
 export async function currentSlot(plan, project, shard, manifest, recorded) {
   const current = await findReceipt(
     plan.binding,
@@ -389,7 +387,11 @@ export async function acceptOffer(
   fork = false,
   replan,
 ) {
-  if (fork || !["push", "pull_request"].includes(plan.binding.event))
+  if (
+    fork ||
+    !["push", "pull_request"].includes(plan.binding.event) ||
+    plan.binding.base_sha === NO_BASE_SHA
+  )
     return null;
   let check, bounds;
   try {
@@ -399,8 +401,7 @@ export async function acceptOffer(
   } catch {
     return null; // one poll, no wait, no token; all failures keep hosted execution
   }
-  // A valid authenticated offer is accepted before native feasibility work.
-  // Failures here must block planning, not masquerade as "no offer".
+  // Once accepted, planning failures must block.
   if (!fitsOffer(plan, bounds)) {
     ensure(
       typeof replan === "function",
@@ -478,6 +479,7 @@ export function inventory(
     "Incomplete Playwright report",
   );
   const rows = [];
+  let flakyNeedsFailure = false;
   const visit = (suite, titles) => {
     for (const spec of suite.specs ?? []) {
       const file = relative(root, resolve(report.config.rootDir, spec.file))
@@ -502,47 +504,43 @@ export function inventory(
           "Unexpected browser project",
         );
         if (completed) {
-          const last = test.results?.at(-1)?.status;
+          const { status, expectedStatus, results } = test;
           ensure(
-            [
-              "expected",
-              "flaky",
-              "skipped",
-              ...(completed === "complete" ? ["unexpected"] : []),
-            ].includes(test.status) &&
-              Array.isArray(test.results) &&
-              test.results.length > 0 &&
-              ["passed", "failed", "skipped"].includes(test.expectedStatus) &&
-              test.results.every(
+            Array.isArray(results) &&
+              results.length > 0 &&
+              ["passed", "failed", "skipped"].includes(expectedStatus) &&
+              results.every(
                 (r) =>
+                  r &&
                   Number.isFinite(r.duration) &&
                   r.duration >= 0 &&
                   ["passed", "failed", "timedOut", "skipped"].includes(
                     r.status,
                   ),
-              ) &&
-              (test.status === "skipped"
-                ? test.expectedStatus === "skipped" &&
-                  test.results.every((r) => r.status === "skipped")
-                : test.status === "flaky"
-                  ? last !== "skipped" &&
-                    last === test.expectedStatus &&
-                    test.results.some(
-                      (r) =>
-                        r.status !== "skipped" &&
-                        r.status !== test.expectedStatus,
-                    )
-                  : test.status === "unexpected"
-                    ? last !== test.expectedStatus && last !== "skipped"
-                    : last !== "skipped" &&
-                      last === test.expectedStatus &&
-                      test.results.every(
-                        (r) =>
-                          r.status === "skipped" ||
-                          r.status === test.expectedStatus,
-                      )),
+              ),
             "Unsuccessful or interrupted test",
           );
+          // A skipped serial retry cannot erase a failure.
+          const executed = results.filter((r) => r.status !== "skipped");
+          const hasExpected = executed.some((r) => r.status === expectedStatus);
+          const hasUnexpected = executed.some(
+            (r) => r.status !== expectedStatus,
+          );
+          const declaredSkip = expectedStatus === "skipped";
+          ensure(
+            (status === "skipped" && declaredSkip && !executed.length) ||
+              (status === "expected" && hasExpected && !hasUnexpected) ||
+              (status === "flaky" && hasExpected && hasUnexpected) ||
+              (completed === "complete" &&
+                status === "unexpected" &&
+                !hasExpected &&
+                hasUnexpected &&
+                (!declaredSkip || executed.length === results.length)),
+            "Unsuccessful or interrupted test",
+          );
+          // A predecessor can fail on retry and block a later case.
+          if (status === "flaky" && executed.at(-1).status !== expectedStatus)
+            flakyNeedsFailure = true;
         }
         rows.push({
           key: JSON.stringify([
@@ -568,6 +566,10 @@ export function inventory(
       visit(child, [...titles, child.title]);
   };
   for (const suite of report.suites) visit(suite, []);
+  ensure(
+    !flakyNeedsFailure || rows.some((row) => row.disposition === "F"),
+    "Unsuccessful or interrupted test",
+  );
   rows.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   ensure(
     (allowEmpty || rows.length > 0) &&
@@ -654,18 +656,23 @@ export function durationData(data) {
   return data.durations;
 }
 
+const timing = (data, key) =>
+  data[key] ??
+  data[createHash("sha256").update(key).digest("hex").slice(0, 24)];
+const estimate = (items, data) =>
+  items.reduce((n, key) => n + (timing(data, key) ?? DEFAULT_MS), 0);
+
 function projectPlan(full, shards, durations) {
-  const estimate = (items) =>
-    items.reduce((n, key) => n + (durations[key] ?? DEFAULT_MS), 0);
   const measured = shards.map((s) => ({
     ...s,
-    estimated_ms: estimate(s.inventory),
+    estimated_ms: estimate(s.inventory, durations),
   }));
   return {
     inventory: full,
     shards: measured,
     estimated_max_ms: Math.max(...measured.map((s) => s.estimated_ms)),
-    unknown_tests: full.filter((key) => durations[key] === undefined).length,
+    unknown_tests: full.filter((k) => timing(durations, k) === undefined)
+      .length,
   };
 }
 
@@ -755,16 +762,16 @@ export async function replanOffer(plan, bounds, durations, list) {
 }
 
 export async function planProject(full, project, durations, list) {
-  const estimate = (items) =>
-    items.reduce((n, key) => n + (durations[key] ?? DEFAULT_MS), 0);
-  // Evaluate real native inventories, not a reimplementation of Playwright's
-  // grouping algorithm. This preserves serial suites and file-level hooks.
+  // Only native inventories know the actual serial groups.
+  const work = estimate(full, durations);
   const initial = Math.min(
     MAX_SHARDS,
-    Math.max(6, Math.ceil(estimate(full) / TARGET_MS)),
+    Math.max(6, Math.ceil(work / TARGET_MS)),
   );
   let best;
-  for (const total of [...new Set([initial, MAX_SHARDS, 8, 6, 4, 2, 1])]) {
+  for (const total of new Set([initial, MAX_SHARDS, 7, 6, 4, 2, 1])) {
+    // No partition can beat its average.
+    if (best && work / total >= best.estimated_max_ms) continue;
     const candidate = await nativePartition(
       full,
       project,
@@ -808,8 +815,7 @@ async function listed(directory, project, index, total) {
       "--list",
       `--project=${project}`,
       ...(index ? [`--shard=${index}/${total}`] : []),
-      // This affects listing only. Empty native slots remain unusable and are
-      // never executed or removed/reindexed to pretend a different partition.
+      // Listing only. Empty partitions remain ineligible.
       ...(index ? ["--pass-with-no-tests"] : []),
       "--reporter=json",
     ],
@@ -983,7 +989,6 @@ async function executeShard(directory, project, index, context) {
       },
     },
   );
-  // A process death/missing report leaves the slot incomplete, not successful.
   const report = await json(`${directory}/report.json`);
   ensure(
     same(keys(report), shard.inventory),
@@ -1078,8 +1083,7 @@ async function aggregate(directory, project, context) {
   const hostedInventory = [];
   const results = new Map();
   let failed = false;
-  // At most eight independent GETs per project. Share one retry window across
-  // slots rather than accumulating eight serial cooldowns in a five-minute job.
+  // Share one retry window across the eight independent GETs.
   const authorities =
     plan.offer === null
       ? []
@@ -1227,8 +1231,7 @@ async function aggregate(directory, project, context) {
       ...results.get(identity),
     })),
   });
-  // Duration output is a proposal only: review before replacing the committed
-  // history. Never restore caller-controlled artifacts as execution selectors.
+  // Timing proposals require review before use.
   await save(".ci-duration-proposal.json", {
     version: 1,
     unit: "ms",
@@ -1287,15 +1290,19 @@ export async function main(args = process.argv.slice(2)) {
     ["rev-parse", `${sha}:.github/workflows/check.yml`],
     { encoding: "utf8" },
   ).trim();
-  if (
-    (env.GITHUB_EVENT_NAME === "workflow_dispatch" && !env.BASE_SHA) ||
-    (env.GITHUB_EVENT_NAME === "push" && env.BASE_SHA === "0".repeat(40))
-  ) {
-    // A new branch has no before SHA. Local admission still requires this
-    // parent to equal the independently verified merge base with main.
-    env.BASE_SHA = execFileSync("git", ["rev-parse", "HEAD^"], {
-      encoding: "utf8",
-    }).trim();
+  if (env.GITHUB_EVENT_NAME === "workflow_dispatch" && !env.BASE_SHA) {
+    env.BASE_SHA = env.GITHUB_SHA || sha;
+  } else if (env.GITHUB_EVENT_NAME === "push" && env.BASE_SHA === NO_BASE_SHA) {
+    // No parent: retain the hosted-only sentinel.
+    try {
+      env.BASE_SHA = execFileSync(
+        "git",
+        ["rev-parse", "--verify", "--quiet", "HEAD^"],
+        { encoding: "utf8" },
+      ).trim();
+    } catch (error) {
+      if (error.status !== 1) throw error;
+    }
   }
   const context = binding(env, sha);
   if (mode === "plan") return plan(directory, context);
