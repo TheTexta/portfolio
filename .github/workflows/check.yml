@@ -19,7 +19,7 @@ env:
   BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
   PR_NUMBER: ${{ github.event.pull_request.number || '' }}
   IS_FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
-  HELPER_SHA256: f159e726c9392a9c0e518e3750d714eb34993b8eaf27a2f62c36425ee0fd5662
+  HELPER_SHA256: c7468ce12cf567416bbb73f53579fbcdb71f0a16c66d20e72096735b34fe7f72
 jobs:
   dates:
     name: ${{ github.event.deleted && 'Deletion dates' || github.event_name == 'workflow_dispatch' && 'Recovery dates' || 'dates' }}
@@ -170,14 +170,14 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 7
-      - name: Publish optional compact per-case readback (single JSON entry)
+      - name: Publish compact per-case readback for slot settlement
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: browser-result-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.project }}-${{ matrix.index }}
           path: .ci-shard/result.json
           include-hidden-files: true
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 7
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure()

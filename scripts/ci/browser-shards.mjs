@@ -232,7 +232,7 @@ async function readPublicChecks(path) {
             ? Number(reset) * 1000 - Date.now() + 1000
             : Infinity,
       );
-      if (wait > 0 && wait <= 30_000)
+      if ((retry !== null || exhausted) && Number.isFinite(wait))
         throw new RetryablePublicReadError(message, wait);
     }
     throw new VerificationError(message);
@@ -259,7 +259,11 @@ async function findReceipt(context, part, attempts = 1) {
       data = await readPublicChecks(path);
       break;
     } catch (error) {
-      if (!(error instanceof RetryablePublicReadError) || attempt >= attempts)
+      if (
+        !(error instanceof RetryablePublicReadError) ||
+        error.wait > 30_000 ||
+        attempt >= attempts
+      )
         throw error;
       await delay(Math.max(error.wait, 1000 * attempt));
     }
@@ -429,6 +433,7 @@ export async function waitForSlot(
   if (plan.offer === null) return { source: "hosted", check: null };
   const until = now() + limit;
   do {
+    let interval = 30_000;
     try {
       const check = await reader(plan.binding, `${project}-${shard.index}`);
       if (check) {
@@ -441,13 +446,20 @@ export async function waitForSlot(
               : "gmk";
         return { source, check };
       }
-    } catch {
-      // Accepted but unreadable/invalid is never permission to replay locally
-      // executed failures on hosted. Retry only the read until the bounded limit.
+    } catch (error) {
+      // A pending singleton may appear later. Invalid evidence is terminal.
+      if (!(error instanceof RetryablePublicReadError)) throw error;
+      const remaining = until - now();
+      if (error.wait >= remaining) throw error;
+      interval =
+        remaining > interval
+          ? Math.max(interval, error.wait)
+          : Math.max(1000, error.wait);
+      if (interval >= until - now()) throw error;
     }
     if (now() >= until) break;
-    await pause(Math.min(30_000, until - now()));
-  } while (now() <= until);
+    await pause(Math.min(interval, until - now()));
+  } while (now() < until);
   return { source: "blocked", check: null };
 }
 
@@ -510,7 +522,8 @@ export function inventory(
                   ),
               ) &&
               (test.status === "skipped"
-                ? last === "skipped" && test.expectedStatus === "skipped"
+                ? test.expectedStatus === "skipped" &&
+                  test.results.every((r) => r.status === "skipped")
                 : test.status === "flaky"
                   ? last !== "skipped" &&
                     last === test.expectedStatus &&
@@ -521,7 +534,13 @@ export function inventory(
                     )
                   : test.status === "unexpected"
                     ? last !== test.expectedStatus && last !== "skipped"
-                    : last === test.expectedStatus && last !== "skipped"),
+                    : last !== "skipped" &&
+                      last === test.expectedStatus &&
+                      test.results.every(
+                        (r) =>
+                          r.status === "skipped" ||
+                          r.status === test.expectedStatus,
+                      )),
             "Unsuccessful or interrupted test",
           );
         }
@@ -549,7 +568,7 @@ export function inventory(
       visit(child, [...titles, child.title]);
   };
   for (const suite of report.suites) visit(suite, []);
-  rows.sort((a, b) => a.key.localeCompare(b.key, "en"));
+  rows.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   ensure(
     (allowEmpty || rows.length > 0) &&
       new Set(rows.map((r) => r.key)).size === rows.length,
@@ -599,7 +618,7 @@ export function validatePartition(full, shards, project, allowEmpty = false) {
     );
     union.push(...shard.inventory);
   });
-  union.sort((a, b) => a.localeCompare(b, "en"));
+  union.sort();
   ensure(
     new Set(union).size === union.length &&
       new Set(full).size === full.length &&
@@ -1168,7 +1187,7 @@ async function aggregate(directory, project, context) {
     );
     ensure(code === 0 || code === 1, "Playwright blob merge failed");
     const report = await json(merged);
-    hostedInventory.sort((a, b) => a.localeCompare(b, "en"));
+    hostedInventory.sort();
     ensure(
       same(keys(report), hostedInventory),
       "Merged report is incomplete or duplicated",
