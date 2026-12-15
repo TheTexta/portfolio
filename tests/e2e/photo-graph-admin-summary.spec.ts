@@ -627,6 +627,7 @@ test("saving a snapshot does not replace a newer preview", async ({ page }) => {
     const gate = Promise.withResolvers<void>();
     const url = `**/api/admin/photo-graph/${kind}-defaults`;
     const edge = kind === "edge";
+    if (!edge) await model.selectOption("mean-lab-cie76");
     const row = edge ? page.locator(".pg-model") : defaults;
     const button = row.getByRole("button", { name: "Save as Default" });
     await page.route(url, async (route) => {
@@ -638,27 +639,29 @@ test("saving a snapshot does not replace a newer preview", async ({ page }) => {
     });
     const request = page.waitForRequest(url);
     await expect(button).toBeEnabled();
-    const runtimeSave = defaults.getByRole("button", {
-      name: "Save as Default",
-      exact: true,
-    });
-    if (edge) await expect(runtimeSave).toBeEnabled();
-    const runtimeHandle = edge ? await runtimeSave.elementHandle() : null;
-    if (edge) expect(runtimeHandle).not.toBeNull();
-    await button.evaluate(
-      (node: HTMLButtonElement, runtime: HTMLElement | SVGElement | null) => {
-        node.click();
-        node.click();
-        if (runtime) {
-          if (!(runtime instanceof HTMLButtonElement))
-            throw new Error("Runtime save is not a button");
-          runtime.click();
-        }
+    const otherSave = (edge ? defaults : page.locator(".pg-model")).getByRole(
+      "button",
+      {
+        name: "Save as Default",
+        exact: true,
       },
-      runtimeHandle,
     );
-    await runtimeHandle?.dispose();
+    await expect(otherSave).toBeEnabled();
+    const otherHandle = await otherSave.elementHandle();
+    expect(otherHandle).not.toBeNull();
+    await button.evaluate(
+      (node: HTMLButtonElement, other: HTMLElement | SVGElement | null) => {
+        node.click();
+        node.click();
+        if (!(other instanceof HTMLButtonElement))
+          throw new Error("Other save is not a button");
+        other.click();
+      },
+      otherHandle,
+    );
+    await otherHandle?.dispose();
     await request;
+    expect(requests).toEqual(edge ? ["edge"] : ["edge", "graph"]);
     if (edge) {
       await model.selectOption("mean-lab-cie76");
       // On mobile the controls scroll the graph out of view, pausing its renderer.
@@ -688,10 +691,49 @@ test("saving a snapshot does not replace a newer preview", async ({ page }) => {
     } else await expect(lines).not.toBeChecked();
     await expect(button).toBeDisabled();
   }
+  await page
+    .locator(".pg-model")
+    .getByRole("button", { name: "Reset", exact: true })
+    .click();
   await expect(
     page.getByText("Saved default view", { exact: true }),
   ).toBeVisible();
   expect(requests).toEqual(["edge", "graph"]);
+});
+
+test("failed default save retains edits and permits a retry", async ({
+  page,
+}) => {
+  const saved = structuredClone(graph);
+  await page.route("**/api/admin/photo-graph/graph", (route) =>
+    route.fulfill({ json: saved }),
+  );
+  let requests = 0;
+  await page.route("**/api/admin/photo-graph/edge-defaults", (route) => {
+    requests++;
+    if (requests === 1)
+      return route.fulfill({ status: 503, json: { error: "Save failed" } });
+    const data = route.request().postDataJSON();
+    saved.defaultEdgeGeneration = data.config;
+    return route.fulfill({
+      json: { ok: true, config: data.config, edgeCount: 1 },
+    });
+  });
+  await page.goto("/admin");
+  const model = page.getByLabel("Color model", { exact: true });
+  await model.selectOption("mean-oklab");
+  const save = page
+    .locator(".pg-model")
+    .getByRole("button", { name: "Save as Default", exact: true });
+  await save.click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Save failed" }),
+  ).toBeVisible();
+  await expect(model).toHaveValue("mean-oklab");
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect.poll(() => requests).toBe(2);
+  await expect(save).toBeDisabled();
 });
 
 test("model and runtime defaults save independently through their existing endpoints", async ({
