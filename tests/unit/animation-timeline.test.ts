@@ -32,6 +32,9 @@ function fixture() {
     timeline,
     pending,
     frames,
+    advanceClock(ms: number) {
+      now += ms;
+    },
     step(ms: number) {
       now += ms;
       const callbacks = [...pending.values()];
@@ -42,6 +45,56 @@ function fixture() {
 }
 
 describe("shared animation timeline", () => {
+  it("starts a fresh manual seek at the input time after missed frames", () => {
+    const { timeline, step, advanceClock } = fixture();
+    timeline.setActive(true);
+    step(100);
+    advanceClock(300);
+    expect(timeline.getFrame().timeMs).toBe(100);
+    timeline.seek(2400);
+    step(16);
+    const progress = 1 - Math.pow(1 - 16 / 450, 3);
+    const staleProgress = 1 - Math.pow(1 - 316 / 450, 3);
+    const frame = timeline.getFrame();
+    expect(frame.timeMs).toBeCloseTo(100 + (2400 - 100) * progress, 8);
+    expect(frame.timeMs).not.toBeCloseTo(100 + (2400 - 100) * staleProgress, 8);
+    expect(frame.transition?.progress).toBeCloseTo(progress, 8);
+    expect(frame).toMatchObject({
+      seeking: true,
+      playing: true,
+      transition: { kind: "seek", toTimeMs: 2400 },
+    });
+    step(434);
+    expect(timeline.getFrame()).toMatchObject({
+      timeMs: 2400,
+      seeking: false,
+    });
+  });
+  it("restarts easing from the rendered value when a manual seek interrupts a seek after missed frames", () => {
+    const { timeline, step, advanceClock } = fixture();
+    timeline.setActive(true);
+    timeline.seek(2400);
+    step(100);
+    const from = 2400 * (1 - Math.pow(1 - 100 / 450, 3));
+    expect(timeline.getFrame().timeMs).toBeCloseTo(from, 8);
+    advanceClock(300);
+    expect(timeline.getFrame().timeMs).toBeCloseTo(from, 8);
+    timeline.seek(0);
+    step(16);
+    const progress = 1 - Math.pow(1 - 16 / 450, 3);
+    const staleProgress = 1 - Math.pow(1 - 316 / 450, 3);
+    const frame = timeline.getFrame();
+    expect(frame.timeMs).toBeCloseTo(from * (1 - progress), 8);
+    expect(frame.timeMs).not.toBeCloseTo(from * (1 - staleProgress), 8);
+    expect(frame.transition?.progress).toBeCloseTo(progress, 8);
+    expect(frame).toMatchObject({
+      seeking: true,
+      playing: true,
+      transition: { kind: "seek", toTimeMs: 0 },
+    });
+    step(434);
+    expect(timeline.getFrame()).toMatchObject({ timeMs: 0, seeking: false });
+  });
   it("never lands manual selection between its three stage anchors", () => {
     const { timeline } = fixture();
     timeline.setReducedMotion(true);
