@@ -19,7 +19,7 @@ env:
   BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
   PR_NUMBER: ${{ github.event.pull_request.number || '' }}
   IS_FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
-  HELPER_SHA256: 6de5528a0463137eb4306e2ab6873c59d9dd09b4dbe71ec7a90f196329738c11
+  HELPER_SHA256: 1b176a42b7302a77faffe1c2f0bad9e0d7807e4f2820d999514c9ab0094eb98b
 jobs:
   dates:
     name: ${{ github.event.deleted && 'Deletion dates' || github.event_name == 'workflow_dispatch' && 'Recovery dates' || 'dates' }}

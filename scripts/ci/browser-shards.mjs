@@ -529,7 +529,9 @@ export function inventory(
           );
           const declaredSkip = expectedStatus === "skipped";
           ensure(
-            (status === "skipped" && declaredSkip && !executed.length) ||
+            (status === "skipped" &&
+              !executed.length &&
+              (declaredSkip || completed === "complete")) ||
               (status === "expected" && hasExpected && !hasUnexpected) ||
               (status === "flaky" && hasExpected && hasUnexpected) ||
               (completed === "complete" &&
@@ -539,10 +541,10 @@ export function inventory(
                 (!declaredSkip || executed.length === results.length)),
             "Unsuccessful or interrupted test",
           );
-          // Only a failed shard can explain a serial retry that didn't
-          // finish as expected, including an earlier pass followed by a skip.
+          // A serial failure can block every attempt of a successor, or
+          // only its last retry. Neither is evidence of a successful shard.
           if (
-            (status === "expected" || status === "flaky") &&
+            status !== "unexpected" &&
             results.at(-1).status !== expectedStatus
           )
             needsFailure = true;

@@ -125,6 +125,8 @@ medians in `.github/playwright-durations.json` help choose the number of
 shards without filtering tests or splitting serial groups. Each shard uses
 one worker. The matrix lists the longest estimated groups first. A skipped
 serial retry cannot erase an earlier failure or establish a successful run.
+If a failure blocks every attempt of a later serial test, the report keeps
+both the failure and the blocked test. Passing shards require declared skips.
 `Browser (desktop)` and `Browser (mobile)` verify complete, disjoint
 coverage against that plan using only Playwright and its core dependency
 from a separately pinned main lockfile. Use **Re-run all jobs** to create a new attempt;
