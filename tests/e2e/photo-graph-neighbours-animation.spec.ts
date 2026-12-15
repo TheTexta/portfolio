@@ -1,5 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
-import { revealScene, samplePlayback } from "./fixtures/playback";
+import {
+  batchSceneEntrance,
+  revealScene,
+  samplePlayback,
+} from "./fixtures/playback";
 
 const figure = (page: Page) =>
   page.getByRole("figure", {
@@ -232,8 +236,10 @@ test("WebGL failure keeps the static graph and mathematical record readable", as
       },
     });
   });
+  const scene = await batchSceneEntrance(page, "[data-neighbour-scene]");
   await page.goto("/write-ups/photo-graph");
   const demo = figure(page);
+  await expect(scene).toHaveAttribute("data-test-intersection", "offscreen");
   await revealScene(demo);
   await expect(demo.getByRole("status")).toContainText(
     "renderer could not start",

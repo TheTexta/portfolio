@@ -176,8 +176,8 @@ export default function NeighboursAnimation({
       attributeFilter: ["class", "style"],
     });
     // Wait until the article reaches this figure before allocating another GPU scene.
-    const visibility = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
+    const visibility = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
       visibility.disconnect();
       setLoading(true);
       void import("./manim-neighbours-scene")

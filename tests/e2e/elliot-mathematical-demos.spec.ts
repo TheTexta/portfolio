@@ -1,5 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
-import { revealScene, samplePlayback } from "./fixtures/playback";
+import {
+  batchSceneEntrance,
+  revealScene,
+  samplePlayback,
+} from "./fixtures/playback";
 
 const figure = (page: Page, kind: "vectors" | "clustering") =>
   page.getByRole("figure", {
@@ -199,6 +203,10 @@ test("WebGL denial and unavailable images preserve recorded calculations", async
       return type.includes("webgl") ? null : original.call(this, type, ...args);
     };
   `);
+  const clusterScene = await batchSceneEntrance(
+    page,
+    '[data-elliot-demo="clustering"]',
+  );
   await page.goto("/write-ups/elliot-mairet");
   const vectors = figure(page, "vectors");
   await revealScene(vectors);
@@ -219,6 +227,10 @@ test("WebGL denial and unavailable images preserve recorded calculations", async
   );
   await page.reload();
   const cluster = figure(page, "clustering");
+  await expect(clusterScene).toHaveAttribute(
+    "data-test-intersection",
+    "offscreen",
+  );
   await revealScene(cluster);
   await expect(cluster.getByRole("status")).toContainText(
     "Playback is unavailable",
