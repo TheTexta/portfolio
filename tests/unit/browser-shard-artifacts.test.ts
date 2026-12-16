@@ -77,3 +77,14 @@ it("rejects a previous-attempt hosted receipt with the current plan digest", () 
     validateReceipt(previousReceipt, currentPlan, "desktop", shard),
   ).toThrow("Invalid, stale or failed shard receipt");
 });
+
+it("rejects a current receipt with the previous attempt's plan digest", () => {
+  const staleDigest = {
+    ...currentReceipt,
+    plan_sha256: digest({ ...currentPlan, binding: previousBinding }),
+  };
+
+  expect(() =>
+    validateReceipt(staleDigest, currentPlan, "desktop", shard),
+  ).toThrow("Invalid, stale or failed shard receipt");
+});
