@@ -9,7 +9,6 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { relative, resolve, sep } from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
 export const PROJECTS = ["desktop", "mobile"];
@@ -19,24 +18,8 @@ const NO_BASE_SHA = "0".repeat(40);
 const DEFAULT_MS = 10_000;
 const TARGET_MS = 300_000;
 const MAX_DURATION_MS = 1_800_000;
-const LIVE_READ_ATTEMPTS = 3;
-const TRANSIENT_NETWORK_CODES = new Set([
-  "EAI_AGAIN",
-  "ECONNRESET",
-  "ETIMEDOUT",
-  "UND_ERR_BODY_TIMEOUT",
-  "UND_ERR_CONNECT_TIMEOUT",
-  "UND_ERR_HEADERS_TIMEOUT",
-  "UND_ERR_SOCKET",
-]);
 class VerificationError extends Error {}
-class RetryablePublicReadError extends VerificationError {
-  constructor(message, wait = 0) {
-    super(message);
-    this.wait = wait;
-  }
-}
-// Messages are fixed diagnostics; never include input, paths or response text.
+// Messages are fixed diagnostics; never include input or paths.
 const ensure = (condition, message) => {
   if (!condition) throw new VerificationError(message);
 };
@@ -110,358 +93,6 @@ export function binding(env = process.env, sha) {
     workflow: env.WORKFLOW_BLOB,
     pr: env.GITHUB_EVENT_NAME === "pull_request" ? number("PR_NUMBER") : null,
   };
-}
-
-export function exchangeBinding(context) {
-  return {
-    repository_id: context.repository_id,
-    run: context.run_id,
-    attempt: context.attempt,
-    event: context.event,
-    sha: context.sha,
-    head: context.head_sha,
-    base: context.base_sha,
-    workflow: context.workflow,
-    pr: context.pr,
-  };
-}
-
-export function publicReceipt(check, context, part) {
-  const name = `GMK CI ${context.run_id}.${context.attempt} ${part}`;
-  const summary = check?.output?.summary;
-  ensure(
-    Number.isSafeInteger(check?.id) &&
-      check.id > 0 &&
-      check.app?.id === 6201018 &&
-      check.name === name &&
-      check.head_sha === context.head_sha &&
-      check.status === "completed" &&
-      check.conclusion === "neutral" &&
-      typeof summary === "string" &&
-      Buffer.byteLength(summary) <= 60_000 &&
-      check.external_id ===
-        `gmk-ci:1:${createHash("sha256").update(summary).digest("hex")}`,
-    "Unverified Reviews App receipt",
-  );
-  const body = JSON.parse(summary);
-  // Canonical ASCII encoding rejects duplicate JSON keys.
-  ensure(
-    JSON.stringify(canonical(body)) === summary &&
-      body.schema === 1 &&
-      body.part === part &&
-      same(canonical(body.binding), canonical(exchangeBinding(context))),
-    "Wrong CI receipt binding",
-  );
-  const fields =
-    part === "offer"
-      ? [
-          "schema",
-          "binding",
-          "part",
-          "min",
-          "max",
-          ...(Object.hasOwn(body, "desktop") || Object.hasOwn(body, "mobile")
-            ? PROJECTS
-            : []),
-        ]
-      : [
-          "schema",
-          "binding",
-          "part",
-          "status",
-          "manifest",
-          "inventory",
-          "results",
-          "offer",
-        ];
-  ensure(
-    same(Object.keys(body).sort(), fields.sort()),
-    "Unexpected receipt fields",
-  );
-  if (part === "offer") {
-    offerBounds(body);
-  }
-  return body;
-}
-
-async function readPublicChecks(path) {
-  const signal = AbortSignal.timeout(5_000);
-  let reply, raw;
-  try {
-    reply = await fetch(
-      `https://api.github.com/repos/TheTexta/portfolio/${path}`,
-      {
-        headers: {
-          Accept: "application/vnd.github+json",
-          "X-GitHub-Api-Version": "2022-11-28",
-        },
-        redirect: "error",
-        cache: "no-store",
-        signal,
-      },
-    );
-    if (reply.ok) raw = await reply.text();
-  } catch (error) {
-    if (signal.aborted || TRANSIENT_NETWORK_CODES.has(error?.cause?.code)) {
-      throw new RetryablePublicReadError(
-        "Public Checks network failure or timeout",
-      );
-    }
-    throw new VerificationError("Public Checks request failed");
-  }
-  if (!reply.ok) {
-    const message = `Public Checks read unavailable (HTTP ${reply.status})`;
-    const retry = reply.headers.get("retry-after");
-    const reset = reply.headers.get("x-ratelimit-reset");
-    const exhausted = reply.headers.get("x-ratelimit-remaining") === "0";
-    const transient = [500, 502, 503, 504].includes(reply.status);
-    if (transient && retry === null && !exhausted)
-      throw new RetryablePublicReadError(message);
-    if (transient || reply.status === 403 || reply.status === 429) {
-      // Only repeat a throttled GET after the provider's explicit cooldown.
-      const wait = Math.max(
-        retry === null
-          ? 0
-          : /^\d+$/.test(retry)
-            ? Number(retry) * 1000
-            : Infinity,
-        !exhausted
-          ? 0
-          : /^\d+$/.test(reset)
-            ? Number(reset) * 1000 - Date.now() + 1000
-            : Infinity,
-      );
-      if ((retry !== null || exhausted) && Number.isFinite(wait))
-        throw new RetryablePublicReadError(message, wait);
-    }
-    throw new VerificationError(message);
-  }
-  ensure(Buffer.byteLength(raw) <= 2_000_000, "Oversized public metadata");
-  try {
-    return JSON.parse(raw);
-  } catch {
-    throw new VerificationError("Malformed public Checks metadata");
-  }
-}
-
-async function findReceipt(context, part, attempts = 1) {
-  const query = new URLSearchParams({
-    check_name: `GMK CI ${context.run_id}.${context.attempt} ${part}`,
-    filter: "all",
-    per_page: "100",
-    app_id: "6201018",
-  });
-  const path = `commits/${context.head_sha}/check-runs?${query}`;
-  let data;
-  for (let attempt = 1; ; attempt++) {
-    try {
-      data = await readPublicChecks(path);
-      break;
-    } catch (error) {
-      if (
-        !(error instanceof RetryablePublicReadError) ||
-        error.wait > 30_000 ||
-        attempt >= attempts
-      )
-        throw error;
-      await delay(Math.max(error.wait, 1000 * attempt));
-    }
-  }
-  ensure(
-    Array.isArray(data?.check_runs) &&
-      data.total_count === data.check_runs.length &&
-      data.total_count <= 1,
-    "Ambiguous or partial CI receipt history",
-  );
-  return data.check_runs[0] ?? null;
-}
-
-export function compactValid(data, count, { terminal = true } = {}) {
-  ensure(
-    ["passed", "failed", "hosted", "blocked"].includes(data.status) &&
-      Array.isArray(data.results),
-    "Invalid CI result status",
-  );
-  if (["hosted", "blocked"].includes(data.status)) {
-    ensure(
-      data.results.length === 0 && !terminal,
-      "Missing authoritative cases",
-    );
-    return;
-  }
-  ensure(
-    data.results.length === count &&
-      count > 0 &&
-      data.results.every(
-        (r) =>
-          Array.isArray(r) &&
-          r.length === 2 &&
-          ["P", "S", "R", "F"].includes(r[0]) &&
-          Number.isInteger(r[1]) &&
-          r[1] >= 0 &&
-          r[1] <= 86_400_000,
-      ) &&
-      (data.status === "failed") === data.results.some((r) => r[0] === "F"),
-    "Incomplete or inconsistent compact results",
-  );
-}
-
-export function slotReceipt(check, plan, project, shard, manifest) {
-  const body = publicReceipt(check, plan.binding, `${project}-${shard.index}`);
-  ensure(
-    body.offer === plan.offer &&
-      Number.isSafeInteger(body.offer) &&
-      body.manifest === manifest &&
-      body.inventory === orderedDigest(shard.inventory),
-    "Wrong offer, manifest or ordered inventory",
-  );
-  compactValid(body, shard.inventory.length, { terminal: false });
-  return body;
-}
-
-// A second receipt can appear after routing. Recheck uniqueness and ID.
-export async function currentSlot(plan, project, shard, manifest, recorded) {
-  const current = await findReceipt(
-    plan.binding,
-    `${project}-${shard.index}`,
-    LIVE_READ_ATTEMPTS,
-  );
-  return verifySlot(current, plan, project, shard, manifest, recorded);
-}
-
-function verifySlot(current, plan, project, shard, manifest, recorded) {
-  ensure(
-    current &&
-      current.id === recorded?.id &&
-      current.output?.summary === recorded.output?.summary,
-    "Routing receipt changed",
-  );
-  return {
-    check: current,
-    body: slotReceipt(current, plan, project, shard, manifest),
-  };
-}
-
-export function offerBounds(body) {
-  const range = (value, low, high, exact = false) => {
-    ensure(
-      value !== null &&
-        typeof value === "object" &&
-        !Array.isArray(value) &&
-        (!exact || same(Object.keys(value).sort(), ["max", "min"])) &&
-        Number.isInteger(value.min) &&
-        Number.isInteger(value.max) &&
-        low <= value.min &&
-        value.min <= value.max &&
-        value.max <= high,
-      "Invalid shard bounds",
-    );
-    return { min: value.min, max: value.max };
-  };
-  if (Object.hasOwn(body, "desktop") || Object.hasOwn(body, "mobile")) {
-    return {
-      ...range(body, 2, 16),
-      desktop: range(body.desktop, 1, MAX_SHARDS, true),
-      mobile: range(body.mobile, 1, MAX_SHARDS, true),
-    };
-  }
-  const legacy = range(body, 1, 40);
-  return { min: 2, max: 16, desktop: legacy, mobile: legacy };
-}
-
-export function fitsOffer(plan, bounds) {
-  const counts = PROJECTS.map((p) => plan.projects[p].shards.length);
-  const total = counts.reduce((a, b) => a + b, 0);
-  return (
-    total >= bounds.min &&
-    total <= bounds.max &&
-    PROJECTS.every(
-      (p, i) => counts[i] >= bounds[p].min && counts[i] <= bounds[p].max,
-    )
-  );
-}
-
-export async function acceptOffer(
-  plan,
-  reader = findReceipt,
-  fork = false,
-  replan,
-) {
-  if (
-    fork ||
-    !["push", "pull_request"].includes(plan.binding.event) ||
-    plan.binding.base_sha === NO_BASE_SHA
-  )
-    return null;
-  let check, bounds;
-  try {
-    check = await reader(plan.binding, "offer");
-    const offer = publicReceipt(check, plan.binding, "offer");
-    bounds = offerBounds(offer);
-  } catch {
-    return null; // one poll, no wait, no token; all failures keep hosted execution
-  }
-  // Once accepted, planning failures must block.
-  if (!fitsOffer(plan, bounds)) {
-    ensure(
-      typeof replan === "function",
-      "Accepted offer requires native replanning",
-    );
-    const projects = await replan(bounds);
-    const candidate = { ...plan, projects };
-    validatePlan(candidate, plan.binding);
-    ensure(
-      fitsOffer(candidate, bounds),
-      "Accepted offer has no feasible native partition",
-    );
-    plan.projects = projects;
-  }
-  return check.id;
-}
-
-export async function waitForSlot(
-  plan,
-  project,
-  shard,
-  manifest,
-  {
-    reader = findReceipt,
-    now = Date.now,
-    pause = (ms) => new Promise((done) => setTimeout(done, ms)),
-    limit = 480_000,
-  } = {},
-) {
-  if (plan.offer === null) return { source: "hosted", check: null };
-  const until = now() + limit;
-  do {
-    let interval = 30_000;
-    try {
-      const check = await reader(plan.binding, `${project}-${shard.index}`);
-      if (check) {
-        const body = slotReceipt(check, plan, project, shard, manifest);
-        const source =
-          body.status === "hosted"
-            ? "hosted"
-            : body.status === "blocked"
-              ? "blocked"
-              : "gmk";
-        return { source, check };
-      }
-    } catch (error) {
-      // A pending singleton may appear later. Invalid evidence is terminal.
-      if (!(error instanceof RetryablePublicReadError)) throw error;
-      const remaining = until - now();
-      if (error.wait >= remaining) throw error;
-      interval =
-        remaining > interval
-          ? Math.max(interval, error.wait)
-          : Math.max(1000, error.wait);
-      if (interval >= until - now()) throw error;
-    }
-    if (now() >= until) break;
-    await pause(Math.min(interval, until - now()));
-  } while (now() < until);
-  return { source: "blocked", check: null };
 }
 
 // A location/title identity is stable across --list, shard JSON and merged blobs.
@@ -597,12 +228,14 @@ export function compactResults(report, expected, root = process.cwd()) {
     const row = byKey.get(key);
     return [row.disposition, Math.ceil(row.duration_ms)];
   });
-  const data = {
+  ensure(
+    results.every(([, ms]) => Number.isInteger(ms) && ms <= 86_400_000),
+    "Unbounded test duration",
+  );
+  return {
     results,
     status: results.some((r) => r[0] === "F") ? "failed" : "passed",
   };
-  compactValid(data, expected.length);
-  return data;
 }
 const keys = (report, completed = false, allowEmpty = false) =>
   inventory(report, process.cwd(), completed, allowEmpty).map((r) => r.key);
@@ -705,69 +338,6 @@ async function nativePartition(full, project, durations, list, total) {
   return projectPlan(full, shards, durations);
 }
 
-export async function replanOffer(plan, bounds, durations, list) {
-  const pairs = [];
-  for (let desktop = 1; desktop <= MAX_SHARDS; desktop++) {
-    for (let mobile = 1; mobile <= MAX_SHARDS; mobile++) {
-      const total = desktop + mobile;
-      if (
-        desktop >= bounds.desktop.min &&
-        desktop <= bounds.desktop.max &&
-        mobile >= bounds.mobile.min &&
-        mobile <= bounds.mobile.max &&
-        total >= bounds.min &&
-        total <= bounds.max
-      )
-        pairs.push([desktop, mobile]);
-    }
-  }
-  ensure(pairs.length > 0, "Accepted offer has impossible slot bounds");
-  const options = {};
-  for (const [position, project] of PROJECTS.entries()) {
-    options[project] = new Map();
-    const current = plan.projects[project];
-    for (const total of new Set(pairs.map((pair) => pair[position]))) {
-      options[project].set(
-        total,
-        total === current.shards.length
-          ? projectPlan(current.inventory, current.shards, durations)
-          : await nativePartition(
-              current.inventory,
-              project,
-              durations,
-              list,
-              total,
-            ),
-      );
-    }
-  }
-  let best, score;
-  for (const [desktop, mobile] of pairs) {
-    const projects = {
-      desktop: options.desktop.get(desktop),
-      mobile: options.mobile.get(mobile),
-    };
-    if (!projects.desktop || !projects.mobile) continue;
-    const candidate = [
-      Math.max(...PROJECTS.map((p) => projects[p].estimated_max_ms)),
-      desktop + mobile,
-      desktop,
-    ];
-    if (
-      !score ||
-      candidate.some(
-        (n, i) =>
-          n < score[i] && candidate.slice(0, i).every((v, j) => v === score[j]),
-      )
-    ) {
-      best = projects;
-      score = candidate;
-    }
-  }
-  ensure(best, "Accepted offer has no complete nonempty native partition");
-  return best;
-}
-
 export async function planProject(full, project, durations, list) {
   // Only native inventories know the actual serial groups.
   const work = estimate(full, durations);
@@ -836,9 +406,8 @@ export function validatePlan(plan, context) {
   ensure(
     plan?.version === 1 &&
       same(plan.binding, context) &&
-      same(Object.keys(plan.projects), PROJECTS) &&
-      (plan.offer === null ||
-        (Number.isSafeInteger(plan.offer) && plan.offer > 0)),
+      same(Object.keys(plan).sort(), ["binding", "projects", "version"]) &&
+      same(Object.keys(plan.projects), PROJECTS),
     "Stale or foreign shard plan",
   );
   for (const project of PROJECTS) {
@@ -878,11 +447,16 @@ async function plan(directory, context) {
           listed(directory, p, i, n),
         );
   }
-  const result = { version: 1, binding: context, projects, offer: null };
+  const result = { version: 1, binding: context, projects };
   validatePlan(result, context);
-  await save(`${directory}/plan.json`, result);
+  const path = `${directory}/plan.json`;
+  await save(path, result);
   const include = matrixFor(result);
-  await writeOutputs(result);
+  await writeFile(
+    process.env.GITHUB_OUTPUT,
+    `matrix=${JSON.stringify({ include })}\nplan_sha256=${digest(result)}\nmanifest=${await fileDigest(path)}\n`,
+    { flag: "a" },
+  );
   console.log(
     JSON.stringify({
       phase: "inventory",
@@ -910,68 +484,21 @@ export function matrixFor(plan) {
     .map(({ project, index, total }) => ({ project, index, total }));
 }
 
-async function writeOutputs(plan) {
-  await writeFile(
-    process.env.GITHUB_OUTPUT,
-    `matrix=${JSON.stringify({ include: matrixFor(plan) })}\nexecutor=hosted\nplan_sha256=${digest(plan)}\n`,
-    { flag: "a" },
-  );
+async function readPlan(context) {
+  const raw = await readFile(".ci-plan/plan.json");
+  const manifest = createHash("sha256").update(raw).digest("hex");
+  ensure(manifest === process.env.PLAN_MANIFEST, "Wrong raw plan manifest");
+  const plan = JSON.parse(raw);
+  validatePlan(plan, context);
+  return { plan, manifest };
 }
 
 async function executeShard(directory, project, index, context) {
-  const plan = await json(".ci-plan/plan.json");
-  validatePlan(plan, context);
+  const { plan, manifest } = await readPlan(context);
   ensure(PROJECTS.includes(project), "Unexpected project");
   const shard = plan.projects[project].shards[index - 1];
   ensure(shard?.index === index, "Unknown shard slot");
   await mkdir(directory, { recursive: false });
-  const manifest = await fileDigest(".ci-plan/plan.json");
-  const route = await json(".ci-route.json").catch(() => null);
-  let local = null;
-  let authorityId = null;
-  if (plan.offer !== null) {
-    ensure(
-      route && route.source !== "blocked" && route.check,
-      "Accepted local offer has no authoritative routing receipt",
-    );
-    const live = await currentSlot(plan, project, shard, manifest, route.check);
-    authorityId = live.check.id;
-    if (live.body.status !== "hosted") {
-      ensure(
-        ["passed", "failed"].includes(live.body.status),
-        "Local slot blocked",
-      );
-      local = live;
-    }
-  }
-  if (local) {
-    await save(`${directory}/authority.json`, local);
-    await save(`${directory}/result.json`, {
-      manifest,
-      inventory: orderedDigest(shard.inventory),
-      results: local.body.results,
-      status: local.body.status,
-    });
-    await save(`${directory}/receipt.json`, {
-      version: 1,
-      source: "gmk",
-      binding: context,
-      project,
-      index,
-      total: shard.total,
-      plan_sha256: digest(plan),
-      manifest,
-      inventory_sha256: orderedDigest(shard.inventory),
-      exit_code: local.body.status === "failed" ? 1 : 0,
-      wall_ms: null,
-      authority_sha256: await fileDigest(`${directory}/authority.json`),
-    });
-    ensure(
-      local.body.status === "passed",
-      "Genuine GMK failure retained; no hosted replay",
-    );
-    return;
-  }
   ensure(
     same(await listed(directory, project, index, shard.total), shard.inventory),
     "Execution inventory changed after planning",
@@ -1007,17 +534,14 @@ async function executeShard(directory, project, index, context) {
   );
   const receipt = {
     version: 1,
-    source: "hosted",
     binding: context,
     project,
     index,
     total: shard.total,
     plan_sha256: digest(plan),
-    manifest,
     inventory_sha256: orderedDigest(shard.inventory),
     exit_code: exitCode,
     wall_ms: Date.now() - started,
-    authority_id: authorityId,
     blob_sha256: await fileDigest(`${directory}/blob.zip`),
     report_sha256: await fileDigest(`${directory}/report.json`),
   };
@@ -1058,18 +582,10 @@ export function validateReceipt(
       receipt.exit_code >= 0 &&
       receipt.exit_code <= 255 &&
       (allowFailure || receipt.exit_code === 0) &&
-      (receipt.source === "gmk"
-        ? receipt.wall_ms === null &&
-          /^[a-f0-9]{64}$/.test(receipt.authority_sha256)
-        : receipt.source === "hosted" &&
-          (plan.offer === null
-            ? receipt.authority_id === null
-            : Number.isSafeInteger(receipt.authority_id) &&
-              receipt.authority_id > 0) &&
-          Number.isFinite(receipt.wall_ms) &&
-          receipt.wall_ms > 0 &&
-          /^[a-f0-9]{64}$/.test(receipt.blob_sha256) &&
-          /^[a-f0-9]{64}$/.test(receipt.report_sha256)),
+      Number.isFinite(receipt.wall_ms) &&
+      receipt.wall_ms > 0 &&
+      /^[a-f0-9]{64}$/.test(receipt.blob_sha256) &&
+      /^[a-f0-9]{64}$/.test(receipt.report_sha256),
     "Invalid, stale or failed shard receipt",
   );
 }
@@ -1077,8 +593,7 @@ export function validateReceipt(
 async function aggregate(directory, project, context) {
   const started = Date.now();
   ensure(PROJECTS.includes(project), "Unexpected project");
-  const plan = await json(".ci-plan/plan.json");
-  validatePlan(plan, context);
+  const { plan, manifest } = await readPlan(context);
   const expected = plan.projects[project];
   const names = (await readdir(directory)).sort();
   const prefix = `browser-shard-${context.run_id}-${context.attempt}-${project}-`;
@@ -1089,91 +604,30 @@ async function aggregate(directory, project, context) {
   const blobs = ".ci-merge-blobs";
   await mkdir(blobs, { recursive: false });
   const elapsed = [];
-  let localSlots = 0;
-  const manifest = await fileDigest(".ci-plan/plan.json");
-  const hostedInventory = [];
   const results = new Map();
   let failed = false;
-  // Share one retry window across the eight independent GETs.
-  const authorities =
-    plan.offer === null
-      ? []
-      : await Promise.all(
-          expected.shards.map((shard) =>
-            findReceipt(
-              context,
-              `${project}-${shard.index}`,
-              LIVE_READ_ATTEMPTS,
-            ),
-          ),
-        );
   for (const shard of expected.shards) {
-    const check = authorities[shard.index - 1];
     const path = `${directory}/${prefix}${shard.index}`;
     const receipt = await json(`${path}/receipt.json`);
     validateReceipt(receipt, plan, project, shard, true);
-    ensure(receipt.manifest === manifest, "Wrong raw plan manifest");
-    let compact;
-    if (receipt.source === "gmk") {
-      localSlots++;
-      ensure(
-        plan.offer !== null &&
-          receipt.authority_sha256 ===
-            (await fileDigest(`${path}/authority.json`)),
-        "Invalid local authority bytes",
-      );
-      const authority = await json(`${path}/authority.json`);
-      compact = verifySlot(
-        check,
-        plan,
-        project,
-        shard,
-        manifest,
-        authority.check,
-      ).body;
-      compactValid(compact, shard.inventory.length);
-      ensure(
-        same(canonical(authority.body), canonical(compact)),
-        "Local evidence mismatch",
-      );
-    } else {
-      if (plan.offer !== null) {
-        ensure(
-          check?.id === receipt.authority_id &&
-            slotReceipt(check, plan, project, shard, manifest).status ===
-              "hosted",
-          "Missing live authorization for hosted slot",
-        );
-      }
-      elapsed.push(receipt.wall_ms);
-      ensure(
-        receipt.blob_sha256 === (await fileDigest(`${path}/blob.zip`)) &&
-          receipt.report_sha256 === (await fileDigest(`${path}/report.json`)) &&
-          same(keys(await json(`${path}/report.json`)), shard.inventory),
-        "Shard artifact bytes or outcomes do not match receipt",
-      );
-      compact = compactResults(
-        await json(`${path}/report.json`),
-        shard.inventory,
-      );
-      hostedInventory.push(...shard.inventory);
-      await copyFile(`${path}/blob.zip`, `${blobs}/report-${shard.index}.zip`);
-    }
+    ensure(
+      receipt.blob_sha256 === (await fileDigest(`${path}/blob.zip`)) &&
+        receipt.report_sha256 === (await fileDigest(`${path}/report.json`)),
+      "Shard artifact bytes do not match receipt",
+    );
+    const compact = compactResults(
+      await json(`${path}/report.json`),
+      shard.inventory,
+    );
     ensure(
       (receipt.exit_code === 0) === (compact.status === "passed"),
       "Process and authoritative case dispositions disagree",
     );
-    const saved = await json(`${path}/result.json`);
-    ensure(
-      saved.manifest === manifest &&
-        saved.inventory === orderedDigest(shard.inventory) &&
-        same(saved.results, compact.results) &&
-        saved.status === compact.status,
-      "Slot result does not match authoritative evidence",
-    );
+    elapsed.push(receipt.wall_ms);
+    await copyFile(`${path}/blob.zip`, `${blobs}/report-${shard.index}.zip`);
     shard.inventory.forEach((key, i) =>
       results.set(key, {
-        source: receipt.source,
+        source: "hosted",
         result: compact.results[i],
         slot: shard.index,
       }),
@@ -1181,62 +635,44 @@ async function aggregate(directory, project, context) {
     failed ||= compact.status === "failed";
   }
   const merged = resolve(".ci-merged.json");
-  if (hostedInventory.length) {
-    const code = await command(
-      "npx",
-      [
-        "--no-install",
-        "playwright",
-        "merge-reports",
-        "--reporter=json,html",
-        blobs,
-      ],
-      {
-        env: {
-          ...process.env,
-          PLAYWRIGHT_JSON_OUTPUT_FILE: merged,
-          PLAYWRIGHT_HTML_OUTPUT_DIR: ".ci-browser-html",
-          PLAYWRIGHT_HTML_OPEN: "never",
-        },
+  const code = await command(
+    "npx",
+    [
+      "--no-install",
+      "playwright",
+      "merge-reports",
+      "--reporter=json,html",
+      blobs,
+    ],
+    {
+      env: {
+        ...process.env,
+        PLAYWRIGHT_JSON_OUTPUT_FILE: merged,
+        PLAYWRIGHT_HTML_OUTPUT_DIR: ".ci-browser-html",
+        PLAYWRIGHT_HTML_OPEN: "never",
       },
-    );
-    ensure(code === 0 || code === 1, "Playwright blob merge failed");
-    const report = await json(merged);
-    hostedInventory.sort();
-    ensure(
-      same(keys(report), hostedInventory),
-      "Merged report is incomplete or duplicated",
-    );
-    const mergedCompact = compactResults(report, hostedInventory);
-    ensure(
-      code === 0 || mergedCompact.status === "failed",
-      "Merge process failed without hosted failure evidence",
-    );
-    hostedInventory.forEach((key, i) =>
-      ensure(
-        same(results.get(key).result, mergedCompact.results[i]),
-        "Merged hosted disposition changed",
-      ),
-    );
-  }
-  ensure(
-    results.size === expected.inventory.length &&
-      expected.inventory.every((key) => results.has(key)),
-    "Incomplete combined authority",
+    },
   );
-  // One authoritative combined report, without fabricating local Playwright blobs.
+  ensure(code === 0 || code === 1, "Playwright blob merge failed");
+  const mergedCompact = compactResults(await json(merged), expected.inventory);
+  ensure(
+    code === 0 || mergedCompact.status === "failed",
+    "Merge process failed without test failure evidence",
+  );
+  expected.inventory.forEach((key, i) =>
+    ensure(
+      same(results.get(key).result, mergedCompact.results[i]),
+      "Merged disposition changed",
+    ),
+  );
+  const maxFixtureMs = Math.max(...elapsed);
   await save(".ci-authoritative.json", {
     version: 1,
     binding: context,
     manifest,
-    offer: plan.offer,
     project,
     status: failed ? "failed" : "passed",
-    timing: {
-      hosted_max_fixture_ms: elapsed.length ? Math.max(...elapsed) : null,
-      local_fixture_ms: null,
-      local_slots: localSlots,
-    },
+    timing: { hosted_max_fixture_ms: maxFixtureMs },
     cases: expected.inventory.map((identity) => ({
       identity,
       ...results.get(identity),
@@ -1257,9 +693,9 @@ async function aggregate(directory, project, context) {
   const summary = [
     `### Browser (${project})`,
     `${expected.inventory.length} tests inventoried across ${expected.shards.length} native shards.`,
-    `Complete disjoint hosted/local authority verified; status: ${failed ? "failed" : "passed"}.`,
+    `Complete disjoint native shard coverage verified; status: ${failed ? "failed" : "passed"}.`,
     `Estimated slowest shard: ${Math.ceil(expected.estimated_max_ms / 1000)}s; unknown timings: ${expected.unknown_tests}.`,
-    `Measured slowest hosted fixture/test process: ${elapsed.length ? `${Math.ceil(Math.max(...elapsed) / 1000)}s` : "unknown (no hosted process)"}; local fixture elapsed: ${localSlots ? `unknown (${localSlots} slots)` : "not applicable"}; aggregate verification: ${Date.now() - started}ms.`,
+    `Measured slowest hosted fixture/test process: ${Math.ceil(maxFixtureMs / 1000)}s; aggregate verification: ${Date.now() - started}ms.`,
   ].join("\n");
   if (process.env.GITHUB_STEP_SUMMARY) {
     await writeFile(process.env.GITHUB_STEP_SUMMARY, `${summary}\n`, {
@@ -1277,16 +713,14 @@ async function aggregate(directory, project, context) {
 export async function main(args = process.argv.slice(2)) {
   const [mode, directory, project, rawIndex] = args;
   ensure(
-    ["plan", "offer", "wait", "run", "aggregate"].includes(mode),
+    ["plan", "run", "aggregate"].includes(mode),
     "Unknown shard operation",
   );
-  // Workflow-owned fixed directories only; never accept a GMK/local path.
+  // Only use workflow-owned artifact directories.
   ensure(
     directory ===
       {
         plan: ".ci-plan",
-        offer: ".ci-plan",
-        wait: ".ci-shard",
         run: ".ci-shard",
         aggregate: ".ci-artifacts",
       }[mode],
@@ -1304,7 +738,7 @@ export async function main(args = process.argv.slice(2)) {
   if (env.GITHUB_EVENT_NAME === "workflow_dispatch" && !env.BASE_SHA) {
     env.BASE_SHA = env.GITHUB_SHA || sha;
   } else if (env.GITHUB_EVENT_NAME === "push" && env.BASE_SHA === NO_BASE_SHA) {
-    // No parent: retain the hosted-only sentinel.
+    // No parent: retain the all-zero base sentinel.
     try {
       env.BASE_SHA = execFileSync(
         "git",
@@ -1317,54 +751,8 @@ export async function main(args = process.argv.slice(2)) {
   }
   const context = binding(env, sha);
   if (mode === "plan") return plan(directory, context);
-  if (mode === "offer") {
-    const plan = await json(`${directory}/plan.json`);
-    validatePlan(plan, context);
-    ensure(plan.offer === null, "Plan already accepted an offer");
-    plan.offer = await acceptOffer(
-      plan,
-      findReceipt,
-      env.IS_FORK === "true",
-      async (bounds) =>
-        replanOffer(
-          plan,
-          bounds,
-          durationData(await json(".github/playwright-durations.json")),
-          (p, i, n) => listed(directory, p, i, n),
-        ),
-    );
-    await save(`${directory}/plan.json`, plan);
-    await writeOutputs(plan);
-    return;
-  }
   if (mode === "aggregate") return aggregate(directory, project, context);
   ensure(/^[1-9]\d*$/.test(rawIndex ?? ""), "Invalid native shard index");
-  if (mode === "wait") {
-    const plan = await json(".ci-plan/plan.json");
-    validatePlan(plan, context);
-    ensure(PROJECTS.includes(project), "Unexpected project");
-    const shard = plan.projects[project].shards[Number(rawIndex) - 1];
-    ensure(shard, "Unknown wait slot");
-    const route = await waitForSlot(
-      plan,
-      project,
-      shard,
-      await fileDigest(".ci-plan/plan.json"),
-    );
-    await save(".ci-route.json", route);
-    if (route.source === "blocked") {
-      console.error(
-        "GMK slot blocked or receipt unavailable; no browser was started.",
-      );
-      throw new Error("No authoritative routing decision");
-    }
-    await writeFile(
-      process.env.GITHUB_OUTPUT,
-      `hosted=${route.source === "hosted"}\n`,
-      { flag: "a" },
-    );
-    return;
-  }
   return executeShard(directory, project, Number(rawIndex), context);
 }
 

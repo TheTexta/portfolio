@@ -134,17 +134,12 @@ results from different attempts cannot be combined. The comparison selector
 fixture exists only in the disposable browser-test copy; the public article
 uses the colour animation.
 
-GitHub-hosted execution is the default when the plan has no authenticated GMK
-offer. Eligible owner revisions may use disposable offline Linux VMs. Once an
-offer is accepted, the aggregate verifies the routing decision for each slot,
-including hosted overflow. Missing, changed or conflicting decisions block
-execution or aggregation. Transient API failures can retry the receipt read
-before execution or aggregation. Slot polling honors provider cooldowns within
-its eight-minute deadline. Each slot uploads a compact result for settlement.
-An earlier unexpected attempt cannot count as a clean pass, and a skipped retry
-cannot satisfy a flaky outcome.
-A test failure is final for that assignment. No repository secrets or
-persistent self-hosted runner are needed.
+Every shard runs on GitHub-hosted Actions. Each shard uploads its native reports
+and a compact per-test history of outcomes and durations. The aggregate jobs
+verify each shard against the immutable plan and compare merged Playwright
+outcomes with the shard reports. An earlier unexpected attempt cannot count as
+a clean pass, and a skipped retry cannot satisfy a flaky outcome. A terminal
+test failure fails the shard and its project aggregate.
 
 Run `npx --no-install vitest run --coverage` for V8 coverage of the Vitest
 suite only. Keep running `npm test` separately for the Photo Graph algorithm

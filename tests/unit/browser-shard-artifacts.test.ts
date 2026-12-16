@@ -35,12 +35,10 @@ const currentPlan = {
     desktop: projectPlan("desktop"),
     mobile: projectPlan("mobile"),
   },
-  offer: null,
 };
 const shard = currentPlan.projects.desktop.shards[0];
 const currentReceipt = {
   version: 1,
-  source: "hosted",
   binding: currentBinding,
   project: "desktop",
   index: shard.index,
@@ -49,7 +47,6 @@ const currentReceipt = {
   inventory_sha256: orderedDigest(shard.inventory),
   exit_code: 0,
   wall_ms: 10,
-  authority_id: null,
   blob_sha256: "d".repeat(64),
   report_sha256: "e".repeat(64),
 };
