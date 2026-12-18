@@ -12,12 +12,5 @@
     "portfolioDesign": "2026-12-12",
     "grailedPlus": "2026-11-23"
   },
-  "overrides": [
-    {
-      "page": "portfolio",
-      "sha": "12eaa5ae1c16b66e31df6cd28ae7198b3397da74",
-      "action": "exclude",
-      "reason": "Removing an unused component and marking existing background work did not change homepage content."
-    }
-  ]
+  "overrides": []
 }
