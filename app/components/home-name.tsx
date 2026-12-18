@@ -224,13 +224,13 @@ export default function HomeName() {
     const observer = new ResizeObserver(repaint);
     let disposed = false;
     const entrance = svg.getAnimations({ subtree: true });
-    Promise.allSettled(entrance.map((animation) => animation.finished)).then(
-      () => {
-        if (disposed) return;
-        observer.observe(canvas);
-        observer.observe(svg);
-      },
-    );
+    void Promise.allSettled(
+      entrance.map((animation) => animation.finished),
+    ).then(() => {
+      if (disposed) return;
+      observer.observe(canvas);
+      observer.observe(svg);
+    });
     return () => {
       disposed = true;
       observer.disconnect();

@@ -7,6 +7,7 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
 
 export default defineConfig({
   testDir: "./tests/e2e",
+  forbidOnly: !!process.env.CI,
   outputDir: ".tmp/playwright-results",
   fullyParallel: false,
   workers: 1,

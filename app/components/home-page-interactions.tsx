@@ -48,25 +48,6 @@ export function HomeEditorialRule({ children }: { children: ReactNode }) {
   );
 }
 
-function MobileFavicon() {
-  const imageRef = useRef<HTMLImageElement>(null);
-  const isInView = useInView(imageRef, { once: true, amount: 0.8 });
-  const shouldReduceMotion = useReducedMotion();
-  const imageOpacity = shouldReduceMotion || isInView ? 1 : 0;
-
-  return (
-    <motion.img
-      ref={imageRef}
-      src="favicon.ico"
-      alt=""
-      className="mx-auto justify-center object-center align-middle hue-rotate-180 invert-100 dark:hue-rotate-0 dark:invert-0"
-      initial={{ opacity: shouldReduceMotion ? 1 : 0 }}
-      animate={{ opacity: imageOpacity }}
-      transition={getHomeTransition(shouldReduceMotion)}
-    />
-  );
-}
-
 export function HomeContactLink({
   children,
   href,

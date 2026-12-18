@@ -308,7 +308,7 @@ export function usePhotoGraphImages({
 
   const queueVisibleImages = useCallback(() => {
     if (initialPhaseRef.current !== "ready") return;
-    queueNodes(nodes.filter(isNodeVisible), getNodeTargetWidth);
+    void queueNodes(nodes.filter(isNodeVisible), getNodeTargetWidth);
   }, [getNodeTargetWidth, isNodeVisible, nodes, queueNodes]);
 
   useEffect(() => {
@@ -316,7 +316,7 @@ export function usePhotoGraphImages({
       hovered?.storagePath && nodes.includes(hovered) ? hovered : null;
     hoverRef.current = node;
     if (node && initialPhaseRef.current === "ready") {
-      queueNodes([node], getNodeTargetWidth);
+      void queueNodes([node], getNodeTargetWidth);
     }
   }, [hovered, nodes, queueNodes, getNodeTargetWidth]);
 
