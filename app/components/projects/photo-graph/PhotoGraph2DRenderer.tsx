@@ -301,7 +301,7 @@ export default function PhotoGraph2DRenderer({
       ease: [0.22, 1, 0.36, 1],
     });
     connectionRevealAnimationRef.current = animation;
-    animation.then(() => {
+    void animation.then(() => {
       if (connectionRevealAnimationRef.current !== animation) return;
       releaseConnectionIntroAnchor();
       connectionIntroRunningRef.current = false;

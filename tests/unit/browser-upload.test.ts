@@ -145,6 +145,34 @@ describe("recoverable browser upload", () => {
       expect(f.deps.computeFeatures).toHaveBeenCalledTimes(1);
     },
   );
+  it("recovers from a failed status check without sending the accepted original twice", async () => {
+    const f = fixture();
+    const normal = f.fetcher.getMockImplementation()!;
+    f.fetcher.mockImplementation(async (url, init) =>
+      url.endsWith("/upload-status")
+        ? Response.json({ error: "Storage unavailable" }, { status: 503 })
+        : normal(url, init),
+    );
+    await expect(uploadPhotoGraphFiles([file], f.deps)).rejects.toThrow(
+      "Storage unavailable",
+    );
+    const saved = readPhotoGraphUploadRecovery(f.storage)!;
+    expect(saved.phase).toBe("uploading");
+    expect(f.requests.map(({ url }) => url)).toEqual([
+      "/api/admin/photo-graph/upload-url",
+    ]);
+
+    f.fetcher.mockImplementation(normal);
+    await uploadPhotoGraphFiles([], f.deps);
+    expect(
+      f.fetcher.mock.calls.filter(([, init]) => init.method === "PUT"),
+    ).toHaveLength(1);
+    expect(f.requests.at(-1)).toEqual({
+      url: "/api/admin/photo-graph/upload",
+      body: { uploadId: saved.uploadId, uploads: saved.uploads },
+    });
+    expect(f.storage.getItem(key)).toBeNull();
+  });
   it("rejects changed bytes and changed providers without clearing recovery", async () => {
     const f = fixture();
     f.fetcher

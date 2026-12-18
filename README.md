@@ -141,9 +141,15 @@ outcomes with the shard reports. An earlier unexpected attempt cannot count as
 a clean pass, and a skipped retry cannot satisfy a flaky outcome. A terminal
 test failure fails the shard and its project aggregate.
 
-Run `npx --no-install vitest run --coverage` for V8 coverage of the Vitest
-suite only. Keep running `npm test` separately for the Photo Graph algorithm
-checks. Compare reports only with matching production files and coverage settings.
+Run `npm run lint` for ESLint alone, or `npm run lint:fix` to apply its
+automatic fixes. Warnings fail the check. TypeScript files get type-aware
+promise checks, and JSX gets ARIA validation.
+
+Use `npm run test:unit -- browser-upload` for a focused Vitest run or omit
+the filter for the whole unit suite. `npm run test:coverage` prints V8
+coverage and writes JSON to `coverage/`. `npm test` also runs the Photo
+Graph algorithm checks. Vitest rejects committed `.only` tests, as does
+Playwright in CI.
 
 `check` validates tracked paths, ESLint, TypeScript and Prettier. Unit/algorithm
 tests use local fixtures, not production services. For a local production server,
