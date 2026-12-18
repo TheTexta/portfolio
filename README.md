@@ -97,6 +97,10 @@ access list when it uses legacy or shadow mode.
 
 ## Checks
 
+Each push to `main` also runs lint and unit tests on the repository’s MSI
+runner. Required checks stay on GitHub-hosted runners. Review fork workflow
+changes before approving a run, especially changes to `runs-on`.
+
 ```bash
 npm run doctor
 npm run check
