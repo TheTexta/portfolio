@@ -47,7 +47,10 @@ Both are server-only. See [operations setup](docs/photo-graph-admin.md#owner-ope
 for the database prerequisites, grant semantics and rollback.
 
 The same workspace also has [Fleet media and Write-up media](docs/shared-media.md).
-Fleet media uses a separate explicit owner allowlist. Write-up media uses
+Fleet media uses a separate explicit owner allowlist. It counts managed and
+legacy assets once per site. R2 totals require server-only
+`DEXTERY_MEDIA_CF_ACCOUNT_ID` and `DEXTERY_MEDIA_ANALYTICS_TOKEN`
+(Cloudflare Account Analytics Read). Write-up media uses
 Portfolio editor access, independent project credentials and an opt-in flag.
 
 Open **Account** for appearance, site and sign-out controls. In Photo Graph,

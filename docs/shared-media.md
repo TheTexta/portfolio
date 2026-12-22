@@ -15,15 +15,35 @@ editor token. Upload and publication use the same project credential and
 never read the owner token map. The shared media contract is maintained in
 `dextery-infrastructure/docs/media-api.md`.
 
-Fleet media shows managed-asset totals, published references, tracked bytes and
-processing job counts. When the media service does not supply an authoritative
+Fleet media counts managed assets and records from the imported legacy
+inventory. Records with the same site, media kind and native ID count once.
+The legacy inventory is a snapshot. Matching uses bounded server-side lists
+(up to 1,000 rows per catalogue when both have records). Incomplete matches
+leave the combined count unavailable. Published references, original and
+generated sizes, and processing status describe managed media only.
+When the media service does not supply an authoritative
 usage report, the dashboard can count a bounded complete managed catalogue but
-shows storage and job measurements as unavailable. Declared source sizes are
+shows managed storage and job measurements as unavailable. Declared source sizes are
 not R2 inventory. Select a site to browse its managed assets. A signed
 preview can expire; use **Reload preview** to request a new one. **Legacy
 inventory** is a separate read-only list for the selected site. A missing
 inventory is reported as unavailable; it does not block managed media or count
 as an empty catalogue. Legacy entries have no preview or retry actions.
+
+**R2 storage** uses Cloudflare Analytics independently of catalogue sizes.
+Set `DEXTERY_MEDIA_CF_ACCOUNT_ID` and `DEXTERY_MEDIA_ANALYTICS_TOKEN` as
+sensitive server-only settings in production. Scope the token to Account
+Analytics Read on the one hosting account. The owner-only storage route
+queries the dedicated media buckets listed in `lib/server/media-storage.ts`
+for configured sites. Keep that list current when bucket assignments change.
+It returns only site totals and timestamps. No R2 object permissions are required.
+
+**Refresh usage** reads the latest payload size per bucket, including staging,
+private and public files. Cloudflare readings can lag; the dashboard shows
+the oldest contributing sample. Missing readings within the last two hours
+make that site's storage unavailable. The fleet total requires all six sites.
+Storage can include files outside the catalogues and multiple copies or
+renditions of one asset. It does not measure billing or backup coverage.
 
 In Write-up media, choose the original file to upload. To recover a paused or
 interrupted transfer, choose **Resume this upload** on its `uploading` row and

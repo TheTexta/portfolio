@@ -22,6 +22,7 @@ import {
 import { POST as setPublication } from "@/app/api/admin/write-up-media/route";
 import { GET as play } from "@/app/api/write-up-media/[reference]/route";
 import { isMediaOwner } from "@/lib/server/media-auth";
+import { GET as storage } from "@/app/api/admin/media-owner/storage/route";
 import {
   publishedWriteUpVideo,
   writeUpVideos,
@@ -247,10 +248,194 @@ describe("legacy inventory", () => {
   });
 });
 
+describe("owner storage", () => {
+  const sample = (bucketName: string, payloadSize: number, age = 1000) => ({
+    dimensions: {
+      bucketName,
+      datetime: new Date(Date.now() - age).toISOString(),
+    },
+    max: { payloadSize },
+  });
+  function result(rows: unknown[], errors?: unknown[]) {
+    return Response.json({
+      errors,
+      data: { viewer: { accounts: [{ r2StorageAdaptiveGroups: rows }] } },
+    });
+  }
+  beforeEach(() => {
+    vi.stubEnv("DEXTERY_MEDIA_CF_ACCOUNT_ID", "a".repeat(32));
+    vi.stubEnv("DEXTERY_MEDIA_ANALYTICS_TOKEN", "test-analytics");
+  });
+  it("denies non-owners before contacting Cloudflare", async () => {
+    mocks.user.mockResolvedValue({
+      data: { user: { id: operator } },
+      error: null,
+    });
+    expect((await storage()).status).toBe(403);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+  it("sums each configured bucket once and keeps incomplete projects unavailable", async () => {
+    upstream.mockResolvedValue(
+      result([
+        sample("dextery-photo-graph", 125),
+        sample("dextery-photo-graph-staging", 12),
+        sample("dextery-media-portfolio", 0),
+        sample("mybrainisagoldmine", 55),
+        sample("dextery-photo-graph", 500, 60000),
+        sample("unrelated", 1000),
+      ]),
+    );
+    const response = await storage();
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(await response.json()).toEqual({
+      portfolio: { bytes: 137, asOf: expect.any(String) },
+    });
+    const [url, init] = upstream.mock.calls[0];
+    expect(url).toBe("https://api.cloudflare.com/client/v4/graphql");
+    expect(new Headers(init?.headers).get("Authorization")).toBe(
+      "Bearer test-analytics",
+    );
+    expect(init?.redirect).toBe("error");
+    expect(JSON.parse(String(init?.body)).variables.names).toHaveLength(5);
+  });
+  it("rejects stale or invalid samples, provider errors and absent credentials", async () => {
+    const good = sample("mybrainisagoldmine", 10);
+    const recent = sample("dextery-media-mybrain", 0);
+    upstream
+      .mockResolvedValueOnce(
+        result([good, sample("dextery-media-mybrain", 1, 7200001)]),
+      )
+      .mockResolvedValueOnce(
+        result([good, sample("dextery-media-mybrain", -1), recent]),
+      )
+      .mockResolvedValueOnce(result([good, recent], [{ message: "private" }]));
+    for (let i = 0; i < 3; i++) {
+      const response = await storage();
+      expect(response.status).toBe(503);
+      expect(await response.text()).not.toContain("private");
+    }
+    vi.stubEnv("DEXTERY_MEDIA_ANALYTICS_TOKEN", "");
+    expect((await storage()).status).toBe(503);
+    expect(upstream).toHaveBeenCalledTimes(3);
+  });
+});
+
 describe("managed usage", () => {
   const path = `${ownerBase}/portfolio/usage`;
   const request = () =>
     ownerGet(new Request(`${origin}${path}`), context("portfolio", "usage"));
+
+  it("reports historical assets even when there are no managed files", async () => {
+    upstream.mockImplementation(async (url) =>
+      Response.json(
+        String(url).endsWith("/usage")
+          ? {
+              assets: 0,
+              references: 0,
+              originalBytes: 0,
+              generatedBytes: 0,
+              jobs: { queued: 0, running: 0, failed: 0 },
+              statuses: {
+                uploading: 0,
+                processing: 0,
+                ready: 0,
+                published: 0,
+                failed: 0,
+              },
+            }
+          : {
+              total: 103,
+              items: Array.from({ length: 100 }, () => ({
+                project: "portfolio",
+                kind: "image",
+              })),
+            },
+      ),
+    );
+    expect(await (await request()).json()).toMatchObject({
+      assets: 0,
+      inventory: { unique: 103, overlap: 0, legacy: 103 },
+    });
+    expect(upstream).toHaveBeenCalledTimes(2);
+  });
+
+  it("matches later pages and declines inconsistent snapshots without dropping usage", async () => {
+    const legacy = Array.from({ length: 100 }, (_, i) => ({
+      native_id: String(i),
+      project: "portfolio",
+      kind: "video",
+    }));
+    let total = 101;
+    upstream.mockImplementation(async (url) => {
+      const { pathname, searchParams } = new URL(String(url));
+      if (pathname === "/usage")
+        return Response.json({
+          assets: 1,
+          references: 1,
+          originalBytes: 128,
+          generatedBytes: 256,
+          jobs: { queued: 0, running: 0, failed: 0 },
+          statuses: {
+            uploading: 0,
+            processing: 0,
+            ready: 0,
+            published: 1,
+            failed: 0,
+          },
+        });
+      if (pathname === "/assets")
+        return Response.json({ items: [asset], total: 1 });
+      return Response.json(
+        searchParams.get("offset") === "100"
+          ? { items: [{ ...legacy[0], native_id: id }], total }
+          : { items: legacy, total: 101 },
+      );
+    });
+    expect(await (await request()).json()).toMatchObject({
+      inventory: { unique: 101, legacy: 101, overlap: 1 },
+    });
+    total = 102;
+    expect(await (await request()).json()).toMatchObject({
+      inventory: null,
+      assets: 1,
+      generatedBytes: 256,
+    });
+  });
+
+  it("counts matching project, kind and native ID once, regardless of filename", async () => {
+    const legacy = [
+      {
+        project: "portfolio",
+        kind: "video",
+        native_id: id,
+        filename: "old.mp4",
+      },
+      { project: "portfolio", kind: "image", native_id: id },
+      {
+        project: "portfolio",
+        kind: "video",
+        native_id: "other",
+        filename: asset.filename,
+      },
+    ];
+    upstream.mockImplementation(async (url) => {
+      const { pathname } = new URL(String(url));
+      if (pathname === "/usage") return new Response(null, { status: 404 });
+      const items = pathname === "/legacy-assets" ? legacy : [asset];
+      return Response.json({ items, total: items.length });
+    });
+    const result = await (await request()).json();
+    expect(result).toMatchObject({
+      assets: 1,
+      inventory: { legacy: 3, overlap: 1, unique: 3 },
+    });
+    expect(JSON.stringify(result)).not.toContain(id);
+    legacy[0].project = "elliot";
+    expect(await (await request()).json()).toMatchObject({
+      assets: 1,
+      inventory: null,
+    });
+  });
 
   it("returns scoped numeric measurements without passing upstream fields through", async () => {
     upstream.mockImplementation(async () =>

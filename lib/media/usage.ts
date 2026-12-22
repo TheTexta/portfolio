@@ -1,6 +1,11 @@
-import type { assetStatuses } from "./projects";
+import type { assetStatuses, MediaProject } from "./projects";
+
+export type StorageReport = Partial<
+  Record<MediaProject, { bytes: number; asOf: string }>
+>;
 
 export type MediaUsage = {
+  inventory: { legacy: number; overlap: number; unique: number } | null;
   assets: number;
   references: number;
   declaredBytes: number | null;

@@ -35,12 +35,16 @@ test("owner switches sites, retries managed media, and reads separate legacy inv
   page,
 }, info) => {
   let retry = false;
+  await page.route("**/api/admin/media-owner/storage", (route) =>
+    route.fulfill({ status: 503 }),
+  );
   await page.route("**/api/admin/media-owner/*/usage", (route) => {
     if (!route.request().url().includes("/portfolio/"))
       return route.fulfill({ status: 503 });
     return route.fulfill({
       json: {
         assets: 1,
+        inventory: { unique: 1, legacy: 0, overlap: 0 },
         references: 0,
         originalBytes: 256,
         generatedBytes: 16,
@@ -98,6 +102,9 @@ test("owner switches sites, retries managed media, and reads separate legacy inv
     page.getByText("Partial totals: 1 of six sites reported"),
   ).toBeVisible();
   await expect(
+    page.getByText("R2 storage · all sites").locator(".."),
+  ).toContainText("Unavailable");
+  await expect(
     page.getByRole("combobox", { name: "Site" }).getByRole("option"),
   ).toHaveCount(6);
   await page
@@ -121,6 +128,99 @@ test("owner switches sites, retries managed media, and reads separate legacy inv
     path: info.outputPath("fleet-media.png"),
     fullPage: true,
   });
+});
+
+test("owner sees unique totals, storage and the legacy-only library", async ({
+  page,
+}, info) => {
+  const legacy: Record<string, number> = {
+    portfolio: 103,
+    anya: 17,
+    arnaud: 165,
+    elliot: 277,
+    bur1alrites: 23,
+    mybrain: 9,
+  };
+  await page.route("**/api/admin/media-owner/*/usage", (route) => {
+    const project = new URL(route.request().url()).pathname.split("/").at(-2)!;
+    const assets = project === "anya" ? 17 : 0;
+    const overlap = assets ? 15 : 0;
+    return route.fulfill({
+      json: {
+        assets,
+        references: assets ? 9 : 0,
+        originalBytes: assets ? 123456789 : 0,
+        generatedBytes: assets ? 98765432 : 0,
+        declaredBytes: null,
+        inventory: {
+          legacy: legacy[project],
+          unique: legacy[project] + assets - overlap,
+          overlap,
+        },
+        statuses: {
+          uploading: 0,
+          processing: 0,
+          ready: assets ? 6 : 0,
+          failed: assets ? 2 : 0,
+          published: assets ? 9 : 0,
+        },
+        jobs: { queued: 0, running: 0, failed: 0 },
+      },
+    });
+  });
+  await page.route("**/api/admin/media-owner/storage", (route) =>
+    route.fulfill({
+      json: Object.fromEntries(
+        Object.keys(legacy).map((project) => [
+          project,
+          { bytes: 1024 ** 3, asOf: "2026-12-22T06:30:00Z" },
+        ]),
+      ),
+    }),
+  );
+  await page.route("**/api/admin/media-owner/*/assets?**", (route) =>
+    route.fulfill({ json: { items: [], total: 0 } }),
+  );
+  await page.goto("/admin/media");
+  await expect(
+    page.getByText("Unique assets", { exact: true }).locator(".."),
+  ).toContainText("596");
+  await expect(
+    page.getByText("R2 storage · all sites").locator(".."),
+  ).toContainText("6 GiB");
+  await expect(page.getByText("103 assets · 1 GiB")).toBeVisible();
+  await expect(page.getByText(/No managed uploads/)).toBeVisible();
+  const anya = page
+    .locator("details")
+    .filter({ has: page.getByText("19 assets · 1 GiB") });
+  await anya.locator("summary").focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    anya.getByText("In both catalogues").locator(".."),
+  ).toContainText("15");
+  await expect(anya).not.toContainText(/NaN|undefined/);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      ),
+    )
+    .toBeLessThanOrEqual(0);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({
+    path: info.outputPath("fleet-totals.png"),
+    fullPage: true,
+  });
+  await page.route("**/api/admin/media-owner/*/usage", (route) =>
+    route.fulfill({ status: 503 }),
+  );
+  await page.getByRole("button", { name: "Refresh usage" }).click();
+  await expect(
+    page.getByText(/Usage is unavailable across the fleet/),
+  ).toBeVisible();
+  await expect(
+    page.getByText("R2 storage · all sites").locator(".."),
+  ).toContainText("6 GiB");
 });
 
 test("editor resumes the same original without requesting a confirmed part", async ({
