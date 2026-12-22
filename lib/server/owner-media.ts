@@ -46,8 +46,9 @@ export function ownerMediaServer(project: MediaProject) {
 
 export async function readOwnerMedia(
   project: MediaProject,
-  path: "/usage" | "/legacy-assets",
+  path: "/usage" | "/legacy-assets" | "/assets",
   query = "",
+  signal = AbortSignal.timeout(10_000),
 ) {
   const credentials = ownerMediaCredentials(project);
   if (!credentials) return null;
@@ -60,7 +61,7 @@ export async function readOwnerMedia(
     },
     cache: "no-store",
     redirect: "error",
-    signal: AbortSignal.timeout(10_000),
+    signal,
   });
   if (!response.ok) return null;
   return (await response.json()) as unknown;
@@ -124,6 +125,7 @@ function usageFromService(value: unknown): MediaUsage | null {
     return null;
   return {
     assets,
+    inventory: null,
     references,
     declaredBytes: null,
     originalBytes,
@@ -142,18 +144,96 @@ function usageFromService(value: unknown): MediaUsage | null {
 export async function ownerMediaUsage(
   project: MediaProject,
 ): Promise<MediaUsage | null> {
-  const server = ownerMediaServer(project);
-  if (!server) return null;
-  const measured = usageFromService(
-    await readOwnerMedia(project, "/usage").catch(() => null),
-  );
-  if (measured) return measured;
+  if (!ownerMediaCredentials(project)) return null;
+  const deadline = AbortSignal.timeout(15_000);
+  const [report, firstPage] = await Promise.all([
+    readOwnerMedia(project, "/usage").catch(() => null),
+    readOwnerMedia(project, "/legacy-assets", "?limit=100").catch(() => null),
+  ]);
+  const measured = usageFromService(report);
+  const legacy = readLegacyInventory(project, firstPage)?.total;
+  if (measured && (legacy === undefined || !legacy || !measured.assets)) {
+    if (legacy !== undefined)
+      measured.inventory = {
+        legacy,
+        overlap: 0,
+        unique: measured.assets + legacy,
+      };
+    return measured;
+  }
+  const listing = await managedListing(project, deadline).catch(() => null);
+  const usage = measured ?? listing?.usage;
+  if (!usage) return null;
+  if (legacy === undefined || !listing || listing.usage.assets !== usage.assets)
+    return usage;
+  const overlap = await countOverlap(
+    project,
+    firstPage,
+    legacy,
+    listing.keys,
+    deadline,
+  ).catch(() => null);
+  if (overlap !== null)
+    usage.inventory = {
+      legacy,
+      overlap,
+      unique: usage.assets + legacy - overlap,
+    };
+  return usage;
+}
 
+// The legacy import is a snapshot. Keep native IDs server-side and reject
+// duplicate keys, incomplete pages and changes in the reported total.
+async function countOverlap(
+  project: MediaProject,
+  page: unknown,
+  total: number,
+  managed: Set<string>,
+  deadline: AbortSignal,
+) {
+  const seen = new Set<string>();
+  let overlap = 0;
+  while (seen.size < total) {
+    if (
+      !record(page) ||
+      page.total !== total ||
+      !Array.isArray(page.items) ||
+      page.items.length !== Math.min(100, total - seen.size)
+    )
+      return null;
+    for (const item of page.items as unknown[]) {
+      if (
+        !record(item) ||
+        item.project !== project ||
+        typeof item.native_id !== "string" ||
+        !item.native_id ||
+        !mediaKinds.some((kind) => item.kind === kind)
+      )
+        return null;
+      const key = `${item.kind}:${item.native_id}`;
+      if (seen.has(key)) return null;
+      seen.add(key);
+      if (managed.has(key)) overlap++;
+    }
+    if (seen.size === total || overlap === managed.size) break;
+    if (seen.size >= 1_000) return null;
+    page = await readOwnerMedia(
+      project,
+      "/legacy-assets",
+      `?limit=100&offset=${seen.size}`,
+      deadline,
+    );
+  }
+  return overlap;
+}
+
+async function managedListing(project: MediaProject, deadline: AbortSignal) {
   // Older media APIs only expose asset records. A complete bounded listing
   // can report catalogue counts, but cannot measure R2 or worker lease state.
   const limit = 100;
   const maxAssets = 1_000;
   const ids = new Set<string>();
+  const keys = new Set<string>();
   const statuses = {
     uploading: 0,
     processing: 0,
@@ -166,14 +246,17 @@ export async function ownerMediaUsage(
   let declaredBytes = 0;
   let references = 0;
   do {
-    const { items, total } = await server.list({ limit, offset });
+    const page = await readOwnerMedia(
+      project,
+      "/assets",
+      `?limit=${limit}&offset=${offset}`,
+      deadline,
+    );
+    if (!record(page)) return null;
+    const { items, total } = page;
+    if (!count(total)) return null;
     expected ??= total;
-    if (
-      !count(total) ||
-      total > maxAssets ||
-      total !== expected ||
-      !Array.isArray(items)
-    )
+    if (total > maxAssets || total !== expected || !Array.isArray(items))
       return null;
     if (
       items.length > limit ||
@@ -181,23 +264,30 @@ export async function ownerMediaUsage(
       offset + items.length > total
     )
       return null;
-    for (const asset of items) {
+    for (const asset of items as unknown[]) {
+      if (!record(asset)) return null;
+      const status = assetStatuses.find((status) => status === asset.status);
       if (
         asset.project !== project ||
+        typeof asset.id !== "string" ||
         !uuid.test(asset.id) ||
+        !mediaKinds.some((kind) => kind === asset.kind) ||
         ids.has(asset.id) ||
         !count(asset.size) ||
-        !Object.hasOwn(statuses, asset.status)
+        !status ||
+        (asset.references !== undefined && !Array.isArray(asset.references))
       )
         return null;
       ids.add(asset.id);
-      statuses[asset.status]++;
+      keys.add(`${asset.kind}:${asset.id}`);
+      statuses[status]++;
       declaredBytes += asset.size;
       references += asset.references?.length ?? 0;
     }
     offset += items.length;
   } while (offset < expected);
-  return {
+  const usage: MediaUsage = {
+    inventory: null,
     assets: expected,
     references,
     declaredBytes,
@@ -206,6 +296,7 @@ export async function ownerMediaUsage(
     statuses,
     jobs: { queued: null, running: null, failed: null },
   };
+  return { usage, keys };
 }
 
 export function readLegacyInventory(

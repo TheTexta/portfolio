@@ -238,6 +238,8 @@ async function runFixture(authPort: number) {
           process.env.PORTFOLIO_TEST_MEDIA === "true" ? adminId : "",
         DEXTERY_MEDIA_ORIGIN: "",
         DEXTERY_MEDIA_OWNER_TOKENS_JSON: "",
+        DEXTERY_MEDIA_CF_ACCOUNT_ID: "",
+        DEXTERY_MEDIA_ANALYTICS_TOKEN: "",
         DEXTERY_MEDIA_TOKEN: "",
       },
       stdio: "inherit",

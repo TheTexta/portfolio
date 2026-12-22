@@ -72,9 +72,11 @@ export function MediaLibrary({
   base,
   refresh,
   assetActions,
+  owner = false,
 }: {
   base: string;
   refresh: number;
+  owner?: boolean;
   assetActions?: (asset: Asset) => ReactNode;
 }) {
   const [kind, setKind] = useState<MediaKind | undefined>();
@@ -175,7 +177,7 @@ export function MediaLibrary({
   return (
     <section className="cms-section" aria-label="Media library">
       <div className="cms-row ops-summary">
-        <h2>Media library</h2>
+        <h2>{owner ? "Managed media" : "Media library"}</h2>
         <Action
           disabled={Boolean(pending)}
           onClick={() => setRevision((value) => value + 1)}
@@ -219,7 +221,9 @@ export function MediaLibrary({
           <p className="cms-note" role="status">
             {data.items.length
               ? `${offset + 1}–${offset + data.items.length} of ${data.total} ${data.total === 1 ? "asset" : "assets"}`
-              : "No media matches these filters."}
+              : owner && !query && !kind && !data.total
+                ? "No managed uploads. Open Legacy inventory below to browse existing records."
+                : "No media matches these filters."}
           </p>
           <ul className="media-inventory">
             {data.items.map((asset) => {
