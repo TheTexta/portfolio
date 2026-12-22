@@ -191,6 +191,25 @@ async function runFixture(authPort: number) {
     join(root, "tests/fixtures/photo-comparison-page.tsx"),
     join(comparisonFixture, "page.tsx"),
   );
+  if (process.env.PORTFOLIO_TEST_MEDIA === "true") {
+    const videoFixture = join(fixture, "app/test-fixtures/shared-media-video");
+    await mkdir(videoFixture, { recursive: true });
+    await writeFile(
+      join(videoFixture, "page.mdx"),
+      '<Video reference="write-up:fixture:demo:v1" caption="Test video." />\n',
+    );
+    const registry = join(fixture, "lib/server/write-up-media.ts");
+    const source = await readFile(registry, "utf8");
+    const fixtureRegistry = source.replace(
+      "readonly Placement[] = [",
+      `readonly Placement[] = [
+        { reference: "write-up:fixture:demo:v1", assetId: "11111111-2222-3333-4444-555555555555", label: "Test demo" },
+      `,
+    );
+    if (fixtureRegistry === source)
+      throw new Error("Missing shared media fixture registry anchor");
+    await writeFile(registry, fixtureRegistry);
+  }
   if (stopping) return;
   child = spawn(
     process.execPath,
@@ -214,6 +233,12 @@ async function runFixture(authPort: number) {
         CMS_ACCESS_MODE: "legacy",
         // UI opt-in fixtures stub the capability and POST; never enable real cleanup.
         CMS_MEDIA_DELETE_ENABLED: "",
+        DEXTERY_MEDIA_ENABLED: process.env.PORTFOLIO_TEST_MEDIA,
+        DEXTERY_MEDIA_OWNER_USER_IDS:
+          process.env.PORTFOLIO_TEST_MEDIA === "true" ? adminId : "",
+        DEXTERY_MEDIA_ORIGIN: "",
+        DEXTERY_MEDIA_OWNER_TOKENS_JSON: "",
+        DEXTERY_MEDIA_TOKEN: "",
       },
       stdio: "inherit",
     },

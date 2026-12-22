@@ -282,3 +282,69 @@
   max-width: 100%;
   overflow-wrap: anywhere;
 }
+
+.dy-admin :is(.media-usage > details, .media-inventory > li) {
+  border-block-end: 1px solid var(--cms-rule);
+  padding-block: 0.75rem;
+}
+.dy-admin :is(.media-usage, .media-inventory) {
+  margin-block: 0.75rem;
+  border-block-start: 1px solid var(--cms-rule);
+}
+.dy-admin .media-usage summary {
+  min-height: 2rem;
+  cursor: pointer;
+}
+.dy-admin .media-usage summary > span {
+  margin-inline-start: 1rem;
+  color: var(--cms-muted);
+  font-size: 0.875rem;
+}
+.dy-admin .media-usage details > .cms-action {
+  margin-top: 0.5rem;
+}
+.dy-admin .media-asset > div:first-child {
+  flex: 1 1 14rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dy-admin .media-asset summary {
+  cursor: pointer;
+}
+.dy-admin :is(.media-preview, .media-editor-actions) {
+  margin-top: 0.5rem;
+  overflow-wrap: anywhere;
+}
+.dy-admin .media-preview {
+  max-width: 40rem;
+}
+.dy-admin .media-editor-actions > .cms-note {
+  margin-block-end: 0.5rem;
+}
+.dy-admin .media-legacy {
+  border-block-start: 1px solid var(--cms-rule);
+  padding-block-start: 0.75rem;
+}
+.dy-admin .media-legacy > summary {
+  width: fit-content;
+  min-height: 2.75rem;
+  padding-block: 0.5rem;
+  cursor: pointer;
+  font-weight: 600;
+}
+.dy-admin .media-legacy .media-inventory {
+  overflow-wrap: anywhere;
+}
+.dy-admin .media-filters {
+  justify-content: flex-start;
+}
+.dy-admin .media-filters label {
+  width: auto;
+}
+.dy-admin .media-filters input[type="search"] {
+  width: min(100%, 20rem);
+}
+.dy-admin .media-editor-actions code {
+  font-variant-ligatures: none;
+  user-select: all;
+}

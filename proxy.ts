@@ -34,5 +34,8 @@ export const config = {
     "/admin/:path*",
     "/api/admin/photo-graph/:path*",
     "/api/admin/operations",
+    "/api/admin/dextery-media/:path*",
+    "/api/admin/media-owner/:path*",
+    "/api/admin/write-up-media",
   ],
 };

@@ -82,7 +82,13 @@ function time(iso: string) {
   });
 }
 
-export default function Operations({ graph }: { graph: boolean }) {
+export default function Operations({
+  graph,
+  fleetMedia,
+}: {
+  graph: boolean;
+  fleetMedia: boolean;
+}) {
   const [section, setSection] = useState<Section>("Operations");
   const [data, setData] = useState<Summary>();
   const [error, setError] = useState("");
@@ -241,6 +247,7 @@ export default function Operations({ graph }: { graph: boolean }) {
       account={
         <>
           {graph && <a href="/admin">Photo Graph</a>}
+          {fleetMedia && <a href="/admin/media">Fleet media</a>}
           <button type="button" disabled={busy} onClick={() => void logout()}>
             Log out
           </button>

@@ -71,6 +71,17 @@ const eslintConfig = defineConfig([
       "react-hooks/immutability": "off",
     },
   },
+  {
+    // The pinned SDK strips the generic progress field before calling its
+    // existing multipart transfer adapter.
+    files: ["lib/dextery-media/dextery-media.ts"],
+    rules: {
+      "@typescript-eslint/no-unused-vars": [
+        "warn",
+        { varsIgnorePattern: "^_progress$" },
+      ],
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

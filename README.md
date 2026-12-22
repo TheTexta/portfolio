@@ -46,6 +46,10 @@ allowlist by default. `CMS_ACCESS_MODE` controls the staged membership check;
 Both are server-only. See [operations setup](docs/photo-graph-admin.md#owner-operations)
 for the database prerequisites, grant semantics and rollback.
 
+The same workspace also has [Fleet media and Write-up media](docs/shared-media.md).
+Fleet media uses a separate explicit owner allowlist. Write-up media uses
+Portfolio editor access, independent project credentials and an opt-in flag.
+
 Open **Account** for appearance, site and sign-out controls. In Photo Graph,
 use **Graph preview** to test settings, **Uploads** to add or recover a batch,
 and **Photos** to search by node ID or path, filter for missing dimensions or

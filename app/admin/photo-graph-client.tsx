@@ -282,8 +282,12 @@ function buildPreviewGraphUrl(
 
 export default function PhotoGraphAdminClient({
   operator = false,
+  fleetMedia = false,
+  writeUpMedia = false,
 }: {
   operator?: boolean;
+  fleetMedia?: boolean;
+  writeUpMedia?: boolean;
 }) {
   const [reviewNode, setReviewNode] = useState<AdminPhotoGraphNode | null>(
     null,
@@ -1081,13 +1085,17 @@ export default function PhotoGraphAdminClient({
         </>
       }
       account={
-        <button
-          type="button"
-          onClick={handleLogout}
-          disabled={isSigningOut || adminBusy}
-        >
-          {isSigningOut ? "Signing out..." : "Log Out"}
-        </button>
+        <>
+          {writeUpMedia && <a href="/admin/write-up-media">Write-up media</a>}
+          {fleetMedia && <a href="/admin/media">Fleet media</a>}
+          <button
+            type="button"
+            onClick={handleLogout}
+            disabled={isSigningOut || adminBusy}
+          >
+            {isSigningOut ? "Signing out..." : "Log Out"}
+          </button>
+        </>
       }
     >
       <main className="cms-body pg-admin">
