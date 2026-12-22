@@ -10,6 +10,7 @@ import {
   WriteUpTitle,
 } from "@/app/components/projects/project-write-up";
 import WriteUpProjectPreview from "@/app/components/projects/project-write-up-preview";
+import { WriteUpVideo } from "@/app/components/projects/write-up-video";
 import {
   WriteUpComparison,
   WriteUpGallery,
@@ -47,6 +48,7 @@ const components = {
   ProjectPreview: WriteUpProjectPreview,
   Gallery: WriteUpGallery,
   Comparison: WriteUpComparison,
+  Video: WriteUpVideo,
 } satisfies MDXComponents;
 
 export function useMDXComponents(): MDXComponents {

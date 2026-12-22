@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 
 import { hasPhotoGraphAccess } from "@/lib/server/admin-auth";
+import { isMediaOwner } from "@/lib/server/media-auth";
 import { isOperator } from "@/lib/server/operator";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -174,6 +175,7 @@ export async function POST(request: Request) {
   if (
     error ||
     (!isOperator(data.user) &&
+      !isMediaOwner(data.user) &&
       !(await hasPhotoGraphAccess(data.user, supabase)))
   ) {
     // A valid Supabase account alone does not grant admin access.

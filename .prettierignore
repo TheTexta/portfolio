@@ -11,3 +11,5 @@ public/projects/grailed-plus/recorded-demo/
 coverage/
 # Byte-pinned CMS assets are formatted upstream and verified by cms/sync.mjs.
 /lib/shared-cms/
+# Vendored from the infrastructure video/client SDK without formatting changes.
+/lib/dextery-media/
