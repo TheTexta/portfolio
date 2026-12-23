@@ -175,9 +175,10 @@ Optional `ProjectPreviewControls` sit below the media: boxed preview name on the
 left, 44px open action on the right. `ProjectPreview` accepts
 `showControls={false}`; project-browser previews omit the strip by default and
 retain launch actions in project details. Native article interaction is preserved.
-HTML frames draw an unscaled 24px gutter beyond clipped right/bottom edges to hide
-scrollbars without disabling wheel, touch or keyboard scrolling. Anya's carousel
-and article previews use the exact frame size so the right-aligned Contact link fits.
+On compact screens, hosted site previews fit the visible area so controls along
+the right and bottom edges stay reachable. Native scroll indicators may appear.
+Larger layouts keep a 24px gutter outside the visible area to hide scrollbars.
+Anya's previews always fit exactly so the right-aligned Contact link stays visible.
 Her desktop and mobile cards and focus loading frame share a 16:9 `previewPosterSrc`
 render of her wordmark on marbled ink with the glint confined to the upper left.
 The article retains its wide cover. Grailed Plus's
