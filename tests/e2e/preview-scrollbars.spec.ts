@@ -34,11 +34,16 @@ async function expectFrameGutter(iframe: Locator, gutter: number) {
         const frame = element.getBoundingClientRect();
         const clip = viewport.getBoundingClientRect();
         const scale = frame.width / (element as HTMLIFrameElement).offsetWidth;
+        function clearance(delta: number) {
+          const pixels = Math.round(delta / scale);
+          // Scaled frames can round a subpixel shortfall to negative zero.
+          return Object.is(pixels, -0) ? 0 : pixels;
+        }
         return {
           overflowX: getComputedStyle(viewport).overflowX,
           overflowY: getComputedStyle(viewport).overflowY,
-          rightClearance: Math.round((frame.right - clip.right) / scale),
-          bottomClearance: Math.round((frame.bottom - clip.bottom) / scale),
+          rightClearance: clearance(frame.right - clip.right),
+          bottomClearance: clearance(frame.bottom - clip.bottom),
         };
       }),
     )
