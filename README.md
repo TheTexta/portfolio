@@ -166,7 +166,9 @@ are in the [development guide](docs/development.md#tests).
 **Once per development clone**, review `.githooks/` and run
 `git config --local core.hooksPath .githooks` if you don't already have hooks.
 Normal commits then stage sitemap dates automatically, and pushes check the
-outgoing commits before Vercel can build them. See [setup and existing hooks](docs/seo/indexing.md#sitemap-dates)
+outgoing commits before Vercel can build them. Vercel also requires the GitHub
+`dates` check on the exact `main` commit before automatic production promotion.
+See [setup and existing hooks](docs/seo/indexing.md#sitemap-dates)
 for agents, overrides and recovery. `npm run seo:dates` is a read-only report
 for committed `HEAD`. The [CLI release procedure](docs/development.md#frontend-deployment)
 still uses `npm run release:prepare` before approval.

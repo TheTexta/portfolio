@@ -31,3 +31,17 @@ Anti-direction: avoid AI-slop aesthetics, overwhelming layouts, and maximalist e
 5. Use experimental moments surgically. Push visual personality where it strengthens a project or sets a mood, but protect clarity and usability in the surrounding UI.
 6. Reuse before adding. Extend the shared editorial system rather than introducing page-specific chrome or duplicate buttons.
 7. Preserve behavior while restyling. External embeds, live project states, authentication, graph interactions, analytics, and fallbacks remain functional even when their surrounding presentation changes.
+
+## Agent skills
+
+### Issue tracker
+
+Track issues and specs in GitHub Issues for `TheTexta/portfolio`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Use the five default triage labels. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Before exploring, use the multi-context glossary map and relevant decision records. See `docs/agents/domain.md`.
