@@ -34,7 +34,7 @@ export default function WriteUpProjectPreview({
       data-write-up-preview
       className="relative my-10 flex flex-col bg-canvas [&_p]:m-0"
     >
-      <div className="relative aspect-[672/371.5] min-h-64 overflow-hidden border border-ink sm:min-h-0">
+      <div className="relative aspect-[672/371.5] min-h-64 w-full overflow-hidden border border-ink sm:min-h-0">
         {project.previewKind === "photo-graph" ? (
           <PhotoGraphCanvas
             fitToCanvas

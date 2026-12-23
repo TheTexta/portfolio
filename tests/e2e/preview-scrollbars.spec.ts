@@ -24,7 +24,7 @@ test.beforeEach(async ({ context }) => {
   );
 });
 
-async function expectClippedScrollbars(iframe: Locator) {
+async function expectFrameGutter(iframe: Locator, gutter: number) {
   await expect(iframe).toBeVisible();
   await expect(iframe).toHaveAttribute("scrolling", "auto");
   await expect
@@ -34,19 +34,24 @@ async function expectClippedScrollbars(iframe: Locator) {
         const frame = element.getBoundingClientRect();
         const clip = viewport.getBoundingClientRect();
         const scale = frame.width / (element as HTMLIFrameElement).offsetWidth;
+        function clearance(delta: number) {
+          const pixels = Math.round(delta / scale);
+          // Scaled frames can round a subpixel shortfall to negative zero.
+          return Object.is(pixels, -0) ? 0 : pixels;
+        }
         return {
           overflowX: getComputedStyle(viewport).overflowX,
           overflowY: getComputedStyle(viewport).overflowY,
-          rightClearance: Math.round((frame.right - clip.right) / scale),
-          bottomClearance: Math.round((frame.bottom - clip.bottom) / scale),
+          rightClearance: clearance(frame.right - clip.right),
+          bottomClearance: clearance(frame.bottom - clip.bottom),
         };
       }),
     )
     .toEqual({
       overflowX: "hidden",
       overflowY: "hidden",
-      rightClearance: 24,
-      bottomClearance: 24,
+      rightClearance: gutter,
+      bottomClearance: gutter,
     });
 }
 
@@ -91,12 +96,12 @@ async function scrollPreview(page: Page, iframe: Locator, touch: boolean) {
 }
 
 for (const slug of ["bur1alrites", "elliot-mairet"]) {
-  test(`${slug} write-up clips iframe scrollbars without disabling scrolling`, async ({
+  test(`${slug} write-up preserves frame sizing and scrolling`, async ({
     page,
   }, info) => {
     await page.goto(`/write-ups/${slug}`);
     const iframe = page.locator("[data-write-up-preview] iframe");
-    await expectClippedScrollbars(iframe);
+    await expectFrameGutter(iframe, info.project.name === "mobile" ? 0 : 24);
     await scrollPreview(page, iframe, info.project.name === "mobile");
     await expect(page).toHaveURL(`/write-ups/${slug}`);
   });
@@ -108,7 +113,7 @@ for (const project of [
   "nepobabiesruntheunderground",
   "grailed-plus",
 ]) {
-  test(`${project} project-browser preview clips iframe scrollbars`, async ({
+  test(`${project} project-browser preview preserves frame sizing and scrolling`, async ({
     page,
   }, info) => {
     test.skip(
@@ -117,7 +122,7 @@ for (const project of [
     );
     await page.goto(`/#project-${project}`);
     const iframe = page.locator(".project-focus-preview--current iframe");
-    await expectClippedScrollbars(iframe);
+    await expectFrameGutter(iframe, info.project.name === "mobile" ? 0 : 24);
     await scrollPreview(page, iframe, info.project.name === "mobile");
     await expect(page).toHaveURL(`/#project-${project}`);
   });

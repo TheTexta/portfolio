@@ -342,6 +342,8 @@ Anya Kasuri uses an unscaled native preview after the introduction. The film
 diagram divides the row by sample aspect ratios and stacks portraits. The print
 comparison loads its own local WebGL2 renderer near the viewport, retaining a
 still if rendering fails. Both marbling speeds share a clock and fixed composition.
+The local highlight follows mouse movement during playback and clears when
+movement stops. Touch gestures scroll the article.
 Reduced motion starts paused. The diagram and print poster render without scripts.
 See `public/projects/anya-kasuri/write-up/sources.json` for the pinned shader,
 lettering and controlled renders.
@@ -413,9 +415,10 @@ The lead follows by 16px. Metadata separators are the unmodified downloaded Figm
 SVG, rotated at its native 20 × 1px size; they are hidden below 640px to avoid
 orphan rules in wrapped metadata.
 
-Article previews start 40px below the header. Their media has the reference's
-672:371.5 ratio, with a 256px minimum mobile height so native controls remain
-usable. The border belongs to the media, not the controls. The 48px controls row
+Article previews start 40px below the header. The frame fills the reading
+column at a 672:371.5 ratio, with a 256px minimum mobile height. Set the width
+explicitly so WebKit keeps the right edge inside the column at that minimum.
+The border belongs to the media, not the controls. The 48px controls row
 shows the project and `Homepage` (or `Graph` for Photo Graph), a short separator,
 and the unmodified 24px direct-open SVG. The icon retains its accessible name,
 keyboard operation and safe new-tab relationship. Homepage previews are unchanged.

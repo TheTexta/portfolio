@@ -158,7 +158,12 @@ async function observePrint(page: Page) {
     const gl = WebGL2RenderingContext.prototype;
     const draw = gl.drawArrays;
     const deleted = gl.deleteProgram;
-    const stats = { times: [] as number[], hover: 0, deleted: 0 };
+    const stats = {
+      times: [] as number[],
+      hover: 0,
+      hoverDraws: 0,
+      deleted: 0,
+    };
     Object.assign(window, { printStats: stats });
     gl.drawArrays = function (...args) {
       draw.apply(this, args);
@@ -172,6 +177,7 @@ async function observePrint(page: Page) {
         this.getUniform(program, this.getUniformLocation(program, name)!);
       stats.times.push(read("uTime"));
       stats.hover = read("uHover");
+      if (stats.hover) stats.hoverDraws++;
     };
     gl.deleteProgram = function (program) {
       if (
@@ -189,6 +195,7 @@ const stats = (page: Page) =>
       Reflect.get(window, "printStats") as {
         times: number[];
         hover: number;
+        hoverDraws: number;
         deleted: number;
       },
   );
@@ -273,8 +280,18 @@ test("offscreen and hidden intervals suspend playback; preference changes pause 
     .poll(async () => (await stats(page)).times.at(-1))
     .toBeGreaterThan(2.8);
   if (!isMobile) {
-    await study.locator("canvas").hover();
-    await expect.poll(async () => (await stats(page)).hover).toBe(1);
+    const canvas = study.locator("canvas");
+    await canvas.hover();
+    await expect
+      .poll(async () => (await stats(page)).hoverDraws)
+      .toBeGreaterThan(0);
+    await expect.poll(async () => (await stats(page)).hover).toBe(0);
+    expect(await canvas.evaluate((el) => el.matches(":hover"))).toBe(true);
+    const { hoverDraws } = await stats(page);
+    await canvas.hover({ position: { x: 24, y: 24 } });
+    await expect
+      .poll(async () => (await stats(page)).hoverDraws)
+      .toBeGreaterThan(hoverDraws);
     await page.mouse.move(0, 0);
     await expect.poll(async () => (await stats(page)).hover).toBe(0);
   }

@@ -82,11 +82,15 @@ for (const { path, title, figures } of writeUps) {
       article.getByRole("heading", { name: title, level: 1 }),
     ).toBeVisible();
     await expect(article.getByRole("heading", { level: 1 })).toHaveCount(1);
-    const typography = await article.locator("h1").evaluate((title) => ({
-      size: parseFloat(getComputedStyle(title).fontSize),
-      lineHeight: parseFloat(getComputedStyle(title).lineHeight),
-    }));
-    expect(typography.lineHeight).toBeCloseTo(typography.size, 1);
+    // WebKit can replace the heading during hydration. Read both values from the live node.
+    await expect
+      .poll(() =>
+        article.locator("h1").evaluate((title) => {
+          const style = getComputedStyle(title);
+          return parseFloat(style.lineHeight) - parseFloat(style.fontSize);
+        }),
+      )
+      .toBeCloseTo(0, 1);
     await expect(article.locator("[data-write-up-meta] nav")).toHaveCSS(
       "line-height",
       "20px",
@@ -112,6 +116,12 @@ for (const { path, title, figures } of writeUps) {
     });
     await expect(preview).toBeVisible();
     await expect(preview).toHaveCSS("margin-top", "40px");
+    // A minimum height and aspect ratio can push the frame beyond the article in WebKit.
+    const previewWidths = await preview.evaluate((region) => ({
+      column: region.getBoundingClientRect().width,
+      frame: region.firstElementChild!.getBoundingClientRect().width,
+    }));
+    expect(previewWidths.frame).toBeCloseTo(previewWidths.column, 0);
     await expect(preview.locator("iframe")).toHaveAttribute(
       "referrerpolicy",
       "no-referrer",

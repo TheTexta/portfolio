@@ -74,7 +74,8 @@ export default function HtmlProjectPreview({
         shellSize.width,
         shellSize.height,
         previewScale,
-        clipScrollbars,
+        // Oversizing compact frames can hide edge-aligned controls.
+        clipScrollbars && !isCompact,
       )
     : { width: 0, height: 0 };
 

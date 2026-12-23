@@ -30,7 +30,7 @@ export default function PrintDemo() {
     let time = 2.8;
     let previous: number | null = null;
     let frame: number | undefined;
-    let pointer: { x: number; y: number } | null = null;
+    let pointer: { x: number; y: number; movedAt: number } | null = null;
 
     function stop() {
       if (frame !== undefined) cancelAnimationFrame(frame);
@@ -51,6 +51,8 @@ export default function PrintDemo() {
       if (now !== undefined) {
         if (previous !== null) time = advance(time, state.mode, now - previous);
         previous = now;
+        // Bridge gaps between mouse events without leaving a stationary glint.
+        if (pointer && now - pointer.movedAt > 100) pointer = null;
       }
       try {
         print.draw(time, state.mode, state.name, pointer);
@@ -105,6 +107,7 @@ export default function PrintDemo() {
         pointer = {
           x: (event.clientX - rect.left) / rect.width,
           y: (event.clientY - rect.top) / rect.height,
+          movedAt: event.timeStamp,
         };
       },
       { signal },
