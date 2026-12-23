@@ -125,13 +125,11 @@ and distinctive navigation; Photo Graph retains its actual findings and limitati
 bur1alrites explains Allie's reactive lighting brief, the 3D gallery, and the
 projector room's grain and bloom without inventing client feedback or metrics.
 
-FIRST VIEWPORT: Existing site header above a centred, left-aligned article.
-The centred MDX title uses the homepage's animated frame and shared responsive
-text scale. At desktop size a 584×114px inner frame holds a single-line
+FIRST VIEWPORT: Existing site header above a centred column of justified prose.
+The centred MDX title uses the homepage's animated frame. At desktop size a 584×114px inner frame holds a single-line
 96px bold title, centred without the homepage name's optical offset. Longer
-titles wrap and the frame grows with them. Metadata and project links share
-a wrapping row below it, followed by
-the summary and a column-width interactive preview where the project has one.
+titles wrap and the frame grows with them. Ruled rows separate project details
+from links. The summary follows, with a column-width interactive preview where the project has one.
 Text and inline static media follow. The desktop column uses two-thirds
 of the viewport, capped at 672px for reading. Prose, media, and captions share its
 horizontal edges. Mobile uses the available width with gutters.
@@ -352,12 +350,13 @@ lettering and controlled renders.
 
 The article reuses the existing canvas/ink/muted tokens, Red Hat Text body and
 Red Hat Display headings, site header, and theme control. Body text is 16px
-with 1.8 line-height; section headings are 24px, and captions are 13px. Desktop
+with 1.8 line-height. Section headings are 24px on desktop and 18px on mobile.
+Captions are 13px. Desktop
 column width is `66.667vw`, capped at 672px for both text and media. Mobile keeps
 20px side gutters, increasing to 32px at 640px. Figures retain their aspect ratios
 and use image `sizes` matching the shared measure.
-Article layout, typography, media, and previews use Tailwind utilities rather than
-a separate stylesheet. Prose selectors stay scoped to authored MDX blocks;
+Tailwind utilities define the layout, media and previews. The article CSS
+module handles ruled details, mobile headings and paragraph alignment. Prose selectors stay scoped to authored MDX blocks;
 `data-write-up-lead` preserves the introduction's spacing, and
 `data-write-up-preview` excludes interactive controls from article link decoration.
 
@@ -381,16 +380,13 @@ motion also sets decorative line/image transitions to zero duration.
 
 ## Shared frame typography and current content
 
-The homepage name, all eight article titles and the live frame example share
-`BORDER_CONTAINER_TEXT_SCALE_CLASS`: 36px below 640px, 60px from 640px, and 96px
-from 1024px. The shared article title uses the reference's 0.7705 line-height,
-−0.04586em tracking, 20px vertical/16px horizontal text padding, 48px outer vertical padding and a
-330px minimum desktop frame height. At the 672px reading measure its centre is
-584px wide; the corner rows are at least 60px. Longer titles wrap between words
-and grow, keeping the hyphenated Node-Gallery name intact.
-Below 640px the outer padding is 32px, the minimum frame is 272px, and the side
-extensions shrink to keep the title readable. The homepage and live example keep
-their existing frame geometry while sharing the same text-size ramp.
+The article title frame stays within the reading column. From 48rem it uses the
+homepage display scale. At the 672px reading measure the centre is 584px wide
+and the corner extensions are 60px tall. Longer titles can wrap between words.
+Smaller screens use a 40px maximum outline title with 24px vertical extensions.
+Long names scale down to keep their word groups intact. Mobile section headings
+sit between short rules. Paragraphs use inter-word justification, while captions,
+controls, and demonstrations retain their own alignment.
 
 The Discord Shoot Manager case study links to `TheTexta/discord-shoot-manager`;
 the case-study URL stays stable. This display-name update does not change the
@@ -408,12 +404,11 @@ CloudFront 403, but the official Figma MCP connection successfully returned the
 complete article, focused header/preview/footer context and full-size screenshot
 on 2026-11-02. No export, sharing change or canvas edit was needed.
 
-The shared shell keeps the global site header, 672px reading measure, 80px top
-and 112px bottom padding. `ProjectMeta` places metadata on the left and links on
-the right when they fit, wrapping for long project-specific values and on mobile.
-The lead follows by 16px. Metadata separators are the unmodified downloaded Figma
-SVG, rotated at its native 20 × 1px size; they are hidden below 640px to avoid
-orphan rules in wrapped metadata.
+The shared shell keeps the global header and 672px maximum reading width.
+Desktop uses 80px top and 112px bottom padding. Mobile uses 36px and 64px.
+`ProjectMeta` shows Year, Role and Status above the project links. Both groups
+use columns on desktop and individual ruled rows on mobile. Link arrows indicate
+another page, an external site, or a section below. The lead follows by 32px.
 
 Article previews start 40px below the header. The frame fills the reading
 column at a 672:371.5 ratio, with a 256px minimum mobile height. Set the width
@@ -432,12 +427,8 @@ records both provenances. Shared SVG provenance is in
 `public/projects/write-up/sources.json`. Runtime code uses no temporary Figma URLs.
 Black SVGs invert with the existing dark theme without editing the assets.
 
-The closing navigation has a top rule, 64px separation from the final content,
-48px vertical padding, and previous/next article links on opposite sides. It
-cycles in catalogue order across every article, including write-up-only entries,
-and skips projects with no article. The existing Back to projects link is retained
-below this row as a secondary return path. Stable routes, project links, About
-copy, live examples, iframe sandbox/origin checks and reduced motion are preserved.
+Each article ends after the final content block. The shared header retains
+the home link on every screen, with Index and the directory on desktop.
 
 Local verification on 2026-11-02:
 

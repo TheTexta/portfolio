@@ -97,7 +97,7 @@ for (const { path, title, figures } of writeUps) {
     );
     await expect(article.locator("[data-write-up-lead]")).toHaveCSS(
       "margin-top",
-      "16px",
+      "32px",
     );
     await expect(article.locator("[data-write-up-lead]")).toHaveCSS(
       "margin-bottom",
@@ -106,10 +106,10 @@ for (const { path, title, figures } of writeUps) {
     await expect(article.locator("[data-write-up-lead]")).not.toBeEmpty();
     await expect(article.locator("[data-write-up-lead] p")).toHaveCount(0);
     await expect(article.locator("h2").first()).toHaveCSS("margin-top", "48px");
-    await expect(article.getByRole("link").first()).toHaveCSS(
-      "text-decoration-line",
-      "underline",
-    );
+    const projectLink = article.locator("[data-write-up-meta] nav a").first();
+    await expect(projectLink).toHaveCSS("min-height", "44px");
+    await projectLink.focus();
+    await expect(projectLink).toBeFocused();
     const preview = article.getByRole("region", {
       name: `${title} interactive preview`,
       exact: true,
@@ -166,9 +166,7 @@ for (const { path, title, figures } of writeUps) {
       "href",
       `https://dextery.dev${path}`,
     );
-    await expect(
-      article.getByRole("link", { name: "Back to projects" }),
-    ).toBeVisible();
+    await expect(article.locator("footer")).toHaveCount(0);
   });
 }
 

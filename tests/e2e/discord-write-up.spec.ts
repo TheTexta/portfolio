@@ -95,7 +95,7 @@ test("Discord Shoot Manager explains the workflow before recovery and keeps its 
   );
   await expect(
     article.getByRole("link", { name: "Back to projects" }),
-  ).toHaveAttribute("href", "/#about");
+  ).toHaveCount(0);
   await expect(article.locator("p p")).toHaveCount(0);
   if (info.project.name === "mobile") {
     await page.setViewportSize({ width: 320, height: 800 });

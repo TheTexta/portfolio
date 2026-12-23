@@ -9,10 +9,9 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { PROJECT_ROUTES } from "@/app/components/projects/project-routes";
 import {
   THEME_MEDIA_QUERY,
-  THEME_MOBILE_QUERY,
+  mobileThemeQuery,
   THEME_STORAGE_KEY,
   type ThemePreference,
 } from "@/lib/theme";
@@ -66,13 +65,13 @@ function getInitialThemeState() {
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const isWriteUp = usePathname().startsWith(`${PROJECT_ROUTES.writeUps}/`);
+  const mobileQueryString = mobileThemeQuery(usePathname());
   const [{ darkMode, preference }, setThemeState] =
     useState(getInitialThemeState);
 
   useEffect(() => {
     const mediaQuery = window.matchMedia(THEME_MEDIA_QUERY);
-    const mobileQuery = window.matchMedia(THEME_MOBILE_QUERY);
+    const mobileQuery = window.matchMedia(mobileQueryString);
 
     const syncTheme = () => {
       const nextDarkMode = mobileQuery.matches
@@ -98,7 +97,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       mediaQuery.removeEventListener("change", syncTheme);
       mobileQuery.removeEventListener("change", syncTheme);
     };
-  }, [preference, isWriteUp]);
+  }, [preference, mobileQueryString]);
 
   useEffect(() => {
     try {
@@ -117,23 +116,17 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     () => ({
       darkMode,
       toggleTheme: () => {
-        const mobile = window.matchMedia(THEME_MOBILE_QUERY).matches;
-        if (mobile && !isWriteUp) return;
+        if (window.matchMedia(mobileQueryString).matches) return;
 
         const nextDarkMode = !darkMode;
         applyDocumentTheme(nextDarkMode);
-        // Mobile reading overrides end at the next sync; keep the desktop preference.
-        setThemeState((current) => ({
+        setThemeState({
           darkMode: nextDarkMode,
-          preference: mobile
-            ? current.preference
-            : nextDarkMode
-              ? "dark"
-              : "light",
-        }));
+          preference: nextDarkMode ? "dark" : "light",
+        });
       },
     }),
-    [darkMode, isWriteUp],
+    [darkMode, mobileQueryString],
   );
 
   return (

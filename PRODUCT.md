@@ -14,8 +14,9 @@ the work, and explain the process behind each project through write-ups.
 ## Capabilities and Constraints
 
 - Project identity and links come from `app/components/projects/project-catalog.ts`.
-- The homepage About section pairs a short introduction with a scrollable list
-  of every catalogue project that has a write-up, using the contact-link treatment.
+- Desktop About pairs the introduction with a scrollable list of every catalogue
+  write-up. On mobile the introduction comes first, followed by the project
+  gallery, the full write-up list and Contact.
 - Write-ups are plain articles with accompanying static media and an interactive
   project preview at the top. Full project experiences retain their own URLs.
 - Photo Graph's existing write-up URL and interactive experience remain distinct.

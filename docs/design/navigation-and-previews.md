@@ -25,10 +25,11 @@ in `app/(portfolio)/layout.tsx`. Client navigation keeps the same navbar and
 directory mounted while the destination text and About/Index control update.
 The homepage sections and article content are server-rendered. Their 32px
 navbar uses 12px semibold text, 8px side insets and a 1px bottom rule.
-The 32×12px theme switch has a screen-reader label. On mobile, the homepage
-follows the system theme and hides the switch. The write-up switch allows a
-temporary reading preference that resets on leaving the articles, changing
-the system theme or crossing the mobile breakpoint.
+The 32×12px desktop theme switch has a screen-reader label. Below 48rem the
+homepage centres the brand by itself. Articles keep the brand on the left and
+Contact on the right. The panel opens over the current reading position and
+closes on Escape, a second tap, an outside tap or a switch to desktop layout.
+Mobile follows the system theme and preserves the saved desktop preference.
 The 28px gutter ticks start 4px above the header bottom and follow the
 20/32/48px page gutters independently of the links. A second pair
 extends 12px below the header at the edges of the centred 913px column
@@ -39,7 +40,7 @@ Keyboard focus adds a square 1px ink outline with a 3px gap around an 18px
 visual box. The pointer target extends beyond that box. Frame the whole
 directory path, including its slashes, and underline the focused segment.
 The homepage display name uses a 1px ink stroke and transparent fill;
-the navigation brand and article titles use solid text.
+mobile article titles share this outline. The navigation brand and desktop article titles use solid text.
 The homepage directory shows only the section occupying the most visible vertical
 space below the header: blank on landing, `/projects/`, `/write-ups/` for the
 About/write-up list, or `/contact/`. Section links target `/#projects`,
@@ -53,10 +54,10 @@ Native About/Contact hash changes also reconcile the current router entry withou
 adding history or scrolling again, preventing a pending project-hash restore
 from overwriting the section destination.
 
-Write-up **Index** links return to the list; **Back to projects** returns to that
-article's project, or About for write-up-only entries. Closing previous/next links
-cycle through all eight articles in catalogue order, skipping entries without an
-article. Standalone experiences return to their article/product page.
+Desktop write-ups link to Projects via **Index** and to the article list via
+the **write-ups** directory segment. Browser Back returns to the previous view.
+All articles end with their content. Standalone experiences retain their return
+links to the article or product page.
 Grailed Plus install links retain the product page in history and reset their
 busy state after browser-cache restoration; tracking remains separate.
 The Grailed Plus product page scrolls freely without section snapping. Its opening
@@ -68,11 +69,12 @@ in either direction with native trackpad momentum. Autoplay eases back in as
 scrolling slows from 1.25× its animation speed to that speed; it adds no momentum
 or position reset. A fresh swipe takes control immediately. Vertical page
 scrolling, hover slowdown, keyboard-focus pause, reduced-motion scrolling and
-mobile accordion behavior remain separate. The embedded article browser does not
-capture these gestures. The project accordion starts collapsed, with 48px
-buttons separated by 1px rules. At 390×844 the first three rows fit below
-the introduction, ending at y=820. Opening a row shows the poster,
-slash-separated technologies and synopsis.
+mobile gallery interactions remain separate. The embedded article browser
+keeps its own accordion and does not capture horizontal trackpad gestures.
+The desktop introduction has a minimum height of 100vh and grows with its content.
+Below 48rem the homepage lists the six project covers in a single column.
+Tapping a cover opens its live preview. The plus button reveals technologies
+and the synopsis. Both layouts use the same catalogue artwork.
 
 Opening a homepage project pauses the rail and moves only its poster into the
 preview. The page scrolls to the Projects inset over the same interval as the
@@ -90,7 +92,9 @@ opening finishes and the iframe loads, the narrow Grailed panel mounts, or
 Photo Graph leaves its loading state. On close the live view fades back to
 the poster as it returns to the list.
 Closing restores both the recycled rail position and native horizontal scroll
-before autoplay resumes. With no visible destination the preview collapses in place.
+before autoplay resumes. Crossing the gallery breakpoint while a preview is open
+returns focus to the matching cover in the new layout on close. With no visible
+destination the preview collapses in place.
 Reduced motion skips travel, folding and fades. `tests/e2e/project-transition.spec.ts`
 checks the loading handoff and return geometry on desktop and mobile.
 

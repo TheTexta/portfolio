@@ -153,7 +153,7 @@ test("the mobile directory stays hidden and reflects the section after widening"
 }, info) => {
   test.skip(info.project.name !== "mobile", "Mobile-to-desktop reflow");
   await page.goto("/#about");
-  await expect(page.locator("#about")).toBeFocused();
+  await expect(page.locator("#write-ups")).toBeFocused();
   await expect(page.locator(directorySelector)).toHaveCount(1);
   await expect(page.locator(directorySelector)).toBeHidden();
   await page.setViewportSize({ width: 1280, height: 600 });
@@ -175,5 +175,18 @@ test.describe("without JavaScript", () => {
     await expect(
       page.getByRole("link", { name: "Dexter Young", exact: true }),
     ).toHaveAttribute("href", "/");
+  });
+
+  test("the legacy About anchor reaches the write-up list on narrow screens", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/#about");
+    await expect(
+      page.locator("#write-ups").getByRole("link").first(),
+    ).toBeInViewport();
+    await expect(
+      page.locator("#write-ups").getByRole("link").last(),
+    ).toBeInViewport();
   });
 });

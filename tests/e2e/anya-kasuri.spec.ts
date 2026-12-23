@@ -1,4 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
+import {
+  openWriteUpFromIndex,
+  waitForProjectGallery,
+} from "./fixtures/project-rail";
 
 const path = "/write-ups/anya-kasuri";
 const origin = "https://anya-portfolio-liard.vercel.app";
@@ -19,8 +23,12 @@ test.beforeEach(async ({ page }) => {
 test("About synopsis and native preview respect the article return path", async ({
   page,
   isMobile,
+  request,
 }) => {
+  // Compile the article before timing the first client-side navigation.
+  expect((await request.get(path)).status()).toBe(200);
   await page.goto("/#about");
+  await waitForProjectGallery(page);
   const link = page.locator(`#about a[href="${path}"]`);
   if (isMobile)
     await page.getByRole("button", { name: "Show Anya Kasuri synopsis" }).tap();
@@ -51,13 +59,33 @@ test("About synopsis and native preview respect the article return path", async 
     .poll(() => page.frames().some((f) => f.url() === `${origin}/work/test`))
     .toBe(true);
   await expect(page).toHaveURL(path);
-  await expect(
-    page.getByRole("link", { name: "Index", exact: true }),
-  ).toHaveAttribute("href", "/#projects");
-  await page.getByRole("link", { name: "Back to projects" }).click();
+  if (isMobile) {
+    await expect(
+      page.getByRole("button", { name: "Contact", exact: true }),
+    ).toBeVisible();
+  } else {
+    await expect(
+      page.getByRole("link", { name: "Index", exact: true }),
+    ).toHaveAttribute("href", "/#projects");
+  }
+  await page
+    .locator("main > header")
+    .getByRole("link", { name: "Dexter Young", exact: true })
+    .click();
+  await expect(page).toHaveURL("/");
+  await waitForProjectGallery(page);
+  await page
+    .getByRole("button", {
+      name: "Show Anya Kasuri in focus view",
+      exact: true,
+    })
+    .press("Enter");
   await expect(page).toHaveURL("/#project-anya-kasuri");
   const focus = page.getByRole("region", { name: "Anya Kasuri focus view" });
   const preview = focus.locator(".project-focus-preview--current");
+  const sides = focus.locator(".project-focus-preview--side");
+  await expect(sides).toHaveCount(isMobile ? 0 : 2);
+  await expect(sides.locator("iframe")).toHaveCount(isMobile ? 0 : 2);
   await expect(preview.locator("iframe")).toHaveAttribute("src", `${origin}/`);
   await expect(preview.locator(".project-preview-poster")).toHaveAttribute(
     "data-ready",
@@ -256,7 +284,8 @@ test("reduced motion freezes a real print; speeds preserve pixels and the mask i
   await study.getByText("Pause", { exact: true }).click();
   const paused = (await stats(page)).times.at(-1);
   await page.locator(film).getByText("Swap in a portrait").click();
-  await page.getByRole("checkbox", { name: "Dark mode" }).press("Space");
+  if (isMobile) await page.emulateMedia({ colorScheme: "dark" });
+  else await page.getByRole("checkbox", { name: "Dark mode" }).press("Space");
   await page.setViewportSize({ width: isMobile ? 320 : 1024, height: 800 });
   await study.scrollIntoViewIfNeeded();
   await settle(page);
@@ -270,7 +299,7 @@ test("offscreen and hidden intervals suspend playback; preference changes pause 
 }) => {
   await observePrint(page);
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto(path);
+  await openWriteUpFromIndex(page, path);
   const study = page.locator(print);
   await study.scrollIntoViewIfNeeded();
   await expect(study.getByText("Pause", { exact: true })).toBeVisible({
@@ -326,8 +355,8 @@ test("offscreen and hidden intervals suspend playback; preference changes pause 
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await settle(page);
   expect((await stats(page)).times).toEqual(frozen);
-  await page.locator('article footer a[rel="next"]').click();
-  await expect(page).toHaveURL("/write-ups/bot-or-not");
+  await page.goBack();
+  await expect(page).toHaveURL("/#about");
   await expect.poll(async () => (await stats(page)).deleted).toBe(2);
 });
 
@@ -395,6 +424,6 @@ test.describe("server content", () => {
     await expect(poster).toHaveCSS("opacity", "1");
     await expect(poster).toHaveJSProperty("naturalWidth", 1344);
     await expect(page.locator("[data-write-up-header] nav a")).toHaveCount(2);
-    await expect(page.locator("article footer")).toBeVisible();
+    await expect(page.locator("article > footer")).toHaveCount(0);
   });
 });

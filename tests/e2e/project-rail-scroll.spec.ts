@@ -1,9 +1,79 @@
 import { expect, test, type Page } from "@playwright/test";
+import {
+  waitForProjectGallery,
+  waitForProjectRail,
+} from "./fixtures/project-rail";
+
+test("mobile home gallery leaves wheel and pinch gestures alone", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, "Mobile gallery only");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/#projects");
+  await waitForProjectGallery(page);
+  const gallery = page.locator("#projects .project-list");
+  const covers = gallery.locator("[data-project-trigger]");
+  await expect(covers).toHaveCount(6);
+  await expect(page.locator("#projects .project-rail")).toHaveCount(0);
+  await expect(gallery).toBeVisible();
+  const before = await covers.first().boundingBox();
+  const canceled = await gallery.evaluate((el) =>
+    [
+      [110, 0, false],
+      [0, 110, false],
+      [110, 0, true],
+    ].map(
+      ([dx, dy, ctrl]) =>
+        !el.dispatchEvent(
+          new WheelEvent("wheel", {
+            deltaX: Number(dx),
+            deltaY: Number(dy),
+            ctrlKey: Boolean(ctrl),
+            bubbles: true,
+            cancelable: true,
+          }),
+        ),
+    ),
+  );
+  expect(canceled).toEqual([false, false, false]);
+  expect(await covers.first().boundingBox()).toEqual(before);
+  await expect(page.locator("#projects iframe")).toHaveCount(0);
+});
+
+test("a touch opens a cover immediately and the plus independently toggles details", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "mobile", "Touch only");
+  await page.route("https://**/*", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<p>Preview</p>" }),
+  );
+  await page.goto("/#projects");
+  await waitForProjectGallery(page);
+  const toggle = page.getByRole("button", {
+    name: "Elliot Mairet details",
+    exact: true,
+  });
+  await toggle.tap();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("#projects iframe")).toHaveCount(0);
+  await toggle.tap();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await page
+    .getByRole("button", {
+      name: "Show Elliot Mairet in focus view",
+      exact: true,
+    })
+    .tap();
+  await expect(page).toHaveURL(/#project-elliotmairet$/);
+  await expect(page.locator(".project-focus-view")).toBeFocused();
+});
 
 async function openRail(page: Page) {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.route("https://**/*", (route) => route.abort());
   await page.goto("/#projects");
+  await waitForProjectRail(page);
   await expect(page.locator(".project-rail")).toBeVisible();
   await page.locator(".project-rail").hover();
 }
@@ -67,6 +137,36 @@ test.describe("desktop project rail scrolling", () => {
       info.project.name !== "desktop",
       "Fine-pointer project rail only",
     );
+  });
+
+  test("resizing across 768px swaps between the mobile list and a single desktop rail", async ({
+    page,
+  }) => {
+    await page.goto("/#projects");
+    const rail = page.locator("#projects .project-rail");
+    for (const width of [1280, 767, 768, 390, 1024]) {
+      await page.setViewportSize({ width, height: 800 });
+      await waitForProjectGallery(page);
+      const cards = page.locator("#projects [data-project-trigger]");
+      await expect(cards).toHaveCount(6);
+      if (width < 768) {
+        await expect(rail).toBeHidden();
+        const boxes = await cards.evaluateAll((items) =>
+          items.map((item) => item.getBoundingClientRect().toJSON()),
+        );
+        expect(new Set(boxes.map((box) => box.x)).size).toBe(1);
+        expect(new Set(boxes.map((box) => box.y)).size).toBe(boxes.length);
+      } else {
+        await expect(rail).toBeVisible();
+        await expect(rail.locator(".project-mini-view")).toHaveCount(6);
+        const heading = (await page
+          .locator("#projects .project-heading")
+          .boundingBox())!;
+        const bounds = (await rail.boundingBox())!;
+        expect(bounds.y - heading.y - heading.height).toBeCloseTo(40, 0);
+        expect(bounds.width).toBe(width);
+      }
+    }
   });
 
   test("horizontal gestures move cards directly in both directions, not as a speed boost", async ({
@@ -326,12 +426,13 @@ test.describe("desktop project rail scrolling", () => {
   });
 });
 
-test("mobile keeps the project accordion rather than an animated scroll rail", async ({
+test("the portfolio design article preserves the embedded mobile accordion", async ({
   page,
 }, info) => {
   test.skip(info.project.name !== "mobile", "Mobile accordion only");
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/#projects");
+  await page.goto("/write-ups/portfolio-design");
+  await waitForProjectRail(page);
   await expect(page.locator(".project-rail")).toBeHidden();
   await expect(
     page.getByRole("button", { name: "Grailed Plus", exact: true }),
@@ -350,6 +451,7 @@ test("touch rail popups only open after a tap and dismiss outside the browser", 
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.route("https://**/*", (route) => route.abort());
   await page.goto("/#projects");
+  await waitForProjectRail(page);
   await expect(page.locator(".project-rail")).toBeVisible();
   await expectPopupsMatchInteraction(page);
 

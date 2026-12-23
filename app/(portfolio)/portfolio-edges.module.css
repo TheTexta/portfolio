@@ -2,8 +2,13 @@
   position: relative;
 }
 
+/* The homepage keeps its signature. Articles end with their final paragraph. */
+.page:has(> article[data-project]) + footer {
+  display: none;
+}
+
 /* Root scroll progress stops at the document edges even during elastic
-   overscroll. Travel far enough to hide the ticks as well as each bar. */
+   overscroll. Travel far enough to hide the footer ticks as well as the bar. */
 @supports (animation-timeline: scroll(root)) and
   (animation-range: calc(100% - 4rem) 100%) {
   @media screen {
@@ -26,21 +31,27 @@
       animation-range: calc(100% - 4rem) 100%;
     }
   }
-
-  /* The mobile header scrolls away unless a keyboard user needs it. */
-  @media screen and (width < 40rem) {
-    .page > header:not(:has(:focus-visible)) {
-      animation: release-header linear both;
-      animation-duration: auto;
-      animation-timeline: scroll(root);
-      animation-range: 0 4rem;
-    }
-  }
 }
 
-@keyframes release-header {
-  to {
-    translate: 0 -4rem;
+/* Keep the masthead reachable in browsers without scroll timelines too. */
+@media screen and (width < 48rem) {
+  .page > header {
+    top: 0;
+  }
+
+  .page > header > nav {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .page > header > nav > :has(> :global(.header-directory)) {
+    display: none;
+  }
+
+  .page > header > [data-header-gutter-ticks] {
+    inset-inline: 1.25rem;
+    top: calc(100% - 0.4375rem);
+    height: 1rem;
+    transform-origin: center 0.4375rem;
   }
 }
 

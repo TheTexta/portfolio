@@ -119,7 +119,7 @@ function markPoster(gallery: HTMLElement | null, projectId: ProjectId) {
     style.setProperty("--project-height", `${rect.height}px`);
   }
   // The rail caption covers the lower part of the poster; it isn't part of
-  // the moving image. The mobile accordion has no overlapping caption.
+  // the moving image. The mobile gallery has no overlapping caption.
   const caption = poster.nextElementSibling;
   if (caption?.matches(".project-mini-view-info")) {
     document.documentElement.style.setProperty(
@@ -158,7 +158,11 @@ export function useProjectBrowserNavigation({
   const focusedProjectRef = useRef<ProjectId | null>(null);
   const railScrollYRef = useRef(0);
   const railScrollLeftRef = useRef(0);
-  const lastFocusedCardKeyRef = useRef<string | null>(null);
+  const originRef = useRef<{
+    projectId: ProjectId;
+    key: string;
+    gallery: boolean;
+  } | null>(null);
   const restoreRailRef = useRef(false);
   const restoreRailFocusRef = useRef(false);
 
@@ -233,7 +237,12 @@ export function useProjectBrowserNavigation({
           );
         }
         if (motion === "close" && projectId)
-          markPoster(galleryRef.current, projectId);
+          markPoster(
+            galleryRef.current,
+            originRef.current?.gallery
+              ? originRef.current.projectId
+              : projectId,
+          );
       });
       activeViewTransitionRef.current = transition;
       // Superseded transitions reject ready/updateCallbackDone; cancellation is expected.
@@ -318,7 +327,13 @@ export function useProjectBrowserNavigation({
     const sectionTarget = embedded
       ? null
       : document.getElementById(window.location.hash.slice(1));
-    if (sectionTarget) {
+    const origin = originRef.current;
+    const changedLayout = !embedded && origin && origin.gallery === !!rail;
+    if (
+      sectionTarget &&
+      (sectionTarget !== galleryRef.current ||
+        (!origin?.gallery && !changedLayout))
+    ) {
       restoreRailFocusRef.current = false;
       // History traversal can restore the previous scroll *after* popstate.
       // Section links are separate destinations, not a return to the rail.
@@ -334,7 +349,24 @@ export function useProjectBrowserNavigation({
       const frame = requestAnimationFrame(restoreSection);
       return () => cancelAnimationFrame(frame);
     }
-    const cardKey = lastFocusedCardKeyRef.current;
+    // After crossing the breakpoint, neither the card key nor the old scroll
+    // coordinates identify the originating cover in the new layout.
+    if (changedLayout) {
+      const cover = galleryRef.current?.querySelector<HTMLElement>(
+        `[data-project-id="${origin.projectId}"] [data-project-trigger]`,
+      );
+      if (cover) {
+        cover.scrollIntoView({
+          block: "center",
+          inline: "center",
+          behavior: "instant",
+        });
+        cover.focus({ preventScroll: true });
+        restoreRailFocusRef.current = false;
+        return;
+      }
+    }
+    const cardKey = origin?.key;
     if (!embedded) {
       if (cardKey)
         window.scrollTo({ top: railScrollYRef.current, behavior: "instant" });
@@ -401,7 +433,11 @@ export function useProjectBrowserNavigation({
       // from the looping rail transform and resets when the rail detaches.
       railScrollLeftRef.current =
         galleryRef.current?.querySelector(".project-rail")?.scrollLeft ?? 0;
-      lastFocusedCardKeyRef.current = cardKey;
+      originRef.current = {
+        projectId,
+        key: cardKey,
+        gallery: cardKey === projectId,
+      };
       setProjectHash(projectId);
     },
     [setProjectHash],
@@ -414,16 +450,18 @@ export function useProjectBrowserNavigation({
         (project) => project.id === projectId,
       );
       restoreRailRef.current = true;
-      restoreRailFocusRef.current = restoreFocus;
+      restoreRailFocusRef.current =
+        restoreFocus || !!originRef.current?.gallery;
       if (!embedded) window.history.replaceState({}, "", getLocationUrl());
       updateWithTransition(
         () => {
           setTouchInfoKey(null);
           if (
+            embedded &&
             projectId &&
             projectIndex !== -1 &&
             (!restoreFocus ||
-              !lastFocusedCardKeyRef.current?.startsWith("mobile-table-"))
+              !originRef.current?.key.startsWith("mobile-table-"))
           )
             setMobileExpandedKey(`mobile-table-${projectId}-${projectIndex}`);
           focusedProjectRef.current = null;

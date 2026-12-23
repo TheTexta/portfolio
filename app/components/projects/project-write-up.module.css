@@ -1,0 +1,156 @@
+/* Only prose is justified. Demos, figure captions and tables retain their own alignment. */
+.body > :is(p, ul, ol, blockquote),
+.meta + [data-write-up-lead] {
+  text-align: justify;
+  text-justify: inter-word;
+  text-wrap: pretty;
+}
+
+.meta + [data-write-up-lead] {
+  margin-top: 2rem;
+}
+
+.meta {
+  margin-top: 0.75rem;
+  border-block: 1px solid currentColor;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.meta dl,
+.meta nav {
+  display: grid;
+}
+
+.meta dl > div {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: baseline;
+  padding-block: 0.5rem;
+}
+
+.meta dt {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.meta dd {
+  text-align: end;
+  text-wrap: pretty;
+  color: var(--color-muted);
+}
+
+.meta nav {
+  border-top: 1px solid currentColor;
+}
+
+.meta nav a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding-block: 0.5rem;
+  font-weight: 500;
+  text-wrap: balance;
+  text-underline-offset: 0.2em;
+}
+
+.meta nav a:focus-visible {
+  outline-offset: 0;
+}
+
+/* Distinguish links to another page, another site, and further down the article. */
+.meta nav a::after {
+  content: "→" / "";
+  flex: none;
+  font-size: 1.125rem;
+  line-height: 1;
+}
+
+.meta nav a[href^="https://"]::after {
+  content: "↗" / "";
+}
+
+.meta nav a[href^="#"]::after {
+  content: "↓" / "";
+}
+
+@media (width < 48rem) {
+  .title {
+    min-height: 4rem;
+    font-size: min(10.25vw, 2.5rem);
+    -webkit-text-stroke: 1px currentColor;
+    -webkit-text-fill-color: var(--color-canvas);
+  }
+
+  [data-project="tvm-discord-bot"] .title {
+    font-size: min(6.5vw, 2.5rem);
+  }
+
+  [data-project="photo-graph"] .title {
+    font-size: min(7.5vw, 2.5rem);
+  }
+
+  [data-project="portfolio-design"] .title {
+    font-size: min(8.75vw, 2.5rem);
+  }
+
+  .meta dl > div + div,
+  .meta nav a + a {
+    border-top: 1px solid rgb(var(--ink-rgb) / 25%);
+  }
+
+  .body > h2 {
+    display: grid;
+    grid-template-columns: 1fr fit-content(calc(100% - 3.75rem)) 1fr;
+    align-items: center;
+    gap: 0.75rem;
+    text-align: center;
+    font-size: 1.125rem;
+    line-height: 1.3;
+  }
+
+  .body > h2::before,
+  .body > h2::after {
+    content: "";
+    height: 1px;
+    background: currentColor;
+  }
+}
+
+@media (width >= 48rem) {
+  .meta {
+    margin-top: 0;
+  }
+
+  .meta dl {
+    grid-template-columns: 5rem 1fr 1fr;
+  }
+
+  .meta dl > div {
+    display: block;
+    padding: 0.75rem 1rem;
+  }
+
+  .meta dd {
+    margin-top: 0.125rem;
+    text-align: start;
+  }
+
+  .meta nav {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+
+  .meta nav a {
+    padding-inline: 1rem;
+  }
+
+  .meta dl > div + div,
+  .meta nav a + a {
+    border-left: 1px solid rgb(var(--ink-rgb) / 25%);
+  }
+}

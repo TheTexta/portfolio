@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openWriteUpFromIndex } from "./fixtures/project-rail";
 import { leavePlayer } from "./fixtures/playback";
 import recording from "../../public/projects/elliot-mairet/palette-extraction/mmcq-v1/recording.json";
 
@@ -202,7 +203,6 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
 test("late resize callbacks are harmless after leaving the extraction", async ({
   page,
   context,
-  isMobile,
 }) => {
   await context.route("https://**/*", (route) => route.abort());
   await context.route("**/api/photo-graph/graph", (route) =>
@@ -236,7 +236,7 @@ test("late resize callbacks are harmless after leaving the extraction", async ({
   });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("/write-ups/elliot-mairet");
+  await openWriteUpFromIndex(page, "/write-ups/elliot-mairet");
   const figure = page.getByRole("figure", {
     name: figureName,
   });
@@ -246,18 +246,8 @@ test("late resize callbacks are harmless after leaving the extraction", async ({
     "data-palette-progress",
     "1",
   );
-  const index = page.getByRole("link", { name: "Index", exact: true });
-  if (isMobile) {
-    // The article header scrolls away on mobile, but keyboard focus reveals it.
-    await page.keyboard.press("Tab");
-    await index.focus();
-    await expect(index).toBeFocused();
-    await expect(index).toBeInViewport();
-    await index.press("Enter");
-  } else {
-    await index.click();
-  }
-  await expect(page).toHaveURL("/#projects");
+  await page.goBack();
+  await expect(page).toHaveURL("/#about");
   await expect(figure).toHaveCount(0);
   const unchanged = await page.evaluate(() =>
     (
@@ -269,7 +259,7 @@ test("late resize callbacks are harmless after leaving the extraction", async ({
   expect(unchanged.length).toBeGreaterThan(0);
   expect(unchanged.every(Boolean)).toBe(true);
 
-  await page.goBack();
+  await page.goForward();
   await figure.scrollIntoViewIfNeeded();
   const range = figure.getByRole("slider");
   await expect(range).toBeEnabled();
@@ -383,7 +373,7 @@ test("article return navigation makes queued palette resizes inert and remounts 
   page.on("pageerror", (error) => errors.push(error.message));
   for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await page.emulateMedia({ reducedMotion });
-    await page.goto("/write-ups/elliot-mairet");
+    await openWriteUpFromIndex(page, "/write-ups/elliot-mairet");
     const figure = page.getByRole("figure", { name: figureName });
     const range = figure.getByRole("slider", {
       name: "Colour extraction timeline",
@@ -395,8 +385,8 @@ test("article return navigation makes queued palette resizes inert and remounts 
       ...viewport,
       width: viewport.width - 1,
     });
-    await page.getByRole("link", { name: "Index", exact: true }).press("Enter");
-    await expect(page).toHaveURL("/#projects");
+    await page.goBack();
+    await expect(page).toHaveURL("/#about");
     await expect(figure).toHaveCount(0);
     const flushed = await page.evaluate(() =>
       (
@@ -410,7 +400,7 @@ test("article return navigation makes queued palette resizes inert and remounts 
     );
     expect(flushed.delivered).toBeGreaterThan(0);
     expect(flushed.disconnected).toBeGreaterThan(0);
-    await page.goBack();
+    await page.goForward();
     await expect(page).toHaveURL(/\/write-ups\/elliot-mairet$/);
     await figure.scrollIntoViewIfNeeded();
     await expect(range).toBeEnabled();
