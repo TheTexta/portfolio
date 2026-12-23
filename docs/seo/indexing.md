@@ -73,11 +73,14 @@ If blocked, check out the affected tip with a clean index, review
 `npm run seo:dates`, then use `git commit --allow-empty -m "Correct sitemap dates"`
 with the hooks enabled and retry the push. The hook adds the correction.
 
-The committed manifest is what Vercel builds. Read-only Actions validation
-cannot stop an independent deployment. Use hook-enabled local commits and
-fast-forward pushes; a web edit, server-side merge/squash or client that
-skips hooks can bypass both local checks. Don't use those paths for production
-changes. Resolve invalidated SHA overrides after rewriting history.
+The committed manifest is what Vercel builds. Web edits and server-side
+merges or squashes bypass local hooks. The Actions `dates` job checks the PR
+head for feedback and runs again on the actual `main` push SHA with full
+history. A merge on a different UTC day can fail even if the PR passed.
+Vercel's [blocking production check](../development.md#frontend-deployment)
+holds automatic promotion until that commit passes. For a stale merge, use
+the correction procedure above on an up-to-date `main` checkout. Resolve
+invalidated SHA overrides after rewriting history.
 
 ### Reports and fallback without hooks
 

@@ -25,7 +25,9 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "npx tsx scripts/tests/start-browser-fixture.mts",
+    // Wait for the fixture owner, not a shell or npm wrapper that can exit first.
+    command: `${process.platform === "win32" ? "" : "exec "}node --import tsx scripts/tests/start-browser-fixture.mts`,
+    gracefulShutdown: { signal: "SIGTERM", timeout: 15_000 },
     url: `http://localhost:${port}/`,
     reuseExistingServer: false,
     timeout: 180_000,

@@ -135,11 +135,18 @@ Neither a build nor a test run authorizes migration, backfill or deployment.
 
 ## Frontend deployment
 
-Treat a push to `main` as production-capable. Vercel has recorded ready
-production deployments for `main` SHAs including `5841c3a`, independently
-of Actions results. Enable the [sitemap hooks](seo/indexing.md#sitemap-dates)
-once per development clone before working directly on `main`. A normal push
-already includes the dates; it does not need a separate CLI deployment.
+Vercel builds pushes to `main` in parallel with Actions. On 2026-12-14 we
+configured and verified [Deployment Checks](https://vercel.com/thetextas-projects/portfolio/settings/build-and-deployment#deployment-checks)
+for `portfolio`: GitHub → `dates` → Production → Blocking. Automatic promotion
+to `dextery.dev` requires a passing `dates` result for the deployment SHA.
+Keep the job name unique and update Vercel if it changes. The broader `check`
+job is separate. Enable the [sitemap hooks](seo/indexing.md#sitemap-dates)
+once per development clone to catch stale dates before pushing.
+
+On the next production push, compare the deployment SHA with the Actions push
+run and confirm `dates` passed before domain assignment. If blocked, inspect
+the check on that SHA and push a corrected commit or rerun a transient failure.
+Do not force-promote to bypass the check.
 
 Manual CLI deployment is a separately approved production action.
 The documented Vercel target is `thetextas-projects/portfolio` (`dextery.dev`);
@@ -151,8 +158,8 @@ and browser artifacts from CLI uploads. The reviewed release sequence is:
 
 1. Select the intended first-parent release commit by checking it out in a
    full clone. Check the included manifest with `npm run seo:dates -- --check`.
-   Verify the production branch and automatic deployment settings separately. This repository's
-   workflow validates source; it doesn't control Vercel's Git integration.
+   Verify the production branch and automatic deployment settings separately.
+   A Git-free CLI upload cannot rely on the Git integration for this check.
 2. With `vercel` on PATH and the intended CLI account verified, run
    `npm run release:prepare`. This scans committed `HEAD`, extracts that SHA
    into a fresh `.tmp/release-*`, writes its dates there, runs

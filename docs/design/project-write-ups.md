@@ -342,6 +342,8 @@ Anya Kasuri uses an unscaled native preview after the introduction. The film
 diagram divides the row by sample aspect ratios and stacks portraits. The print
 comparison loads its own local WebGL2 renderer near the viewport, retaining a
 still if rendering fails. Both marbling speeds share a clock and fixed composition.
+The local highlight follows mouse movement during playback and clears when
+movement stops. Touch gestures scroll the article.
 Reduced motion starts paused. The diagram and print poster render without scripts.
 See `public/projects/anya-kasuri/write-up/sources.json` for the pinned shader,
 lettering and controlled renders.
