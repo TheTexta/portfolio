@@ -259,10 +259,12 @@ test("framed write-up titles stay readable on mobile and share larger-screen sca
   await page.goto("/");
   for (const width of widths) {
     await page.setViewportSize({ width, height: 1000 });
-    const homeType = await page.locator("h1").evaluate((title) => ({
-      fontSize: getComputedStyle(title).fontSize,
-      lineHeight: getComputedStyle(title).lineHeight,
-    }));
+    const homeType = await page
+      .locator("#landing-page h1")
+      .evaluate((title) => ({
+        fontSize: getComputedStyle(title).fontSize,
+        lineHeight: getComputedStyle(title).lineHeight,
+      }));
     homepageSizes.set(width, homeType.fontSize);
     expect(homeType.lineHeight).toBe(homeType.fontSize);
   }
