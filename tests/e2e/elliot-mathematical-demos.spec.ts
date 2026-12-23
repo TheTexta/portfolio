@@ -152,11 +152,8 @@ for (const kind of ["vectors", "clustering"] as const) {
     }
     await page.setViewportSize({ width: 768, height: 900 });
     await expect(scene).toHaveAttribute("data-phase", stages.at(-1)!);
-    await page
-      .getByRole("link", { name: "Back to projects", exact: true })
-      .first()
-      .click();
-    await expect(page).toHaveURL(/\/#project-elliotmairet$/);
+    await page.getByRole("link", { name: "Index", exact: true }).click();
+    await expect(page).toHaveURL("/#projects");
     await page.goBack();
     await expect(figure(page, kind)).toBeVisible();
     expect(errors).toEqual([]);

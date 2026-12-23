@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { waitForProjectRail } from "./fixtures/project-rail";
+import { waitForProjectGallery } from "./fixtures/project-rail";
 import {
   browserProjects,
   projectCatalog,
@@ -92,6 +92,7 @@ test("site header keeps edge controls independent of the gutter and content tick
     await expect(innerTicks).toHaveCSS("border-right-width", "1px");
     for (const [width, gutter] of [
       [320, 20],
+      [767, 20],
       [768, 32],
       [977, 32],
       [980, 32],
@@ -109,12 +110,12 @@ test("site header keeps edge controls independent of the gutter and content tick
       expect(tickBounds.x).toBeCloseTo(gutter, 0);
       expect(width - tickBounds.x - tickBounds.width).toBeCloseTo(gutter, 0);
       expect(tickBounds.y).toBeCloseTo(
-        headerBounds.y + headerBounds.height - 4,
+        headerBounds.y + headerBounds.height - (width < 768 ? 7 : 4),
         0,
       );
-      expect(tickBounds.height).toBeCloseTo(28, 0);
+      expect(tickBounds.height).toBeCloseTo(width < 768 ? 16 : 28, 0);
       expect(tickBounds.y + tickBounds.height).toBeCloseTo(
-        headerBounds.y + headerBounds.height + 24,
+        headerBounds.y + headerBounds.height + (width < 768 ? 9 : 24),
         0,
       );
       expect(headerBounds.height).toBeCloseTo(32, 0);
@@ -134,7 +135,7 @@ test("site header keeps edge controls independent of the gutter and content tick
         expect(innerBounds.height).toBeCloseTo(12, 0);
         if (path === "/") {
           const contentBounds = (await page
-            .locator("#contact ul")
+            .locator("#contact ul:visible")
             .locator("..")
             .locator("..")
             .boundingBox())!;
@@ -150,12 +151,33 @@ test("site header keeps edge controls independent of the gutter and content tick
   }
 });
 
-test("homepage header keeps About without a Contact link", async ({ page }) => {
+test("homepage header exposes only the brand on mobile and keeps the desktop controls", async ({
+  page,
+  isMobile,
+}) => {
   await page.goto("/");
   const navigation = page.getByRole("navigation", { name: "Site navigation" });
   await expect(
-    navigation.getByRole("link", { name: "About", exact: true }),
-  ).toHaveAttribute("href", "#about");
+    navigation.getByRole("link", { name: "Dexter Young" }),
+  ).toHaveAttribute("href", "/");
+  if (isMobile) {
+    const brand = navigation.getByRole("link");
+    await expect(brand).toHaveCount(1);
+    const bounds = (await brand.boundingBox())!;
+    expect(bounds.x + bounds.width / 2).toBeCloseTo(
+      page.viewportSize()!.width / 2,
+      0,
+    );
+    await expect(navigation.getByRole("button")).toHaveCount(0);
+    await expect(navigation.getByRole("checkbox")).toHaveCount(0);
+  } else {
+    await expect(
+      navigation.getByRole("link", { name: "About", exact: true }),
+    ).toHaveAttribute("href", "#about");
+    await expect(
+      navigation.getByRole("checkbox", { name: "Dark mode" }),
+    ).toBeVisible();
+  }
   await expect(
     navigation.getByRole("link", { name: "Contact", exact: true }),
   ).toHaveCount(0);
@@ -164,10 +186,81 @@ test("homepage header keeps About without a Contact link", async ({ page }) => {
   ).toBeVisible();
 });
 
-test("the write-up theme switch changes the page and only persists on desktop", async ({
+for (const reducedMotion of ["reduce", "no-preference"] as const) {
+  test(`mobile Contact opens over the article and preserves reading position with ${reducedMotion} motion`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, "Mobile article header");
+    await page.emulateMedia({ reducedMotion });
+    await page.goto("/write-ups/bot-or-not");
+    const nav = page.locator("main > header > nav");
+    const trigger = nav.getByRole("button", { name: "Contact", exact: true });
+    const sheet = nav.getByRole("region", { name: "Contact" });
+    await expect(nav.getByRole("link")).toHaveCount(1);
+    await expect(nav.getByRole("checkbox")).toHaveCount(0);
+    await expect(sheet).toBeHidden();
+    await page.evaluate(() => window.scrollTo(0, 640));
+    const position = await page.evaluate(() => window.scrollY);
+    expect(position).toBeGreaterThan(0);
+    await expect(trigger).toBeInViewport();
+    await trigger.tap();
+    const links = sheet.getByRole("link");
+    await expect(links).toHaveCount(4);
+    await expect(sheet).toHaveCSS("background-color", /0\.66\)$/);
+    await expect(links.first()).toHaveAttribute(
+      "href",
+      "https://github.com/TheTexta",
+    );
+    await expect(links.last()).toHaveAttribute("href", "/Dexter_Young_CV.pdf");
+    await expect(page.locator("main > header")).toHaveCSS("height", "32px");
+    await page.touchscreen.tap(150, 450);
+    await expect(sheet).toBeHidden();
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    await expect(sheet).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(links.first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await trigger.tap();
+    await expect(sheet).toBeVisible();
+    await trigger.tap();
+    await expect(sheet).toBeHidden();
+    expect(await page.evaluate(() => window.scrollY)).toBe(position);
+    await expect(page).toHaveURL("/write-ups/bot-or-not");
+  });
+}
+
+test("a mobile contact link receives the tap before the panel closes", async ({
   page,
   isMobile,
 }) => {
+  test.skip(!isMobile, "Mobile article header");
+  await page.route("**/Dexter_Young_CV.pdf", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<p>Resume preview</p>" }),
+  );
+  await page.goto("/write-ups/bot-or-not");
+  const nav = page.locator("main > header > nav");
+  await nav.getByRole("button", { name: "Contact", exact: true }).tap();
+  await nav.getByRole("link", { name: /resume/i }).tap();
+  await expect(page).toHaveURL("/Dexter_Young_CV.pdf");
+  await expect(page.getByText("Resume preview")).toBeVisible();
+});
+
+test("the write-up theme follows mobile system settings and keeps the desktop switch", async ({
+  page,
+  isMobile,
+}) => {
+  if (isMobile) {
+    await page.goto("/write-ups/bot-or-not");
+    for (const colorScheme of ["dark", "light"] as const) {
+      await page.emulateMedia({ colorScheme });
+      await expect(page.locator("html")).toHaveCSS("color-scheme", colorScheme);
+    }
+    return;
+  }
   // The server renders an unchecked input. Observe the hydrated control
   // following the system preference before testing keyboard interaction.
   await page.emulateMedia({ colorScheme: "dark" });
@@ -183,14 +276,19 @@ test("the write-up theme switch changes the page and only persists on desktop", 
   await expect(theme).toBeChecked();
   await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
 
+  await page.setViewportSize({ width: 700, height: 844 });
+  await expect(page.locator("html")).toHaveCSS("color-scheme", "light");
+  const contact = nav.getByRole("button", { name: "Contact", exact: true });
+  await contact.click();
+  await expect(nav.locator(":popover-open")).toHaveCount(1);
+  await page.setViewportSize({ width: 1024, height: 844 });
+  await expect(nav.locator(":popover-open")).toHaveCount(0);
+  await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
+
   await nav.getByRole("link", { name: "Index" }).click();
   await expect(page).toHaveURL("/#projects");
-  await expect(page.locator("html")).toHaveCSS(
-    "color-scheme",
-    isMobile ? "light" : "dark",
-  );
-  if (isMobile) await expect(theme).toBeHidden();
-  else await expect(theme).toBeChecked();
+  await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
+  await expect(theme).toBeChecked();
 });
 
 for (const reducedMotion of ["reduce", "no-preference"] as const) {
@@ -198,9 +296,11 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
     page,
   }) => {
     await page.emulateMedia({ reducedMotion });
+    await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto("/");
     await page.evaluate(() => document.fonts.ready);
-    const heading = page.getByRole("heading", {
+    const landing = page.locator("#landing-page");
+    const heading = landing.getByRole("heading", {
       name: "Dexter Young",
       level: 1,
     });
@@ -234,8 +334,31 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
     const corners = frame.locator(':scope > span[aria-hidden="true"]');
     await expect(corners).toHaveCount(4);
 
-    for (const width of [320, 375, 390, 430, 639, 640, 768, 1024, 1440]) {
-      await page.setViewportSize({ width, height: 900 });
+    for (const width of [320, 375, 390, 430, 639, 640, 767, 768, 1024, 1440]) {
+      const height = width === 1024 ? 720 : width === 1440 ? 1080 : 900;
+      await page.setViewportSize({ width, height });
+      expect(await page.evaluate(() => document.body.scrollWidth)).toBe(width);
+      if (width < 768) {
+        await expect(landing).toBeHidden();
+        await expect(heading).toBeHidden();
+        const biography = page.locator("[data-about-introduction]:visible");
+        await expect(biography).toBeVisible();
+        expect(
+          await biography.evaluate(
+            (node) => node.getBoundingClientRect().top + window.scrollY,
+          ),
+        ).toBeCloseTo(32, 0);
+        continue;
+      }
+      await expect(landing).toBeVisible();
+      await expect(landing).toHaveCSS("min-height", `${height}px`);
+      const landingBounds = (await landing.boundingBox())!;
+      expect(landingBounds.height).toBeGreaterThanOrEqual(height);
+      const content = (await landing.locator(":scope > div").boundingBox())!;
+      expect(content.y + content.height / 2).toBeCloseTo(
+        landingBounds.y + landingBounds.height / 2,
+        0,
+      );
       await heading.scrollIntoViewIfNeeded();
       await expect.poll(painted).toBe(true);
       const stroke = await outlines
@@ -285,69 +408,90 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
       expect(text.right, `Name right edge at ${width}px`).toBeLessThanOrEqual(
         text.innerRight + 1,
       );
-      expect(await page.evaluate(() => document.body.scrollWidth)).toBe(width);
-      if (width >= 640) {
-        await expect(heading).toHaveCSS(
-          "font-size",
-          width >= 1024 ? "96px" : "72px",
-        );
-        expect(frameBounds.height).toBeCloseTo(330, 0);
-      } else {
-        expect(frameBounds.height).toBeCloseTo(174, 0);
-      }
+      await expect(heading).toHaveCSS(
+        "font-size",
+        width >= 1024 ? "96px" : "72px",
+      );
+      expect(frameBounds.height).toBeCloseTo(330, 0);
+      expect(frameBounds.x + frameBounds.width / 2).toBeCloseTo(width / 2, 0);
     }
   });
 }
 
-test("three complete project rows fit below the mobile introduction", async ({
+test("mobile preserves the original landscape covers and caps portrait height", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await page.evaluate(() => document.fonts.ready);
-  await expect(page.locator("h1")).toHaveCSS("font-size", "56px");
-  expect(await page.locator("h1").boundingBox()).toEqual({
-    x: 8,
-    y: 270,
-    width: 374,
-    height: 82,
-  });
-  const rows = page.locator('[data-card-key^="mobile-table-"]');
-  expect((await rows.first().boundingBox())!.y).toBe(673);
-  const third = (await rows.nth(2).boundingBox())!;
-  expect(third.y + third.height).toBe(820);
-  await expect(rows.nth(2)).toBeInViewport({ ratio: 1 });
+  await waitForProjectGallery(page);
+  const covers = page.locator("#projects [data-project-trigger]");
+  await expect(covers).toHaveCount(browserProjects.length);
+  for (const [index, project] of browserProjects.entries()) {
+    const bounds = (await covers.nth(index).boundingBox())!;
+    expect(bounds.x).toBe(40);
+    expect(bounds.width).toBe(310);
+    const portrait =
+      project.id === "bur1alrites" ||
+      project.id === "nepobabiesruntheunderground";
+    const ratio =
+      project.id === "anya-kasuri"
+        ? 16 / 9
+        : project.posterWidth / project.posterHeight;
+    expect(bounds.height).toBeCloseTo(portrait ? 354 : bounds.width / ratio, 0);
+  }
+  await expect(page.locator("#projects iframe")).toHaveCount(0);
 });
 
-test("project browsing omits per-project number labels", async ({
+test("desktop and mobile use the original project posters and omit index numbers", async ({
   page,
-}, info) => {
+  isMobile,
+}) => {
   await page.goto("/");
-  const labels =
-    info.project.name === "mobile"
-      ? page.locator('button[aria-controls$="-preview"]')
-      : page.locator(".project-mini-view-info");
-  await expect(labels).toHaveCount(browserProjects.length);
-  await expect(labels.getByText(/^\d{2}$/)).toHaveCount(0);
+  await waitForProjectGallery(page);
+  const cards = page.locator("#projects article");
+  await expect(cards).toHaveCount(browserProjects.length);
+  await expect(cards.getByText(/^\d{2}$/)).toHaveCount(0);
+  for (const project of browserProjects) {
+    const card = page.locator(
+      `#projects article[data-project-id="${project.id}"]`,
+    );
+    await expect(card.locator("h3")).toHaveText(project.title);
+    const source = await card
+      .locator("[data-project-trigger] img")
+      .getAttribute("src");
+    const original =
+      project.id === "elliotmairet"
+        ? "/projects/posters/elliot-mairet.png"
+        : (project.previewPosterSrc ?? project.posterSrc);
+    expect(decodeURIComponent(source!)).toContain(original);
+    if (isMobile) {
+      await expect(card).toContainText(project.date);
+    } else {
+      const details = card.locator(".project-mini-view-info");
+      await expect(details).toContainText(project.technologies.join(" / "));
+      await expect(details).toContainText(project.summary);
+    }
+  }
 });
 
-test("mobile project previews include their stack and short description", async ({
+test("mobile project details reveal their stack and summary without opening a live frame", async ({
   page,
 }) => {
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/");
+    await waitForProjectGallery(page);
     for (const project of browserProjects) {
       const toggle = page.getByRole("button", {
-        name: project.title,
+        name: `${project.title} details`,
         exact: true,
       });
-      if ((await toggle.getAttribute("aria-expanded")) !== "true") {
-        await toggle.click();
-      }
+      await toggle.click();
+      await expect(toggle).toHaveAttribute("aria-expanded", "true");
       const panel = page.locator(
-        `#${await toggle.getAttribute("aria-controls")}`,
+        `[id="${await toggle.getAttribute("aria-controls")}"]`,
       );
+      await expect(panel).toBeVisible();
       await expect(panel.locator("p")).toHaveText([
         project.technologies.join(" / "),
         project.summary,
@@ -360,6 +504,7 @@ test("mobile project previews include their stack and short description", async 
           ),
         ).toBe(true);
       }
+      await expect(page.locator("#projects iframe")).toHaveCount(0);
     }
     expect(await page.evaluate(() => document.body.scrollWidth)).toBe(width);
   }
@@ -423,12 +568,95 @@ test("Elliot's source precedes its write-up and the overview preview is scaled t
   }
 });
 
-test("the contact hover sweep uses the panel's white in dark mode", async ({
+test("mobile sections share centred headings and align their rules and rows", async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await waitForProjectGallery(page);
+  for (const width of [320, 390, 767]) {
+    await page.setViewportSize({ width, height: 844 });
+    const sections = ["#projects", "#write-ups", "#contact"];
+    for (const selector of sections) {
+      const title = page.locator(selector).getByRole("heading", { level: 2 });
+      await expect(title).toBeVisible();
+      await expect(title).toHaveCSS("font-size", "12px");
+      await expect(title).toHaveCSS("font-weight", "600");
+      await expect(title).toHaveCSS("text-align", "center");
+      await expect(title).toHaveCSS("text-transform", "uppercase");
+      const rules = title
+        .locator("..")
+        .locator(':scope > span[aria-hidden="true"]');
+      const expanded = /^(none|matrix\(1, 0, 0, 1, 0, 0\))$/;
+      await expect(rules.first()).toHaveCSS("transform", expanded);
+      await expect(rules.last()).toHaveCSS("transform", expanded);
+      const [leading, ticks, trailing] = await rules.evaluateAll((nodes) =>
+        nodes.map((n) => n.getBoundingClientRect().toJSON()),
+      );
+      expect(leading.x).toBe(0);
+      expect(trailing.right).toBe(width);
+      expect(leading.width).toBeCloseTo(trailing.width, 0);
+      expect(ticks.x).toBe(20);
+      expect(ticks.right).toBe(width - 20);
+      expect(ticks.y + ticks.height / 2).toBeCloseTo(
+        leading.y + leading.height / 2,
+        0,
+      );
+      expect(ticks.height).toBe(28);
+    }
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Dexter Young",
+    );
+    const bio = (await page
+      .locator("[data-about-introduction]:visible")
+      .boundingBox())!;
+    await expect(
+      page.locator(
+        "section:has([data-about-introduction]:visible) ~ #projects",
+      ),
+    ).toHaveCount(1);
+    const projects = (await page.locator("#projects").boundingBox())!;
+    const articles = (await page.locator("#write-ups").boundingBox())!;
+    const contact = (await page.locator("#contact").boundingBox())!;
+    expect(projects.y).toBeCloseTo(bio.y + bio.height, 0);
+    expect(articles.y).toBeCloseTo(projects.y + projects.height, 0);
+    expect(contact.y).toBeCloseTo(articles.y + articles.height, 0);
+    for (const selector of ["#write-ups", "#contact"]) {
+      const list = page.locator(selector).getByRole("list");
+      const row = list.getByRole("link").first();
+      const bounds = (await row.boundingBox())!;
+      expect(bounds.x).toBe(20);
+      expect(bounds.height).toBe(48);
+      await expect(row).toHaveCSS("padding-left", "12px");
+      await expect(row).toHaveCSS("font-size", "12px");
+      for (const side of ["top", "bottom", "left", "right"])
+        await expect(list).toHaveCSS(`border-${side}-width`, "0px");
+    }
+    const links = page.locator("#contact").getByRole("link");
+    await expect(links).toHaveCount(4);
+    await expect(links.locator(":scope > span:first-child")).toHaveText([
+      "GitHub",
+      "LinkedIn",
+      "Email",
+      "Resume",
+    ]);
+    for (const label of await links
+      .locator(":scope > span:first-child")
+      .all()) {
+      await expect(label).toHaveCSS("font-weight", "600");
+      await expect(label).toHaveCSS("text-transform", "uppercase");
+    }
+  }
+});
+
+test("the desktop contact hover sweep uses the panel's white in dark mode", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 844 });
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/#contact");
-  await waitForProjectRail(page);
+  await waitForProjectGallery(page);
   await expect(page.locator("#contact")).toBeFocused();
   const link = page.locator("#contact").getByRole("link", { name: /GitHub/ });
   const sweep = link.locator('span[aria-hidden="true"]').first();
@@ -449,21 +677,27 @@ test("About keeps every write-up visible on mobile and bounds the desktop list",
   request,
 }, info) => {
   await page.goto("/#about");
-  await waitForProjectRail(page);
-  const about = page.getByRole("region", { name: "About", exact: true });
-  await expect(about).toBeFocused();
-  await expect(about.getByRole("heading", { name: "About" })).toBeVisible();
-  const introduction = about.locator("[data-about-introduction]");
+  await waitForProjectGallery(page);
+  const about = page.locator("#about");
+  await expect(about).toHaveAccessibleName("About");
+  const mobile = info.project.name === "mobile";
+  await expect(mobile ? page.locator("#write-ups") : about).toBeFocused();
+  await expect(about.getByRole("heading", { name: "About" })).toBeVisible({
+    visible: !mobile,
+  });
+  const introduction = page.locator("[data-about-introduction]:visible");
   await expect(introduction.locator("p")).toHaveCount(3);
   await expect(introduction).toContainText("McGill");
   await expect(introduction).toContainText("As Technical Director");
   const writeUpsHeading = about.getByRole("heading", {
     name: "Write ups",
-    level: 3,
+    level: mobile ? 2 : 3,
   });
   await expect(writeUpsHeading).toBeVisible();
   await expect(writeUpsHeading).toHaveCSS("text-transform", "uppercase");
-  await expect(writeUpsHeading.locator("..")).toHaveCSS("text-align", "center");
+  await expect(
+    mobile ? writeUpsHeading : writeUpsHeading.locator(".."),
+  ).toHaveCSS("text-align", "center");
   const navigation = about.getByRole("navigation", {
     name: "Project write-ups",
   });
@@ -476,11 +710,20 @@ test("About keeps every write-up visible on mobile and bounds the desktop list",
   const links = navigation.getByRole("link");
   await expect(links).toHaveCount(projects.length);
   await expect(links).toHaveText(projects.map((project) => project.title));
-  await expect(links.first()).toHaveCSS("justify-content", "flex-end");
-  await expect(links.first()).toHaveCSS("text-align", "right");
-  await expect(links.first()).toHaveCSS("font-size", "14px");
-  await expect(links.first()).toHaveCSS("line-height", "14px");
-  await expect(links.first()).toHaveCSS("font-weight", "500");
+  await expect(links.first()).toHaveCSS(
+    "justify-content",
+    mobile ? "flex-start" : "flex-end",
+  );
+  await expect(links.first()).toHaveCSS(
+    "text-align",
+    mobile ? "left" : "right",
+  );
+  await expect(links.first()).toHaveCSS("font-size", mobile ? "12px" : "14px");
+  await expect(links.first()).toHaveCSS(
+    "line-height",
+    mobile ? "12px" : "14px",
+  );
+  await expect(links.first()).toHaveCSS("font-weight", mobile ? "600" : "500");
   await expect(links.first()).toHaveCSS("letter-spacing", "normal");
   for (const [index, project] of projects.entries()) {
     await expect(links.nth(index)).toHaveAttribute(
@@ -498,23 +741,35 @@ test("About keeps every write-up visible on mobile and bounds the desktop list",
   expect(
     Math.abs(heading.x + heading.width / 2 - list!.x - list!.width / 2),
   ).toBeLessThan(1);
-  const ruleWidth = await panel.evaluate((element) =>
-    parseFloat(getComputedStyle(element, "::after").borderTopWidth),
-  );
-  expect(ruleWidth).toBe(1);
-  expect(panelBounds.y - list!.y).toBeCloseTo(24, 1);
-  expect(heading.y + heading.height).toBeCloseTo(panelBounds.y + ruleWidth, 1);
+  const corners = frame.locator(':scope > span[aria-hidden="true"]');
+  await expect(corners).toHaveCount(4);
   await expect(navigation).toHaveCSS("border-top-width", "0px");
-  await expect(frame.locator(':scope > span[aria-hidden="true"]')).toHaveCount(
-    4,
-  );
-  const canvasColor = await page
-    .locator("main")
-    .evaluate((element) => getComputedStyle(element).backgroundColor);
-  await expect(writeUpsHeading.locator("..")).toHaveCSS(
-    "background-color",
-    canvasColor,
-  );
+  if (mobile) {
+    await expect(corners.filter({ visible: true })).toHaveCount(0);
+    expect(
+      await panel.evaluate(
+        (element) => getComputedStyle(element, "::after").display,
+      ),
+    ).toBe("none");
+    expect(panelBounds.y).toBeCloseTo(list!.y, 1);
+  } else {
+    const ruleWidth = await panel.evaluate((element) =>
+      parseFloat(getComputedStyle(element, "::after").borderTopWidth),
+    );
+    expect(ruleWidth).toBe(1);
+    expect(panelBounds.y - list!.y).toBeCloseTo(24, 1);
+    expect(heading.y + heading.height).toBeCloseTo(
+      panelBounds.y + ruleWidth,
+      1,
+    );
+    const canvasColor = await page
+      .locator("main")
+      .evaluate((element) => getComputedStyle(element).backgroundColor);
+    await expect(writeUpsHeading.locator("..")).toHaveCSS(
+      "background-color",
+      canvasColor,
+    );
+  }
   await expect(page.locator("#contact [data-border-label]")).toHaveCount(0);
   await expect(
     page.locator("h1").locator("..").locator("[data-border-label]"),
@@ -525,17 +780,25 @@ test("About keeps every write-up visible on mobile and bounds the desktop list",
     expect(Math.abs(paragraph!.y - list!.y)).toBeLessThan(2);
     expect(list!.height).toBe(540);
   } else {
-    expect(list!.y - paragraph!.y - paragraph!.height).toBeCloseTo(32, 0);
+    const projectsBounds = (await page.locator("#projects").boundingBox())!;
+    expect(projectsBounds.y).toBeCloseTo(paragraph!.y + paragraph!.height, 0);
+    expect(list!.y - projectsBounds.y - projectsBounds.height).toBeCloseTo(
+      66,
+      0,
+    );
     const height = 48 * projects.length + (projects.length - 1);
-    expect(list!.height).toBe(height + 2 * 24);
+    expect(list!.height).toBe(height + 24);
     await expect(navigation).toHaveCSS("height", `${height}px`);
     const listBounds = (await navigation.boundingBox())!;
     const contactHeading = (await page
       .getByRole("heading", { name: "Contact", exact: true })
       .boundingBox())!;
     expect(
-      contactHeading.y - listBounds.y - listBounds.height,
-    ).toBeGreaterThanOrEqual(96);
+      contactHeading.y +
+        contactHeading.height / 2 -
+        listBounds.y -
+        listBounds.height,
+    ).toBeCloseTo(24 + 33, 0);
   }
   const writeUpRow = await links.first().boundingBox();
   expect(writeUpRow!.height).toBe(48);
@@ -560,7 +823,7 @@ test("About keeps every write-up visible on mobile and bounds the desktop list",
       rowBounds.x + rowBounds.width - 44,
       0,
     );
-    await expect(links.first()).toHaveCSS("padding-right", "0px");
+    await expect(links.first()).toHaveCSS("padding-right", "12px");
     expect(
       await navigation.evaluate(
         (element) => element.scrollHeight === element.clientHeight,
@@ -615,7 +878,9 @@ test("write-up synopses expand on hover, keyboard focus and touch without losing
 }, info) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/#about");
-  await expect(page.locator("#about")).toBeFocused();
+  await expect(
+    page.locator(info.project.name === "mobile" ? "#write-ups" : "#about"),
+  ).toBeFocused();
   const navigation = page.getByRole("navigation", {
     name: "Project write-ups",
   });
@@ -744,17 +1009,11 @@ test("touch-only large screens retain separate synopsis and navigation actions",
 
 test("keyboard close restores the originating project after changing projects", async ({
   page,
-}, info) => {
+}) => {
   await page.goto("/");
-  const mobile = info.project.name === "mobile";
-  if (mobile)
-    await page
-      .getByRole("button", { name: "Photo Node-Gallery", exact: true })
-      .click();
+  await waitForProjectGallery(page);
   const trigger = page.getByRole("button", {
-    name: mobile
-      ? "Open Photo Node-Gallery focus view"
-      : "Show Photo Node-Gallery in focus view",
+    name: "Show Photo Node-Gallery in focus view",
     exact: true,
   });
   await trigger.focus();
@@ -786,17 +1045,11 @@ test("keyboard close restores the originating project after changing projects", 
 
 test("back and forward synchronize the focus view and restore focus", async ({
   page,
-}, info) => {
+}) => {
   await page.goto("/");
-  if (info.project.name === "mobile")
-    await page
-      .getByRole("button", { name: "Photo Node-Gallery", exact: true })
-      .click();
+  await waitForProjectGallery(page);
   const trigger = page.getByRole("button", {
-    name:
-      info.project.name === "mobile"
-        ? "Open Photo Node-Gallery focus view"
-        : "Show Photo Node-Gallery in focus view",
+    name: "Show Photo Node-Gallery in focus view",
     exact: true,
   });
   await trigger.focus();
@@ -835,24 +1088,48 @@ test("deep links open the right project and reject messages from the wrong frame
   await expect(page).toHaveURL("https://elliotmairet.com/photos/test");
 });
 
-test("mobile accordion opens another project and close restores its trigger", async ({
+test("the mobile focus view restores the expanded caption and its originating poster", async ({
   page,
 }, info) => {
-  test.skip(info.project.name !== "mobile", "Mobile project table only");
+  test.skip(info.project.name !== "mobile", "Mobile project gallery");
   await page.goto("/");
-  const row = page.getByRole("button", { name: "bur1alrites", exact: true });
-  await row.click();
-  await expect(row).toHaveAttribute("aria-expanded", "true");
+  await waitForProjectGallery(page);
+  const toggle = page.getByRole("button", {
+    name: "bur1alrites details",
+    exact: true,
+  });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
   const trigger = page.getByRole("button", {
-    name: "Open bur1alrites focus view",
+    name: "Show bur1alrites in focus view",
     exact: true,
   });
   await trigger.click();
-  await page.getByRole("button", { name: "Close project focus" }).focus();
   await page
     .getByRole("button", { name: "Close project focus" })
     .press("Enter");
   await expect(trigger).toBeFocused();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+});
+
+test("closing after a layout change returns to the same project in view", async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto("/");
+  await waitForProjectGallery(page);
+  const trigger = page.getByRole("button", {
+    name: "Show nepobabiesruntheunderground in focus view",
+  });
+  await trigger.press("Enter");
+  await expect(page.locator(".project-focus-view")).toBeFocused();
+  await page.setViewportSize({ width: isMobile ? 1024 : 390, height: 844 });
+  await expect(page.locator("main > header").getByRole("checkbox")).toBeVisible(
+    { visible: isMobile },
+  );
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toBeInViewport({ ratio: 0.5 });
 });
 
 test("closing a later desktop project restores visible keyboard focus", async ({
@@ -861,7 +1138,7 @@ test("closing a later desktop project restores visible keyboard focus", async ({
   test.skip(info.project.name !== "desktop", "Desktop rail only");
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/");
-  await waitForProjectRail(page);
+  await waitForProjectGallery(page);
   const trigger = page.getByRole("button", {
     name: "Show nepobabiesruntheunderground in focus view",
     exact: true,

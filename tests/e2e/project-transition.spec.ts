@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { waitForProjectRail } from "./fixtures/project-rail";
+import { waitForProjectGallery } from "./fixtures/project-rail";
 
 async function sampleTransition(page: Page, direction: "open" | "close") {
   return page.evaluateHandle((direction) => {
@@ -53,7 +53,7 @@ test("Back before the first preview frame cancels the pending open", async ({
   const trigger = page.getByRole("button", {
     name: "Show Photo Node-Gallery in focus view",
   });
-  await waitForProjectRail(page);
+  await waitForProjectGallery(page);
   await trigger.focus();
   await expect(trigger).toBeFocused();
   const pending = await trigger.evaluate((el) => {
@@ -121,16 +121,9 @@ test("the poster stays visible until the live preview loads and returns to its o
     route.fulfill({ json: { nodes: [], links: [] } }),
   );
   await page.goto("/");
-  if (mobile) {
-    await page
-      .getByRole("button", { name: "Elliot Mairet", exact: true })
-      .click();
-    const panel = page.locator('[id^="mobile-table-elliot"][id$="-preview"]');
-    await expect
-      .poll(() => panel.evaluate((el) => el.clientHeight === el.scrollHeight))
-      .toBe(true);
-  } else {
-    // Move through a wrap so restoring the initial DOM order alone isn't enough.
+  await waitForProjectGallery(page);
+  if (!mobile) {
+    // Recycle cards before opening so a DOM-order reset would be observable.
     await page.locator(".project-rail").evaluate((rail) => {
       rail.dispatchEvent(
         new WheelEvent("wheel", { deltaX: 810, bubbles: true }),
@@ -143,9 +136,9 @@ test("the poster stays visible until the live preview loads and returns to its o
   await trigger.focus();
   // Exercise both directions: a poster low on the page and one above the
   // final mobile preview. Capture actual frame positions, not just the end.
-  await page.locator("#projects").evaluate((gallery, mobile) => {
-    gallery.scrollIntoView({ block: "start" });
-    window.scrollBy(0, mobile ? 165 : -230);
+  await trigger.evaluate((cover, mobile) => {
+    cover.scrollIntoView({ block: "start" });
+    window.scrollBy(0, mobile ? -80 : -380);
   }, mobile);
   const before = await trigger.boundingBox();
   const scroll = await page.evaluate(() => window.scrollY);

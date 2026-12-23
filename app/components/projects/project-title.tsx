@@ -8,6 +8,7 @@ const projectTitleStyles = cva("font-display [font-synthesis:none]", {
   variants: {
     context: {
       rail: "text-[1.3125rem]",
+      gallery: "text-[min(1.3125rem,7.35cqi)] leading-6",
       mobile: "text-[1.3125rem]",
       focus: "text-[clamp(1.75rem,3vw,3rem)]",
       caseStudy: "text-[clamp(2.75rem,7vw,6.5rem)]",
@@ -23,6 +24,21 @@ const projectTitleStyles = cva("font-display [font-synthesis:none]", {
     } satisfies Record<ProjectTitleTreatment, string | null>,
   },
   compoundVariants: [
+    {
+      context: "gallery",
+      treatment: "bur1alrites",
+      className: "text-[1.15rem] leading-6",
+    },
+    {
+      context: "gallery",
+      treatment: "elliot-mairet",
+      className: "font-semibold tracking-[-0.025em]",
+    },
+    {
+      context: "gallery",
+      treatment: "nepo",
+      className: "text-[min(1.3125rem,6.6cqi)] leading-6",
+    },
     {
       context: ["rail", "mobile"],
       treatment: "grailed",

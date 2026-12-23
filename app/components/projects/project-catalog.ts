@@ -225,7 +225,7 @@ const projectCatalogDefinition = [
     posterWidth: 2160,
     posterHeight: 1350,
     posterAlt:
-      "Black-and-white Elliot Mairet photograph of people gathered beneath fabric",
+      "Elliot Mairet’s photography archive with a colour palette above a grid of photographs",
     posterAspectRatio: 1.6,
     previewKind: "html",
     previewScale: 0.85,

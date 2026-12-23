@@ -1,0 +1,112 @@
+.trigger:has(+ .panel:popover-open)::after {
+  clip-path: inset(0);
+  opacity: 1;
+}
+
+.panel {
+  position: fixed;
+  inset: 2rem 0 0;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: clip;
+  overscroll-behavior: contain;
+  background: transparent;
+  pointer-events: none;
+  color: rgb(var(--ink-rgb));
+  display: none;
+}
+
+@media (width < 48rem) {
+  .panel:popover-open {
+    display: block;
+    background: rgb(var(--canvas-rgb) / 66%);
+    pointer-events: auto;
+  }
+}
+
+.paper {
+  position: relative;
+  max-height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-bottom: 1.5rem;
+  background: rgb(var(--canvas-rgb));
+}
+
+/* Carry the two 20px gutter marks through the bottom rule. */
+.paper > div {
+  position: relative;
+}
+.paper > div::after {
+  content: "";
+  position: absolute;
+  inset: 100% -1px auto;
+  height: 0.8125rem;
+  border-inline: 1px solid currentColor;
+  pointer-events: none;
+}
+
+/* The rule draws inwards from each edge after the two ticks extend. */
+.paper::before,
+.paper::after {
+  content: "";
+  position: absolute;
+  bottom: calc(1.5rem - 1px);
+  width: 50%;
+  height: 1px;
+  background: rgb(var(--ink-rgb));
+}
+
+.paper::before {
+  left: 0;
+  transform-origin: left;
+}
+
+.paper::after {
+  right: 0;
+  transform-origin: right;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .panel {
+    --pull-ease: cubic-bezier(0.24, 0.78, 0.38, 1);
+    transition:
+      background-color var(--motion-state) var(--pull-ease),
+      display var(--motion-state) allow-discrete,
+      overlay var(--motion-state) allow-discrete;
+  }
+
+  .paper {
+    clip-path: inset(0 0 100%);
+    transition: clip-path var(--motion-state) var(--pull-ease);
+  }
+
+  .panel:popover-open .paper {
+    clip-path: inset(0);
+  }
+
+  .panel:popover-open .paper::before,
+  .panel:popover-open .paper::after {
+    animation: close-rule var(--motion-fast) var(--pull-ease)
+      var(--motion-state) backwards;
+  }
+
+  @starting-style {
+    .panel:popover-open {
+      background-color: transparent;
+    }
+
+    .panel:popover-open .paper {
+      clip-path: inset(0 0 100%);
+    }
+  }
+}
+
+@keyframes close-rule {
+  from {
+    transform: scaleX(0);
+  }
+}

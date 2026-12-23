@@ -9,7 +9,10 @@ import {
 } from "../../app/components/projects/project-routes";
 import { SITE_ORIGIN } from "../../lib/site-config";
 import { inspectHtml } from "../../scripts/seo/indexing-checks";
-import { waitForProjectRail } from "./fixtures/project-rail";
+import {
+  waitForProjectGallery,
+  waitForProjectRail,
+} from "./fixtures/project-rail";
 
 const writeUps = browserProjects.filter((project) => project.writeUpHref);
 
@@ -43,10 +46,9 @@ async function expectHome(page: Page) {
   await page.waitForLoadState("load", { timeout: 5000 });
   await expect(page.locator(".project-focus-view")).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
-  await waitForProjectRail(page);
-  await expect(page.locator("#projects .project-rail-track")).toHaveCSS(
-    "animation-name",
-    "none",
+  await waitForProjectGallery(page);
+  await expect(page.locator("#projects [data-project-trigger]")).toHaveCount(
+    browserProjects.length,
   );
 }
 
@@ -56,8 +58,6 @@ async function activateHeaderLink(
   isMobile: boolean,
 ) {
   if (!isMobile) return link.click();
-  // Mobile navigation deliberately scrolls away. Keyboard focus reveals it
-  // without resetting the section scroll that these navigation tests measure.
   await page.keyboard.press("Tab");
   await link.focus();
   await expect(link).toBeFocused();
@@ -221,13 +221,22 @@ test("embedded navigation leaves document history alone and restores its origina
   ).toEqual(before);
 });
 
+// The legacy #about link should still land readers on the article list.
+function sectionTarget(page: Page, id: string) {
+  return page.locator(
+    id === "about" && page.viewportSize()!.width < 768
+      ? "#write-ups"
+      : `#${id}`,
+  );
+}
+
 async function expectSection(page: Page, id: string) {
   await expect(page).toHaveURL(new RegExp(`#${id}$`));
   await expect(page.locator(".project-focus-view")).toHaveCount(0);
-  await expect(page.locator(`#${id}`)).toHaveCSS("outline-style", "none");
+  await expect(sectionTarget(page, id)).toHaveCSS("outline-style", "none");
   await expect
     .poll(() =>
-      page.locator(`#${id}`).evaluate((element) => {
+      sectionTarget(page, id).evaluate((element) => {
         const top = element.getBoundingClientRect().top + window.scrollY;
         const margin = parseFloat(getComputedStyle(element).scrollMarginTop);
         const max = document.documentElement.scrollHeight - window.innerHeight;
@@ -244,7 +253,7 @@ test("direct section links focus their target without stealing descendant focus"
 }) => {
   for (const id of ["about", "contact"]) {
     await page.goto(`/#${id}`);
-    const section = page.locator(`#${id}`);
+    const section = sectionTarget(page, id);
     await expect(section).toBeFocused();
     const link = section.getByRole("link").first();
     await link.focus();
@@ -258,34 +267,46 @@ test("direct section links focus their target without stealing descendant focus"
 
 test("article return links do not highlight section targets", async ({
   page,
+  isMobile,
 }) => {
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
-    for (const [article, label, target] of [
-      ["tvm-discord-bot", "Back to projects", "about"],
-      ["elliot-mairet", "Index", "projects"],
-    ]) {
-      await page.goto(`/write-ups/${article}`);
-      const link = page.getByRole("link", { name: label, exact: true });
-      await link.focus();
-      await link.press("Enter");
-      await expectSection(page, target);
-      const section = page.locator(`#${target}`);
-      await section.focus();
-      await expect(section).toBeFocused();
-      await expect(section).toHaveCSS("outline-style", "none");
+    if (isMobile) {
+      await page.goto("/write-ups/tvm-discord-bot");
+      await page
+        .getByRole("link", { name: "Dexter Young", exact: true })
+        .press("Enter");
+      await expectHome(page);
+    } else {
+      for (const [article, label, target] of [
+        ["tvm-discord-bot", "write-ups", "about"],
+        ["elliot-mairet", "Index", "projects"],
+      ]) {
+        await page.goto(`/write-ups/${article}`);
+        const link = page.getByRole("link", { name: label, exact: true });
+        await link.focus();
+        await link.press("Enter");
+        await expectSection(page, target);
+        const section = sectionTarget(page, target);
+        await section.focus();
+        await expect(section).toBeFocused();
+        await expect(section).toHaveCSS("outline-style", "none");
+      }
     }
-    const about = page
+    const headerLink = page
       .getByRole("navigation", { name: "Site navigation" })
-      .getByRole("link", { name: "About", exact: true });
-    await about.focus();
-    await expect(about).toHaveCSS("outline-style", "solid");
-    await expect(about).toHaveCSS("outline-width", "1px");
-    await expect(about).toHaveCSS("outline-offset", "3px");
+      .getByRole("link", {
+        name: isMobile ? "Dexter Young" : "About",
+        exact: true,
+      });
+    await headerLink.focus();
+    await expect(headerLink).toHaveCSS("outline-style", "solid");
+    await expect(headerLink).toHaveCSS("outline-width", "1px");
+    await expect(headerLink).toHaveCSS("outline-offset", "3px");
   }
 });
 
-test("touch navigation opens About and returns home", async ({
+test("the mobile brand remains pinned and returns home after scrolling", async ({
   page,
   isMobile,
 }) => {
@@ -293,12 +314,11 @@ test("touch navigation opens About and returns home", async ({
   await page.goto("/");
   await expectHome(page);
   const nav = page.getByRole("navigation", { name: "Site navigation" });
-  await nav.getByRole("link", { name: "About", exact: true }).tap();
-  await expectSection(page, "about");
-  // Reveal the non-sticky mobile header but keep a measurable scroll offset.
-  // A locator tap would scroll the partially visible link fully into view.
+  await expect(
+    nav.getByRole("link", { name: "About", exact: true }),
+  ).toHaveCount(0);
   const home = nav.getByRole("link", { name: "Dexter Young", exact: true });
-  await page.evaluate(() => window.scrollTo({ top: 8, behavior: "instant" }));
+  await page.evaluate(() => window.scrollTo({ top: 650, behavior: "instant" }));
   await expect(home).toBeInViewport();
   const point = await home.evaluate((link) => {
     const box = link.getBoundingClientRect();
@@ -318,16 +338,17 @@ test("the home brand resets project focus, section scroll, and history", async (
 }) => {
   for (const hash of ["", "#about", "#contact", "#project-elliotmairet"]) {
     await page.goto(`/${hash}`);
-    if (!hash) await waitForProjectRail(page);
+    if (!hash) await waitForProjectGallery(page);
     if (hash === "#about" || hash === "#contact") {
-      await expect(page.locator(hash)).toBeFocused();
+      await expect(sectionTarget(page, hash.slice(1))).toBeFocused();
       await expectSection(page, hash.slice(1));
     }
     if (!hash)
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     if (hash.startsWith("#project-"))
       await expect(page.locator(".project-focus-view")).toBeVisible();
-    else if (hash) await expect(page.locator(hash)).toBeFocused();
+    else if (hash)
+      await expect(sectionTarget(page, hash.slice(1))).toBeFocused();
     const home = page
       .getByRole("navigation", { name: "Site navigation" })
       .getByRole("link", { name: "Dexter Young", exact: true });
@@ -383,6 +404,7 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
     page,
     isMobile,
   }) => {
+    test.skip(isMobile, "About is desktop-only");
     await page.emulateMedia({ reducedMotion });
     await page.goto("/#project-elliotmairet");
     await expect(page.locator(".project-focus-view")).toBeVisible();
@@ -400,6 +422,7 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
 for (const project of writeUps) {
   test(`${project.title} write-up returns to its project, the index, and home`, async ({
     page,
+    isMobile,
   }) => {
     const openWriteUp = async () => {
       const focusView = page.getByRole("region", {
@@ -420,18 +443,23 @@ for (const project of writeUps) {
     await page.goto(`/#project-${project.id}`);
     await openWriteUp();
     await expect(page).toHaveURL(new RegExp(`${project.writeUpHref}$`));
-    await page
-      .getByRole("link", { name: "Back to projects", exact: true })
-      .click();
+    await expect(page.locator("article > footer")).toHaveCount(0);
+    await page.goBack();
     await expect(page).toHaveURL(new RegExp(`#project-${project.id}$`));
     await expect(
       page.getByRole("region", { name: `${project.title} focus view` }),
     ).toBeVisible();
     await openWriteUp();
-    await page.getByRole("link", { name: "Index", exact: true }).click();
-    await expectSection(page, "projects");
-    await page.goBack();
-    await expect(page).toHaveURL(new RegExp(`${project.writeUpHref}$`));
+    if (isMobile) {
+      await expect(
+        page.getByRole("button", { name: "Contact", exact: true }),
+      ).toBeVisible();
+    } else {
+      await page.getByRole("link", { name: "Index", exact: true }).click();
+      await expectSection(page, "projects");
+      await page.goBack();
+      await expect(page).toHaveURL(new RegExp(`${project.writeUpHref}$`));
+    }
     await page
       .getByRole("navigation", {
         name: `${project.title} navigation`,
@@ -443,23 +471,17 @@ for (const project of writeUps) {
   });
 }
 
-test("keyboard About link preserves its destination after opening a rail project", async ({
+test("the desktop About link preserves its destination after opening a rail project", async ({
   page,
 }, info) => {
+  test.skip(
+    info.project.name !== "desktop",
+    "The mobile header has no About link.",
+  );
   await page.goto("/#projects");
-  if (info.project.name === "mobile") {
-    const accordion = page.getByRole("button", {
-      name: "Photo Node-Gallery",
-      exact: true,
-    });
-    if ((await accordion.getAttribute("aria-expanded")) !== "true")
-      await accordion.click();
-  }
+  await waitForProjectGallery(page);
   const trigger = page.getByRole("button", {
-    name:
-      info.project.name === "mobile"
-        ? "Open Photo Node-Gallery focus view"
-        : "Show Photo Node-Gallery in focus view",
+    name: "Show Photo Node-Gallery in focus view",
     exact: true,
   });
   await trigger.focus();

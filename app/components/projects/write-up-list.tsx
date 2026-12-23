@@ -33,7 +33,7 @@ export default function WriteUpList({
             <li
               key={project.id}
               data-write-up-id={project.id}
-              className="border-b border-ink last:border-b-0"
+              className="border-b border-ink/25 last:border-b-0 md:border-ink"
               onPointerEnter={(event) => {
                 if (
                   event.pointerType === "mouse" &&
@@ -82,7 +82,7 @@ export default function WriteUpList({
                   aria-expanded={expanded}
                   aria-controls={synopsisId}
                   aria-describedby={expanded ? synopsisId : undefined}
-                  className="flex h-12 min-w-0 flex-1 items-center justify-end pl-3 text-right text-sm leading-none font-medium tracking-normal uppercase hover:underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink md:[@media(hover:hover)_and_(pointer:fine)]:pr-3"
+                  className="flex h-12 min-w-0 flex-1 items-center justify-start px-3 text-left text-xs leading-none font-semibold tracking-normal uppercase hover:underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink md:justify-end md:text-right md:text-sm md:font-medium"
                   onKeyDown={(event) => {
                     if (event.key === " ") {
                       event.preventDefault();
@@ -104,10 +104,10 @@ export default function WriteUpList({
                     )
                   }
                 >
-                  <span aria-hidden="true" className="relative size-3">
-                    <span className="absolute inset-x-0 top-1/2 h-px bg-current" />
+                  <span aria-hidden="true" className="relative size-[13px]">
+                    <span className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-current" />
                     {!expanded ? (
-                      <span className="absolute inset-y-0 left-1/2 w-px bg-current" />
+                      <span className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-current" />
                     ) : null}
                   </span>
                 </button>

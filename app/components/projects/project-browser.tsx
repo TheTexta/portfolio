@@ -10,7 +10,9 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
+import ProjectGallery from "./project-gallery";
 import { useProjectBrowserNavigation } from "./use-project-browser-navigation";
 
 import {
@@ -40,6 +42,18 @@ import styles from "@/app/components/projects/project-browser.module.css";
 import { projectHoverCssTransition } from "./project-hover-motion";
 
 const RAIL_ONE = projectCatalog;
+const RAIL_QUERY = "(min-width: 48rem)";
+
+function subscribeToRailLayout(onChange: () => void) {
+  const query = window.matchMedia(RAIL_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+function getRailLayout() {
+  return window.matchMedia(RAIL_QUERY).matches;
+}
+
 const MOTION_EASE = [0.22, 1, 0.36, 1] as const;
 const MOTION_DURATION = 0.65;
 const SIDE_PREVIEW_VIEWPORT_WIDTH = 1024;
@@ -355,6 +369,7 @@ function MobileProjectTable({
 }
 
 type FocusCarouselProps = {
+  mobile: boolean;
   projectId: ProjectId;
   transitionProjectId: ProjectId | null;
   onChange: (projectId: ProjectId) => void;
@@ -362,6 +377,7 @@ type FocusCarouselProps = {
 };
 
 function FocusCarousel({
+  mobile,
   projectId,
   transitionProjectId,
   onChange,
@@ -413,6 +429,8 @@ function FocusCarousel({
     >
       <div className="project-focus-stage relative mx-auto w-full overflow-hidden p-2 md:p-[clamp(0.5rem,1.25vw,1.25rem)]">
         {projectCatalog.map((project) => {
+          // Side previews are live on desktop. Keep a single viewer on phones.
+          if (mobile && project.id !== projectId) return null;
           const position =
             project.id === previous.id
               ? "previous"
@@ -479,8 +497,9 @@ function FocusCarousel({
           >
             <div className="min-h-20 min-w-0">
               <div className="project-focus-meta flex flex-wrap items-center gap-x-4 gap-y-2">
-                <Eyebrow>
-                  {current.number} / {current.eyebrow}
+                <Eyebrow className={mobile ? "tracking-normal" : undefined}>
+                  {!mobile && `${current.number} / `}
+                  {current.eyebrow}
                 </Eyebrow>
                 <span className="text-[0.625rem] leading-none font-medium text-muted uppercase">
                   {current.technologies.join(" / ")}
@@ -495,7 +514,7 @@ function FocusCarousel({
               {current.sourceHref ? (
                 <ActionLink
                   href={current.sourceHref}
-                  className="w-full sm:w-auto"
+                  className="w-full max-md:tracking-normal sm:w-auto"
                 >
                   View source
                 </ActionLink>
@@ -503,7 +522,7 @@ function FocusCarousel({
               {current.writeUpHref ? (
                 <ActionLink
                   href={current.writeUpHref}
-                  className="w-full sm:w-auto"
+                  className="w-full max-md:tracking-normal sm:w-auto"
                 >
                   write up
                 </ActionLink>
@@ -512,7 +531,7 @@ function FocusCarousel({
                 <ActionLink
                   href={current.experienceHref ?? current.liveHref ?? "/"}
                   variant="primary"
-                  className="w-full sm:w-auto"
+                  className="w-full max-md:tracking-normal sm:w-auto"
                 >
                   Launch experience
                   <ArrowUpRight aria-hidden className="size-4" />
@@ -671,6 +690,14 @@ export default function ProjectBrowser({
     changeFocusedProject,
   } = useProjectBrowserNavigation({ embedded, onFocusChange });
   const focusedProject = focusedProjectId ? getProject(focusedProjectId) : null;
+  // CSS picks the initial layout before hydration. Mount just the active
+  // browser afterwards, restarting the rail when the viewport widens.
+  const desktop = useSyncExternalStore<boolean | null>(
+    subscribeToRailLayout,
+    getRailLayout,
+    () => null,
+  );
+  const mobile = !embedded && desktop === false;
   const railAreaRef = useRef<HTMLDivElement>(null);
   const firstRailTrackRef = useRef<HTMLDivElement>(null);
   const firstRailGroupRef = useRef<HTMLDivElement>(null);
@@ -690,7 +717,7 @@ export default function ProjectBrowser({
   useProjectRailMotion({
     allowManualScroll: !embedded,
     containerRef: railAreaRef,
-    enabled: focusedProjectId === null,
+    enabled: (embedded || desktop === true) && focusedProjectId === null,
     paused: railPaused,
     rails: railMotion,
   });
@@ -722,7 +749,7 @@ export default function ProjectBrowser({
       tabIndex={-1}
       className={cn(
         "outline-none",
-        embedded ? "min-w-0" : "scroll-mt-12",
+        embedded ? "min-w-0" : "scroll-mt-[42px] md:scroll-mt-12",
         styles.root,
         embedded && styles.embedded,
       )}
@@ -733,9 +760,20 @@ export default function ProjectBrowser({
       }}
     >
       <EditorialRuleHeading
-        className={cn("project-heading", focusedProject && "sm:px-0 lg:px-0")}
+        className={cn("project-heading", focusedProject && "md:px-0 lg:px-0")}
       >
-        {focusedProject ? (
+        {focusedProject && mobile ? (
+          <span
+            className={cn(
+              "block",
+              focusedProject.titleTreatment === "nepo"
+                ? "text-[min(var(--medium-text-size),6.25cqi)]"
+                : "text-[min(var(--medium-text-size),9cqi)]",
+            )}
+          >
+            {focusedProject.title}
+          </span>
+        ) : focusedProject ? (
           <ProjectTitle
             context="focus"
             treatment={focusedProject.titleTreatment}
@@ -755,12 +793,13 @@ export default function ProjectBrowser({
 
       {focusedProjectId ? (
         <FocusCarousel
+          mobile={mobile}
           projectId={focusedProjectId}
           transitionProjectId={embedded ? null : focusedProjectId}
           onChange={changeFocusedProject}
           onClose={closeFocus}
         />
-      ) : (
+      ) : embedded ? (
         <div className="project-list pt-4">
           <div className="sm:hidden">
             <MobileProjectTable
@@ -771,6 +810,19 @@ export default function ProjectBrowser({
             />
           </div>
           <div className="hidden sm:block">{rails}</div>
+        </div>
+      ) : (
+        <div className="project-list md:pt-10">
+          {desktop !== true && (
+            <div className="md:hidden">
+              <ProjectGallery
+                expandedKey={mobileExpandedKey}
+                onToggle={setMobileExpandedKey}
+                onFocusProject={openFocus}
+              />
+            </div>
+          )}
+          {desktop !== false && <div className="hidden md:block">{rails}</div>}
         </div>
       )}
     </div>

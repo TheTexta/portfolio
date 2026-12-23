@@ -10,6 +10,7 @@ test.beforeEach(async ({ context }) => {
 
 test("write-up-only projects stay out of cards and the opening follows owner copy", async ({
   page,
+  isMobile,
 }) => {
   await page.goto("/");
   for (const id of ["tvm-discord-bot", "portfolio-design", "bot-or-not"]) {
@@ -20,8 +21,10 @@ test("write-up-only projects stay out of cards and the opening follows owner cop
     await page.goto(`/write-ups/${id}`);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(
-      page.getByRole("link", { name: "Back to projects", exact: true }),
-    ).toHaveAttribute("href", "/#about");
+      page
+        .locator("main > header")
+        .getByRole("link", { name: "Dexter Young", exact: true }),
+    ).toHaveAttribute("href", "/");
     await page.goto("/");
   }
   await expect(
@@ -31,11 +34,13 @@ test("write-up-only projects stay out of cards and the opening follows owner cop
         exact: true,
       },
     ),
-  ).toBeVisible();
+  ).toBeVisible({ visible: !isMobile });
   await expect(
     page.getByText(/Computer science student at McGill, graduating/),
   ).toHaveCount(0);
-  await expect(page.locator("[data-about-introduction] > p")).toHaveText([
+  await expect(
+    page.locator("[data-about-introduction]:visible > p"),
+  ).toHaveText([
     "I’m a software developer studying computer science at McGill, with a minor in music technology. I’m interested in how software shapes the way people present and explore visual media. My projects include photography galleries organised around colour and node graphs, alongside interactive 3D portfolios.",
     "At TVM, McGill’s student television service, I develop a Discord bot that supports membership and production workflows. As Technical Director, I also manage a CAD $15,000 equipment budget, maintain servers and lead workshops for a community of 150 members.",
     "I’m also interested in making second-hand shopping easier. I develop Grailed Plus, an open-source browser extension that helps shoppers compare resale listings across marketplaces and uses on-device image matching to find similar items.",
@@ -62,25 +67,25 @@ test("portfolio design uses live shared components without changing the article 
   });
   await expect(frame).toBeVisible();
   await expect(frame.getByRole("checkbox")).toHaveCount(0);
-  // The frame is a typography example. Appearance now belongs to the shared
-  // article navbar, including its temporary mobile reading preference.
   const theme = page
     .getByRole("navigation", {
       name: "Portfolio design navigation",
       exact: true,
     })
     .getByRole("checkbox", { name: "Dark mode", exact: true });
-  await expect(theme).toBeVisible();
-  const wasChecked = await theme.isChecked();
-  await theme.focus();
-  await theme.press("Space");
-  await expect(theme).toBeChecked({ checked: !wasChecked });
-  await expect(page.locator("html")).toHaveClass(
-    wasChecked ? /^(?!.*\bdark\b)/ : /\bdark\b/,
-  );
-  await theme.press("Space");
-  await expect(theme).toBeChecked({ checked: wasChecked });
-  if (info.project.name === "mobile") {
+  if (info.project.name === "desktop") {
+    await expect(theme).toBeVisible();
+    const wasChecked = await theme.isChecked();
+    await theme.focus();
+    await theme.press("Space");
+    await expect(theme).toBeChecked({ checked: !wasChecked });
+    await expect(page.locator("html")).toHaveClass(
+      wasChecked ? /^(?!.*\bdark\b)/ : /\bdark\b/,
+    );
+    await theme.press("Space");
+    await expect(theme).toBeChecked({ checked: wasChecked });
+  } else {
+    await expect(theme).toBeHidden();
     await page.emulateMedia({ colorScheme: "dark" });
     await expect(page.locator("html")).toHaveClass(/dark/);
     await page.emulateMedia({ colorScheme: "light" });
@@ -164,12 +169,10 @@ test("portfolio design uses live shared components without changing the article 
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(
     page.viewportSize()!.width,
   );
-  await expect(
-    article.getByRole("link", { name: "Back to projects", exact: true }),
-  ).toHaveAttribute("href", "/#about");
+  await expect(article.locator(":scope > footer")).toHaveCount(0);
 });
 
-test("Figma write-up metadata and links share a wrapping row above the lead", async ({
+test("write-ups separate labelled details and project links with rules above the lead", async ({
   page,
 }) => {
   // This case compiles every write-up on a cold dev server.
@@ -179,10 +182,10 @@ test("Figma write-up metadata and links share a wrapping row above the lead", as
   )) {
     await page.goto(project.writeUpHref!);
     const details = page.locator('dl[aria-label="Project details"]');
-    await expect(details).toHaveCSS("display", "flex");
-    await expect(details).toHaveCSS("flex-wrap", "wrap");
-    await expect(details).toHaveCSS("border-top-width", "0px");
-    await expect(details).toHaveCSS("border-bottom-width", "0px");
+    await expect(details).toHaveCSS("display", "grid");
+    await expect(details.locator("dt")).toHaveText(["Year", "Role", "Status"]);
+    for (const term of await details.locator("dt").all())
+      await expect(term).toBeVisible();
     const header = page.locator("[data-write-up-header]");
     const titleBounds = (await header.locator("h1").boundingBox())!;
     const frameBounds = (await header
@@ -195,8 +198,9 @@ test("Figma write-up metadata and links share a wrapping row above the lead", as
     const meta = header.locator("[data-write-up-meta]");
     const metaBounds = (await meta.boundingBox())!;
     const detailsBounds = (await details.boundingBox())!;
-    await expect(meta).toHaveCSS("display", "flex");
-    await expect(meta).toHaveCSS("flex-wrap", "wrap");
+    await expect(meta).toHaveCSS("border-top-width", "1px");
+    await expect(meta).toHaveCSS("border-bottom-width", "1px");
+    await expect(meta.locator("nav")).toHaveCSS("border-top-width", "1px");
     await expect(header.locator("h1")).toHaveCSS("text-align", "center");
     expect(
       Math.abs(
@@ -216,26 +220,31 @@ test("Figma write-up metadata and links share a wrapping row above the lead", as
     expect(leadBounds.y).toBeGreaterThanOrEqual(
       metaBounds.y + metaBounds.height + 16,
     );
-    if (project.id === "elliotmairet" && page.viewportSize()!.width >= 1024) {
-      expect(
-        Math.abs(
-          detailsBounds.y +
-            detailsBounds.height / 2 -
-            (linksBounds.y + linksBounds.height / 2),
-        ),
-      ).toBeLessThan(1);
-      expect(linksBounds.x).toBeGreaterThan(
-        detailsBounds.x + detailsBounds.width,
-      );
+    expect(linksBounds.y).toBeCloseTo(
+      detailsBounds.y + detailsBounds.height,
+      1,
+    );
+    expect(linksBounds.width).toBeCloseTo(detailsBounds.width, 1);
+    const links = await meta.locator("nav a").evaluateAll((items) =>
+      items.map((item) => {
+        const { x, y, width, height } = item.getBoundingClientRect();
+        return { x, y, width, height };
+      }),
+    );
+    expect(links.length).toBeGreaterThan(0);
+    for (const [index, link] of links.entries()) {
+      expect(link.height).toBeGreaterThanOrEqual(44);
+      if (page.viewportSize()!.width < 768) {
+        expect(link.width).toBeCloseTo(linksBounds.width, 1);
+        if (index) expect(link.y).toBeGreaterThan(links[index - 1].y);
+      } else {
+        expect(link.y).toBeCloseTo(links[0].y, 1);
+        if (index) expect(link.x).toBeGreaterThan(links[index - 1].x);
+      }
     }
-    await expect(
-      details.locator('img[src$="detail-separator.svg"]'),
-    ).toHaveCount(2);
     await expect(details.locator("dd").nth(0)).toHaveText(project.date);
     await expect(details.locator("dd").nth(1)).toContainText(project.role);
     await expect(details.locator("dd").nth(2)).toContainText(project.status);
-    for (const term of await details.locator("dt").all())
-      await expect(term).toHaveClass("sr-only");
     expect(await page.evaluate(() => document.body.scrollWidth)).toBe(
       page.viewportSize()!.width,
     );
@@ -250,10 +259,12 @@ test("framed write-up titles stay readable on mobile and share larger-screen sca
   await page.goto("/");
   for (const width of widths) {
     await page.setViewportSize({ width, height: 1000 });
-    const homeType = await page.locator("h1").evaluate((title) => ({
-      fontSize: getComputedStyle(title).fontSize,
-      lineHeight: getComputedStyle(title).lineHeight,
-    }));
+    const homeType = await page
+      .locator("#landing-page h1")
+      .evaluate((title) => ({
+        fontSize: getComputedStyle(title).fontSize,
+        lineHeight: getComputedStyle(title).lineHeight,
+      }));
     homepageSizes.set(width, homeType.fontSize);
     expect(homeType.lineHeight).toBe(homeType.fontSize);
   }
@@ -270,6 +281,7 @@ test("framed write-up titles stay readable on mobile and share larger-screen sca
           const frameBounds = frame.getBoundingClientRect();
           const titleBounds = title.getBoundingClientRect();
           return {
+            inset: frameBounds.x,
             fontSize: getComputedStyle(title).fontSize,
             lineHeight: getComputedStyle(title).lineHeight,
             fitsText: title.scrollWidth <= title.clientWidth,
@@ -286,11 +298,16 @@ test("framed write-up titles stay readable on mobile and share larger-screen sca
           };
         });
       expect(dimensions, `${project.title} at ${width}px`).toMatchObject({
-        fontSize: homepageSizes.get(width),
         fitsText: true,
         fitsFrame: true,
         pageOverflows: false,
       });
+      if (width < 768) {
+        expect(dimensions.inset).toBeGreaterThanOrEqual(width < 640 ? 20 : 32);
+        expect(parseFloat(dimensions.fontSize)).toBeLessThanOrEqual(40);
+      } else {
+        expect(dimensions.fontSize).toBe(homepageSizes.get(width));
+      }
       expect(dimensions.centreOffset).toBeLessThan(1);
       expect(dimensions.lineHeight).toBe(dimensions.fontSize);
       if (project.id === "portfolio-design") {
@@ -347,6 +364,18 @@ for (const colorScheme of ["light", "dark"] as const) {
             .toBe("1");
         }
       }
+      if (info.project.name === "mobile") {
+        if (path !== "/") {
+          await page.keyboard.press("Tab");
+          const contact = nav.getByRole("button", {
+            name: "Contact",
+            exact: true,
+          });
+          await expect(contact).toBeFocused();
+          await expectRing(contact);
+        }
+        continue;
+      }
       await page.keyboard.press("Tab");
       const section = nav.getByRole("link", {
         name: path === "/" ? "About" : "Index",
@@ -354,12 +383,11 @@ for (const colorScheme of ["light", "dark"] as const) {
       });
       await expect(section).toBeFocused();
       await expectRing(section);
-      if (info.project.name === "desktop" || path !== "/") {
-        await page.keyboard.press("Tab");
-        const theme = nav.getByRole("checkbox");
-        await expect(theme).toBeFocused();
-        await expectRing(theme.locator(".."));
-      }
+
+      await page.keyboard.press("Tab");
+      const theme = nav.getByRole("checkbox");
+      await expect(theme).toBeFocused();
+      await expectRing(theme.locator(".."));
     }
   });
 }
@@ -377,10 +405,10 @@ test("Contact deep links move the next keyboard step to contact actions", async 
     }
     await expect(page.locator("#contact")).toBeFocused();
     await page.keyboard.press("Tab");
-    await expect(page.locator("#contact a").first()).toBeFocused();
+    await expect(page.locator("#contact a:visible").first()).toBeFocused();
     for (let i = 0; i < 3; i++) await page.keyboard.press("Tab");
     await expect(
-      page.locator('#contact a[href="/Dexter_Young_CV.pdf"]'),
+      page.locator('#contact a[href="/Dexter_Young_CV.pdf"]:visible'),
     ).toBeFocused();
   }
 });

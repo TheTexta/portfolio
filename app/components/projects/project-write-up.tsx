@@ -1,12 +1,8 @@
 import Image from "next/image";
-import Link from "next/link";
 import { type ComponentProps, type ReactNode } from "react";
 
-import {
-  getProjectReturnHref,
-  projectCatalog,
-  type ProjectDefinition,
-} from "./project-catalog";
+import type { ProjectDefinition } from "./project-catalog";
+import styles from "./project-write-up.module.css";
 import WriteUpContents from "./write-up-contents";
 import {
   BorderContainer,
@@ -24,11 +20,6 @@ export default function ProjectWriteUp({
   project: ProjectDefinition;
   contents: WriteUpContentsEntry[];
 }) {
-  const writeUps = projectCatalog.filter((entry) => entry.writeUpHref);
-  const index = writeUps.findIndex((entry) => entry.id === project.id);
-  const previous = writeUps[(index - 1 + writeUps.length) % writeUps.length];
-  const next = writeUps[(index + 1) % writeUps.length];
-
   return (
     <>
       <aside
@@ -41,44 +32,17 @@ export default function ProjectWriteUp({
       </aside>
       <article
         id="write-up-article"
+        data-project={project.id}
         tabIndex={-1}
-        className="mx-auto w-[calc(100%-2.5rem)] max-w-2xl scroll-mt-20 pt-20 pb-28 text-base leading-[1.8] wrap-break-word outline-none sm:w-[calc(100%-4rem)] lg:w-2/3"
+        className="mx-auto w-[calc(100%-2.5rem)] max-w-2xl scroll-mt-20 pt-9 pb-16 text-base leading-[1.8] wrap-break-word outline-none sm:w-[calc(100%-4rem)] md:pt-20 md:pb-28 lg:w-2/3"
         aria-labelledby="write-up-title"
       >
         <div
           id="write-up-body"
-          className="flow-root [&>:first-child]:mt-0 [&>:last-child]:mb-0 [&>[data-write-up-header]_a]:underline [&>[data-write-up-header]_a]:underline-offset-[0.2em]"
+          className="flow-root [&>:first-child]:mt-0 [&>:last-child]:mb-0"
         >
           {children}
         </div>
-
-        <footer className="mt-16 border-t border-ink py-12 text-sm leading-5">
-          <nav
-            aria-label="More write-ups"
-            className="flex items-start justify-between gap-3"
-          >
-            <Link
-              href={previous.writeUpHref!}
-              rel="prev"
-              className="flex-1 underline underline-offset-[0.2em]"
-            >
-              ← {previous.title}
-            </Link>
-            <Link
-              href={next.writeUpHref!}
-              rel="next"
-              className="flex-1 text-right underline underline-offset-[0.2em]"
-            >
-              {next.title} →
-            </Link>
-          </nav>
-          <Link
-            href={getProjectReturnHref(project)}
-            className="mt-8 block w-fit underline underline-offset-[0.2em]"
-          >
-            Back to projects
-          </Link>
-        </footer>
       </article>
     </>
   );
@@ -89,6 +53,7 @@ export function WriteUpBody({ children }: { children: ReactNode }) {
     <div
       id="write-up-content"
       className={cn(
+        styles.body,
         "flow-root [&>:last-child]:mb-0",
         "[&_[data-write-up-heading]]:scroll-mt-20 [&_[data-write-up-heading]]:outline-none",
         "[&>h2]:mt-12 [&>h2]:mb-5 [&>h2]:font-sans [&>h2]:text-2xl [&>h2]:leading-tight [&>h2]:font-semibold [&>h2]:text-balance",
@@ -110,13 +75,13 @@ export function WriteUpTitle({
   return (
     <BorderContainer
       data-write-up-title
-      centerWidth="min(36.5rem, calc(100% - 1.125rem))"
-      className="h-auto grid-rows-[minmax(2.875rem,1fr)_auto_minmax(2.875rem,1fr)] sm:grid-rows-[minmax(3.75rem,1fr)_auto_minmax(3.75rem,1fr)] sm:py-12"
+      centerWidth="min(36.5rem, calc(100% - 1.5rem))"
+      className="h-auto grid-rows-[1.5rem_auto_1.5rem] md:grid-rows-[minmax(3.75rem,1fr)_auto_minmax(3.75rem,1fr)] md:py-12"
     >
       <h1
         {...props}
         id="write-up-title"
-        className={cn("framed-title py-[0.23em]", className)}
+        className={cn("framed-title py-[0.23em]", styles.title, className)}
       >
         <span>{children}</span>
       </h1>
@@ -126,10 +91,7 @@ export function WriteUpTitle({
 
 export function WriteUpProjectMeta({ children }: { children: ReactNode }) {
   return (
-    <div
-      data-write-up-meta
-      className="flex flex-wrap items-center justify-between gap-x-8 gap-y-1 py-3 [&>nav]:flex [&>nav]:flex-wrap [&>nav]:gap-x-5 [&>nav]:gap-y-2 [&>nav]:text-sm [&>nav]:leading-5"
-    >
+    <div data-write-up-meta className={styles.meta}>
       {children}
     </div>
   );
@@ -184,31 +146,14 @@ export function WriteUpProjectDetails({
   project: ProjectDefinition;
 }) {
   return (
-    <dl
-      aria-label="Project details"
-      className="flex flex-wrap gap-y-2 text-sm leading-5 text-muted"
-    >
+    <dl aria-label="Project details">
       {[
-        ["Period", project.date],
-        ["Contribution", project.role],
+        ["Year", project.date],
+        ["Role", project.role],
         ["Status", project.status],
-      ].map(([label, value], index) => (
-        <div
-          key={label}
-          className={cn("flex min-w-0 items-start", index > 0 && "ml-2")}
-        >
-          {index > 0 ? (
-            <span aria-hidden className="relative mr-2 h-5 w-px shrink-0">
-              <Image
-                src="/projects/write-up/detail-separator.svg"
-                alt=""
-                width={20}
-                height={1}
-                className="absolute top-1/2 left-1/2 max-w-none -translate-1/2 rotate-90 dark:invert"
-              />
-            </span>
-          ) : null}
-          <dt className="sr-only">{label}</dt>
+      ].map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
           <dd>{value}</dd>
         </div>
       ))}

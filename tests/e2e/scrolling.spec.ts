@@ -4,6 +4,7 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
   test(`scrolling stays native with hidden scrollbars and ${reducedMotion} motion`, async ({
     page,
     context,
+    isMobile,
   }) => {
     await page.emulateMedia({ reducedMotion });
     await context.route("https://**/*", (route) =>
@@ -38,11 +39,23 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
       "overflow-y",
       page.viewportSize()!.width >= 768 ? "auto" : "visible",
     );
-    await expect(page.locator(".project-rail")).toHaveCSS(
+    expect(
+      await page
+        .locator("#projects .project-list")
+        .evaluate((gallery) => gallery.scrollWidth === gallery.clientWidth),
+    ).toBe(true);
+
+    if (isMobile) {
+      await page.evaluate(() => window.scrollTo(0, 400));
+      await expect(page.locator("main > header")).toBeInViewport();
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(400);
+      return;
+    }
+
+    await expect(page.locator("#projects .project-rail")).toHaveCSS(
       "scrollbar-width",
       "none",
     );
-
     const aboutTop = await page.evaluate(() => {
       window.scrollTo(0, 0);
       document.querySelector<HTMLAnchorElement>('a[href="#about"]')!.click();

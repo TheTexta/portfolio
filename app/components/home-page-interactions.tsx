@@ -89,13 +89,17 @@ export function HomeSectionFocus() {
   useEffect(() => {
     const focusSection = (event?: Event) => {
       const id = window.location.hash.slice(1);
-      if (id === "about" || id === "contact") {
+      if (id === "about" || id === "contact" || id === "write-ups") {
         if (event?.type === "hashchange") {
           // Native hash entries have no router state. Reconcile the current
           // entry so a pending project-hash restore cannot overwrite it later.
           router.replace(window.location.href, { scroll: false });
         }
-        const target = document.getElementById(id);
+        // Legacy #about links point at the index below the gallery on phones.
+        const mobileIndex =
+          id === "about" && window.matchMedia("(width < 48rem)").matches;
+        const target = document.getElementById(mobileIndex ? "write-ups" : id);
+        if (mobileIndex) target?.scrollIntoView({ block: "start" });
         if (target && !target.contains(document.activeElement))
           target.focus({ preventScroll: true });
       }

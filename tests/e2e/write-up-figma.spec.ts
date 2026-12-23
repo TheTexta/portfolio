@@ -37,12 +37,11 @@ test("Elliot's shared article matches the reference frame and preview geometry",
   expect((await icon.boundingBox())!.height).toBe(24);
   await expect(icon).toHaveJSProperty("complete", true);
   await expect(icon).toHaveJSProperty("naturalWidth", 24);
-  for (const separator of await article.locator("dl img").all()) {
-    const bounds = (await separator.boundingBox())!;
-    expect(bounds.width).toBeCloseTo(1, 0);
-    expect(bounds.height).toBeCloseTo(20, 0);
-    await expect(separator).toHaveJSProperty("naturalWidth", 20);
-  }
+  await expect(article.locator("dl > div + div")).toHaveCount(2);
+  await expect(article.locator("dl > div + div").first()).toHaveCSS(
+    "border-left-width",
+    "1px",
+  );
   const images = article.locator(
     "figure:not(:has([data-animation-player])) img",
   );
@@ -62,52 +61,45 @@ test("Elliot's shared article matches the reference frame and preview geometry",
   }
 });
 
-test("previous and next write-ups cycle through every article in catalogue order", async ({
+test("each write-up ends after the article and keeps the home link in its header", async ({
   page,
 }) => {
   const articles = projectCatalog.filter((project) => project.writeUpHref);
-  expect(articles.map((project) => project.writeUpHref)).toEqual([
-    "/write-ups/grailed-plus",
-    "/write-ups/tvm-discord-bot",
-    "/write-ups/photo-graph",
-    "/write-ups/elliot-mairet",
-    "/write-ups/bur1alrites",
-    "/write-ups/anya-kasuri",
-    "/write-ups/bot-or-not",
-    "/write-ups/portfolio-design",
-  ]);
-  for (let i = 0; i < articles.length; i++) {
-    const project = articles[i];
-    const previous = articles[(i - 1 + articles.length) % articles.length];
-    const next = articles[(i + 1) % articles.length];
+  expect(articles).toHaveLength(8);
+  for (const project of articles) {
     await page.goto(project.writeUpHref!);
-    const footer = page.locator("article > footer");
-    await expect(footer).toHaveCSS("margin-top", "64px");
-    await expect(footer).toHaveCSS("padding-top", "48px");
-    await expect(footer).toHaveCSS("padding-bottom", "48px");
-    const nav = footer.getByRole("navigation", { name: "More write-ups" });
-    await expect(nav.locator('a[rel="prev"]')).toHaveAttribute(
-      "href",
-      previous.writeUpHref!,
+    const article = page.locator("#write-up-article");
+    await expect(article.getByRole("heading", { level: 1 })).toHaveText(
+      project.title,
     );
-    await expect(nav.locator('a[rel="prev"]')).toHaveText(
-      `← ${previous.title}`,
+    await expect(
+      page
+        .locator("main > header")
+        .getByRole("link", { name: "Dexter Young", exact: true }),
+    ).toHaveAttribute("href", "/");
+    await expect(
+      article.locator('footer, a[rel="prev"], a[rel="next"]'),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("navigation", { name: "More write-ups" }),
+    ).toHaveCount(0);
+    await expect(page.locator("main + footer")).toBeHidden();
+    await expect(article.locator("[data-write-up-lead]")).toHaveCSS(
+      "text-align",
+      "justify",
     );
-    await expect(nav.locator('a[rel="next"]')).toHaveAttribute(
-      "href",
-      next.writeUpHref!,
+    await expect(article.locator("#write-up-content > p").first()).toHaveCSS(
+      "text-align",
+      "justify",
     );
-    await expect(nav.locator('a[rel="next"]')).toHaveText(`${next.title} →`);
-    await expect(nav.locator('a[rel="next"]')).toHaveCSS("text-align", "right");
+    if (page.viewportSize()!.width < 768) {
+      await expect(article.locator("#write-up-content > h2").first()).toHaveCSS(
+        "text-align",
+        "center",
+      );
+    }
     expect(
       await page.evaluate(() => document.body.scrollWidth > innerWidth),
     ).toBe(false);
   }
-  const next = page.locator('article > footer a[rel="next"]');
-  await next.focus();
-  await expect(next).toBeFocused();
-  await expect(next).toHaveCSS("outline-style", "solid");
-  await next.press("Enter");
-  await expect(page).toHaveURL(articles[0].writeUpHref!);
-  await expect(page.locator("h1")).toHaveText(articles[0].title);
 });
