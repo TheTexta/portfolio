@@ -2339,9 +2339,13 @@ for (const density of [1, 2]) {
               };
             }
           ).crowdedGraphTextures;
+          const textures = [...state.textures.values()];
           return {
             screenWidth: state.heroScreenWidth,
-            hero: [...state.textures.values()].find(({ id }) => id === "1"),
+            hero: textures.find(({ id }) => id === "1"),
+            backgroundWidths: textures
+              .filter(({ id }) => id !== "1")
+              .map(({ width }) => width),
             count: state.textures.size,
             peakBytes: state.peakBytes,
           };
@@ -2350,31 +2354,27 @@ for (const density of [1, 2]) {
         .poll(async () => (await sample()).count, { timeout: 20_000 })
         .toBe(103);
       const initialWidth = (await sample()).hero!.width;
+      // At z=-2500 the final tiers are 64/128px. Fitting the rounded SVG
+      // height to whole texture rows can cost one row's worth of width.
+      const minThumbnail = 64 * density - Math.ceil(aspectRatio);
       await page
         .getByRole("button", { name: "Close graph controls", exact: true })
         .click();
       for (let pass = 0; pass < 2; pass += 1) {
-        for (let step = 0; step < 80; step += 1) {
-          const before = (await sample()).screenWidth;
-          if (before >= 1440 * 0.8) break;
-          await canvas.dispatchEvent("wheel", {
-            deltaY: before < 1440 * 0.4 ? -100 : -10,
-            deltaMode: 0,
-            ctrlKey: false,
-          });
-          await expect
-            .poll(async () => (await sample()).screenWidth)
-            .toBeGreaterThan(before);
-        }
+        await zoomCrowdedGraph(canvas);
         const screenWidth = (await sample()).screenWidth;
         expect(screenWidth).toBeGreaterThanOrEqual(1440 * 0.8);
         expect(screenWidth).toBeLessThan(1440 * 1.05);
-        await expect
-          .poll(async () => (await sample()).hero?.width ?? 0, {
-            timeout: 15_000,
-          })
-          .toBeGreaterThanOrEqual(Math.floor(screenWidth * density) - 1);
+        // The foreground can finish before the last 112px → 128px upgrades.
+        const requiredWidth = Math.floor(screenWidth * density) - 1;
+        await expect(async () => {
+          const { hero, backgroundWidths: widths } = await sample();
+          expect(hero?.width).toBeGreaterThanOrEqual(requiredWidth);
+          expect(widths).toHaveLength(102);
+          expect(Math.min(...widths)).toBeGreaterThanOrEqual(minThumbnail);
+        }).toPass({ timeout: 15_000 });
         const closeUp = await sample();
+        expect(closeUp.hero!.width).toBeGreaterThanOrEqual(requiredWidth);
         expect(closeUp.hero!.width).toBeGreaterThan(initialWidth);
         expect(closeUp.count).toBe(103);
         expect(closeUp.peakBytes).toBeLessThanOrEqual(
@@ -3096,3 +3096,36 @@ test("completing a delayed 3D import does not replace or defocus the browser", a
     release();
   }
 });
+
+// Drive each wheel step from the rendered WebGL projection, without
+// a round trip to the test runner for every intermediate frame.
+async function zoomCrowdedGraph(canvas: Locator) {
+  const widths = await canvas.evaluate(async (element) => {
+    const state = Reflect.get(window, "crowdedGraphTextures") as {
+      heroScreenWidth: number;
+    };
+    const measured = [state.heroScreenWidth];
+    for (let step = 0; step < 80; step += 1) {
+      const before = state.heroScreenWidth;
+      if (before >= 1440 * 0.8) break;
+      element.dispatchEvent(
+        new WheelEvent("wheel", {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          deltaY: before < 1440 * 0.4 ? -100 : -10,
+        }),
+      );
+      const deadline = performance.now() + 5000;
+      while (state.heroScreenWidth <= before) {
+        if (performance.now() >= deadline)
+          throw Error(`No zoom after wheel step ${step + 1}`);
+        await new Promise<number>((resolve) => requestAnimationFrame(resolve));
+      }
+      measured.push(state.heroScreenWidth);
+    }
+    return measured;
+  });
+  for (let i = 1; i < widths.length; i++)
+    expect(widths[i]).toBeGreaterThan(widths[i - 1]);
+}
