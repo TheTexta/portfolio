@@ -423,7 +423,12 @@ for (const project of writeUps) {
   test(`${project.title} write-up returns to its project, the index, and home`, async ({
     page,
     isMobile,
+    request,
   }) => {
+    // Compile the destination on the dev server before timing keyboard navigation.
+    if (!project.writeUpHref) throw new Error("Missing write-up route");
+    const article = await request.get(project.writeUpHref, { maxRedirects: 0 });
+    expect(article.status()).toBe(200);
     const openWriteUp = async () => {
       const focusView = page.getByRole("region", {
         name: `${project.title} focus view`,
