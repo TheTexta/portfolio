@@ -553,7 +553,7 @@ function FocusPreviewContent({
 }) {
   const frameRef = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
-  const reveal = useCallback(() => setReady(true), []);
+  const reveal = useCallback((loaded = true) => setReady(loaded), []);
   const { width, height } = useElementSize(frameRef, {
     preserveLastNonZero: true,
   });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 
@@ -17,7 +17,7 @@ import {
 type GrailedPlusPreviewProps = {
   className?: string;
   keepMounted?: boolean;
-  onPreviewReady?: () => void;
+  onPreviewReady?: (ready?: boolean) => void;
 };
 
 const GRAILED_PLUS_HERO_PREVIEW_ROUTE = `${PROJECT_ROUTES.grailedPlus}?view=hero`;
@@ -36,17 +36,21 @@ export default function GrailedPlusPreview({
     PROJECT_ROUTES.grailedPlus,
     GRAILED_PLUS_HERO_PREVIEW_ROUTE,
   );
-  const frameSize = useElementSize(frameRef);
+  const frameSize = useElementSize(frameRef, {
+    preserveLastNonZero: keepMounted,
+  });
 
   const previewScale =
     frameSize.width / (DESKTOP_PREVIEW_WIDTH - PREVIEW_SCROLLBAR_GUTTER);
   const hasMeasuredFrame = previewScale > 0;
   const isNarrowFrame =
     hasMeasuredFrame && frameSize.width < NARROW_PREVIEW_BREAKPOINT;
+  const [heroReady, setHeroReady] = useState(false);
+  const showHero = hasMeasuredFrame && !isNarrowFrame;
 
   useEffect(() => {
-    if (isNarrowFrame) onPreviewReady?.();
-  }, [isNarrowFrame, onPreviewReady]);
+    onPreviewReady?.(isNarrowFrame || heroReady);
+  }, [isNarrowFrame, heroReady, onPreviewReady]);
 
   return (
     <div
@@ -85,7 +89,7 @@ export default function GrailedPlusPreview({
           </span>
         </Link>
       ) : null}
-      {(!isNarrowFrame || keepMounted) && (
+      {(showHero || (keepMounted && heroReady)) && (
         <iframe
           ref={iframeRef}
           src={GRAILED_PLUS_HERO_PREVIEW_ROUTE}
@@ -102,9 +106,9 @@ export default function GrailedPlusPreview({
           onMouseLeave={iframeClick.onMouseLeave}
           onLoad={() => {
             iframeClick.onLoad();
-            onPreviewReady?.();
+            setHeroReady(true);
           }}
-          onError={onPreviewReady}
+          onError={() => setHeroReady(true)}
           className={cn(
             "absolute top-0 left-0 block border-0 bg-canvas",
             isNarrowFrame && "invisible",

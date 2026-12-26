@@ -421,6 +421,7 @@ export function useProjectBrowserNavigation({
 
   const openFocus = useCallback(
     (projectId: ProjectId, cardKey: string) => {
+      if (!embedded && readProjectHash() === projectId) return;
       railScrollYRef.current = window.scrollY;
       railScrollLeftRef.current =
         galleryRef.current?.querySelector(".project-rail")?.scrollLeft ?? 0;
@@ -431,7 +432,7 @@ export function useProjectBrowserNavigation({
       };
       setProjectHash(projectId);
     },
-    [setProjectHash],
+    [embedded, setProjectHash],
   );
 
   const closeFocus = useCallback(

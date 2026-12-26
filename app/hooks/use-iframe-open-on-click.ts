@@ -172,20 +172,27 @@ export function useIframeOpenOnClick(
     // Focusing an iframe blurs its parent. Give a clicked link time to report
     // its destination before opening the project's home page as a fallback.
     const handleWindowBlur = () => {
+      const target = iframeRef.current;
       if (
+        !target ||
         !pointerInsideRef.current ||
         bridgeReadyRef.current ||
         document.visibilityState !== "visible" ||
-        document.activeElement !== iframeRef.current
+        document.activeElement !== target
       ) {
         return;
       }
 
       clearFallback();
-      fallbackTimerRef.current = window.setTimeout(
-        openFallback,
-        FALLBACK_DELAY_MS,
-      );
+      fallbackTimerRef.current = window.setTimeout(() => {
+        fallbackTimerRef.current = null;
+        if (
+          target === iframeRef.current &&
+          !target.closest("[inert]") &&
+          !document.hidden
+        )
+          openFallback();
+      }, FALLBACK_DELAY_MS);
     };
 
     window.addEventListener("message", handleMessage);

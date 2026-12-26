@@ -38,8 +38,6 @@ type GrailedPlusLiveDemoProps = {
   parentDarkMode?: boolean;
   eager?: boolean;
   feature: GrailedPlusDemoFeature;
-  onVersionChange?: (version: string | null) => void;
-  resetToken?: number;
   title: string;
 };
 
@@ -49,7 +47,6 @@ type DemoMessage = {
   type?: unknown;
   feature?: unknown;
   height?: unknown;
-  extensionVersion?: unknown;
   state?: unknown;
 };
 
@@ -112,8 +109,6 @@ export default function GrailedPlusLiveDemo({
   parentDarkMode,
   eager = false,
   feature,
-  onVersionChange,
-  resetToken,
   title,
 }: GrailedPlusLiveDemoProps) {
   const descriptionId = useId();
@@ -144,7 +139,7 @@ export default function GrailedPlusLiveDemo({
 
   const sendCommand = useCallback(
     (
-      type: "setCurrency" | "setDarkMode" | "theme" | "reset" | "frame",
+      type: "setCurrency" | "setDarkMode" | "theme" | "frame",
       payload?: object,
     ) => {
       const demoWindow = iframeRef.current?.contentWindow;
@@ -237,8 +232,8 @@ export default function GrailedPlusLiveDemo({
     }
 
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry?.isIntersecting) {
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) {
           return;
         }
 
@@ -284,11 +279,6 @@ export default function GrailedPlusLiveDemo({
         setHasTimedOut(false);
         setIsReady(true);
         setFrameHeight(clampFrameHeight(event.data.height, frameBounds));
-        onVersionChange?.(
-          typeof event.data.extensionVersion === "string"
-            ? event.data.extensionVersion
-            : null,
-        );
       } else if (event.data.type === "resize") {
         setFrameHeight(clampFrameHeight(event.data.height, frameBounds));
       }
@@ -301,14 +291,7 @@ export default function GrailedPlusLiveDemo({
       window.cancelAnimationFrame(requestId);
       window.removeEventListener("message", handleMessage);
     };
-  }, [
-    clearReadyTimeout,
-    demoOrigin,
-    feature,
-    frameBounds,
-    onVersionChange,
-    requestReady,
-  ]);
+  }, [clearReadyTimeout, demoOrigin, feature, frameBounds, requestReady]);
 
   useEffect(() => {
     sendPlay();
@@ -337,21 +320,6 @@ export default function GrailedPlusLiveDemo({
 
     sendCommand("theme", { parentDarkMode });
   }, [isReady, parentDarkMode, sendCommand, shouldLoad]);
-
-  const lastAppliedResetTokenRef = useRef<number | undefined>(undefined);
-
-  useEffect(() => {
-    if (!shouldLoad || !isReady || resetToken == null) {
-      return;
-    }
-
-    if (lastAppliedResetTokenRef.current === resetToken) {
-      return;
-    }
-
-    lastAppliedResetTokenRef.current = resetToken;
-    sendCommand("reset");
-  }, [isReady, resetToken, sendCommand, shouldLoad]);
 
   useEffect(
     () => () => {

@@ -32,13 +32,13 @@ type ProjectLivePreviewProps = {
   compact?: boolean;
   keepMounted?: boolean;
   showControls?: boolean;
-  onPreviewReady?: () => void;
+  onPreviewReady?: (ready?: boolean) => void;
 };
 
 type ProjectPreviewRendererProps = {
   compact: boolean;
   keepMounted: boolean;
-  onPreviewReady?: () => void;
+  onPreviewReady?: (ready?: boolean) => void;
 };
 
 type ProjectPreviewRenderer = (props: ProjectPreviewRendererProps) => ReactNode;
@@ -156,7 +156,7 @@ function renderProjectPreview(
   projectId: ProjectId,
   compact: boolean,
   keepMounted: boolean,
-  onPreviewReady?: () => void,
+  onPreviewReady?: (ready?: boolean) => void,
 ) {
   const renderer = PROJECT_PREVIEW_RENDERERS[projectId];
 

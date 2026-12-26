@@ -1171,3 +1171,78 @@ test("public pages and admin send the site security headers", async ({
     });
   }
 });
+
+test("repeat activation during opening adds one history entry", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  await waitForProjectGallery(page);
+  const trigger = page.getByRole("button", {
+    name: "Show Photo Node-Gallery in focus view",
+    exact: true,
+  });
+  await trigger.focus();
+  const added = await trigger.evaluate((button: HTMLButtonElement) => {
+    const before = history.length;
+    button.click();
+    button.click();
+    return history.length - before;
+  });
+  expect(added).toBe(1);
+  await expect(page.locator(".project-focus-view")).toBeFocused();
+  await page.goBack();
+  await expect(trigger).toBeFocused();
+});
+
+test("narrow Grailed Plus panel defers the hero until it can display it", async ({
+  page,
+}) => {
+  const hero = page.locator(
+    'iframe[title="Grailed Plus product hero preview"]',
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#project-grailed-plus");
+  await expect(
+    page.getByRole("link", { name: "Open the full Grailed Plus site" }),
+  ).toBeVisible();
+  await expect(hero).toHaveCount(0);
+  const { promise, resolve } = Promise.withResolvers<void>();
+  await page.route("**/grailed-plus?view=hero", async (route) => {
+    await promise;
+    await route.fulfill({ contentType: "text/html", body: "<p>Hero</p>" });
+  });
+  const poster = page.locator(
+    ".project-focus-preview--current .project-preview-poster",
+  );
+  try {
+    await page.setViewportSize({ width: 1366, height: 860 });
+    await expect(hero).toBeVisible();
+    await expect(poster).toHaveAttribute("data-ready", "false");
+  } finally {
+    resolve();
+  }
+  await expect(poster).toHaveAttribute("data-ready", "true");
+});
+
+test("switching previews cancels an unbridged iframe launch", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "Desktop retains adjacent previews");
+  await page.route("https://elliotmairet.com/**", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<button>Visit</button>" }),
+  );
+  await page.goto("/#project-elliotmairet");
+  const frame = page.locator('iframe[title="Elliot Mairet preview"]');
+  await frame.contentFrame().getByRole("button", { name: "Visit" }).click();
+  await expect(frame).toBeFocused();
+  await page.locator(".project-focus-view").press("ArrowRight");
+  await expect(
+    frame.locator("xpath=ancestor::*[@inert]").first(),
+  ).toBeAttached();
+  const next = page.url();
+  await page.waitForTimeout(750);
+  expect(page.url()).toBe(next);
+  await expect(page.locator(".project-focus-view")).toBeVisible();
+});
