@@ -123,12 +123,12 @@ GitHub associates dispatched checks with the default branch, so every
 dispatched job uses a distinct `Recovery ` prefix. GitHub can also associate
 branch deletions with the default branch. Those jobs stay skipped and use
 `Deletion ` names. Require only the unprefixed checks for branch protection.
-Desktop/mobile browser
-projects run in separate jobs after validation, with failure artifacts and a
-40-minute browser step limit inside each 45-minute job. Only the read-only
-sitemap date job fetches full history; on PRs it checks the original head
-while the other jobs test the proposed merge. The final
-`check` gate requires date validation, project checks and both browser jobs.
+Browser shards start after the inventory finishes. They can run alongside
+validation. Each shard has 40 minutes for browser tests and 55 minutes for
+the whole job. Failed runs save diagnostic files. Only the sitemap date job
+fetches full history. It checks the pull request's head while the other jobs
+check the proposed merge. The final `check` requires dates, validation,
+inventory, all shards and the desktop and mobile results.
 
 For a local production build, run `npm run build`, then `npm start`. Search-signal
 smoke checks are documented in [indexing](seo/indexing.md#http-validation).

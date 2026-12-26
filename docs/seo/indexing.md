@@ -97,7 +97,7 @@ prepares dates inside the actual upload directory before the dry run.
 
 ### Publication history and overrides
 
-`scripts/seo/published.json` starts at the reviewed `e81dec2` correction.
+`scripts/seo/published.json` records the latest confirmed promotion.
 The scanner walks first parents from that checkpoint, comparing each snapshot
 to its predecessor, including merges. The last qualifying commit in that order
 wins (`%ct`, UTC), even for non-monotonic clocks. Returning to published
@@ -105,8 +105,8 @@ content retains its date. Builds, shallow clones and Git-free uploads use the
 prepared file directly. Incomplete history blocks fresh preparation; restore
 full history rather than inferring a creation date.
 
-The Anya Kasuri article postdates the checkpoint. Only `anyaKasuri` may be
-absent from a historical registry. Checkpoint dates must exactly match the
+The initial `e81dec2` checkpoint predates the Anya Kasuri article.
+Only `anyaKasuri` may be absent from a historical registry. Checkpoint dates must exactly match the
 registry at that SHA. Older targets omit the article; the first tree registering
 it supplies its initial UTC estimate, including the pending index during commit.
 A registered article missing its route or MDX, or a later disappearance, stops
@@ -121,9 +121,12 @@ or data sources before release. Static analysis cannot establish their public
 significance. Keep the page mapping and its tests current.
 
 For exceptions add an entry to `overrides` in `scripts/seo/published.json`.
-Use a registry key, the full first-parent SHA from `git log --first-parent`,
-one action and a short reason. For example, for an independently verified
-external update on the initial snapshot:
+Use a registry key, a full commit ID from `git log --first-parent`, one action
+and a short reason. Choose a commit between the current checkpoint and the
+target, inclusive. Only `published` applies to the checkpoint itself.
+
+This historical example uses the initial checkpoint. Its commit ID no longer
+applies to the current release:
 
 ```json
 {

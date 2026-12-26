@@ -116,11 +116,7 @@ build succeeds without installing it or altering the application's bundler confi
 
 ## Playback and fallback
 
-The five stages total 16 seconds, plus the shared player's 450ms smooth return.
-The player owns the only clock, keyboard stage selection, user pause,
-visibility/document gates, and reduced-motion preference. The adapter captures
-its current pose for interrupted transitions and holds settled stage selections.
-Canvas/Manim/number updates use refs rather than per-frame React state.
+Use the [shared player](animation-player.md) for playback and stage selection.
 The mosaic is prepared once after decoding; canvas DPR is capped at two.
 Resize and rendering callbacks become inert during layout cleanup.
 
@@ -128,10 +124,6 @@ Server HTML provides the original, final scaled vector/score, and a native
 disclosure containing all recorded endpoints. Image failure preserves those
 values and disables playback. Reduced motion displays the completed state and
 supports immediate manual stage selection. No per-frame live announcements.
-
-The comparison/graph inspector components, shared player, fixture/original bytes,
-other write-ups and production services are not modified by this animation.
-Article placement remains authored in MDX.
 
 ## Checks
 
@@ -156,8 +148,7 @@ Verified locally on 26 November 2026:
 
 Screenshot capture names are progress thresholds, not exact sample timestamps.
 Captured frames verify the rendered states; they do not establish a frame-rate
-or real-device performance budget. Full repository `npm run check` reaches
-formatting but remains blocked by existing formatting in
+or real-device performance budget. At the time, `npm run check` stopped at formatting in
 `project-preview-controls.tsx`, `animation-player.tsx` and the concurrently edited
 Photo Graph MDX article; those unrelated edits were left intact.
 

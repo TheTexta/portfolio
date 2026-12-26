@@ -145,7 +145,7 @@ Local checks on 26 November 2026:
   fixtures. No fixture was regenerated during verification.
 - TypeScript, scoped ESLint/Prettier and an isolated production build passed.
   The scoped UI detector reported no findings.
-- Full `npm run check` remains blocked by the unrelated unescaped apostrophe in
+- During this run, `npm run check` stopped at an unescaped apostrophe in
   `app/components/projects/portfolio-design-examples.tsx`.
 
 Current captures are under `.tmp/palette-vectors-clean-opening/`; earlier
@@ -179,11 +179,9 @@ paths. Those submissions are now skipped, and visible candidate/assignment
 materials are warmed before readiness. The camera accumulates only normal
 shared-clock playback, so seeks and loop returns do not cause a fast reverse orbit.
 
-Repository-wide checks remain limited by unrelated in-progress work: `npm run
-check` encountered `react/no-unescaped-entities` in
-`app/components/projects/portfolio-design-examples.tsx`; a later standalone
-TypeScript run encountered an implicit-`this` annotation in
-`tests/e2e/bur1alrites-grain.spec.ts`. `git diff --check` also reports pre-existing
-article trailing whitespace. Those files/lines were not repaired as a side effect.
+On 26 November, `npm run check` reported `react/no-unescaped-entities` in
+`app/components/projects/portfolio-design-examples.tsx`. TypeScript later
+reported an implicit `this` in `tests/e2e/bur1alrites-grain.spec.ts`.
+`git diff --check` also reported trailing whitespace in the article.
 Saved browser captures establish rendered states and ordering, not a real-device
 frame-rate guarantee or visitor usefulness result. No deployment was performed.

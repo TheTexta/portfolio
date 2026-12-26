@@ -91,12 +91,12 @@ Local checks on 26 November 2026:
   substituted for the unavailable named motion reviewer; frame pacing and a
   matched temporal reduced-motion comparison were not certified.
 
-The full repository check passes safety/lint/typecheck and remains blocked by
-existing formatting in `app/components/projects/project-catalog.ts`,
+During this run, repository safety, lint and type checks passed.
+Prettier reported formatting issues in `app/components/projects/project-catalog.ts`,
 `app/components/projects/project-preview-controls.tsx` and
 `app/components/ui/animation-player.tsx`. No unrelated edits were reformatted.
 The old comparison-dependent browser cases were not used as acceptance for this
-fixed animation; the MDX article is being edited independently.
+fixed animation. The article was under separate revision.
 
 Browser artifacts are under `.tmp/neighbours-manim-final/` and
 `.tmp/neighbours-manim-polished/`; the final mobile rail captures are in

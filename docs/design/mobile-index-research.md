@@ -1,14 +1,14 @@
 # Mobile project index: twelve references
 
-Research, 21 December 2026. Scope: the six projects on the [homepage](https://dextery.dev/#projects) at phone widths. This is a proposal for comparison. The [current navigation guide](navigation-and-previews.md) remains authoritative.
+This research records the mobile [homepage](https://dextery.dev/#projects) on 21 December 2026, before the gallery redesign. For current behaviour, see the [navigation guide](navigation-and-previews.md) and [project gallery](../../app/components/projects/project-gallery.tsx).
 
 ## Recommendation
 
 Keep the project wordmarks on the left and put a small, square-cornered still just before the plus on the right. A photograph, a node cluster and a resale listing would give the reader three different visual clues before they touch anything. Let the separate Write ups list stay text-only. That makes the two indexes easy to tell apart even when they contain the same name.
 
-### What the current page does
+### Homepage before the redesign
 
-- In the live homepage at 390 × 844, the first row starts at y=673 and the third ends at y=820 including its rule. At 375 × 667 the last thing visible is the Projects heading. At 320 × 568 even that heading is below the fold. The first row starts at the same y coordinate in all three checks. The [layout test](../../tests/e2e/portfolio.spec.ts) explicitly protects the 390px composition.
+- At 390 × 844, the first row started at y=673 and the third ended at y=820 including its rule. At 375 × 667 the last visible item was the Projects heading. At 320 × 568 even that heading fell below the fold. The first row started at the same height in all three checks.
 - [Projects](../../app/components/projects/project-browser.tsx) uses a 48px button and a 1px divider. A tap anywhere in the row reveals a poster, technologies and summary. Tapping the poster opens the focused project. In [Write ups](../../app/components/projects/write-up-list.tsx), the title opens the article and the separate plus reveals a synopsis. The two lists look related but teach different tap behavior.
 - The [catalogue](../../app/components/projects/project-catalog.ts) has six browser projects and eight write-ups. All six browser projects say 2026. A year column would repeat the same value. The [individual title treatments](../../app/components/projects/project-title.tsx) already distinguish them, and the [site brief](../../PRODUCT.md) reserves colour for the work.
 

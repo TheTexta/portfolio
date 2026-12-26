@@ -101,7 +101,7 @@ design system and existing article changes.
 - Independent follow-up accepted the 200/40/1700ms timing and returned `ship`
   for the first-return-frame handoff: both normal reports enter `return` by
   256ms; reduced motion remains a static hold. No material fixes were requested.
-- `npm run check` remains blocked by the pre-existing unescaped apostrophe in
-  `app/components/projects/portfolio-design-examples.tsx`. The pre-existing
-  `bur1alrites-write-up.test.ts` also expects the older inspection caption;
-  the owner's edited caption was preserved rather than changed to satisfy it.
+- During this run, `npm run check` stopped at an unescaped apostrophe in
+  `app/components/projects/portfolio-design-examples.tsx`.
+  `bur1alrites-write-up.test.ts` still expected the earlier inspection caption.
+  The article kept Dexter's edit.
