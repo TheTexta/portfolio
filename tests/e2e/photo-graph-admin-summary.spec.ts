@@ -1012,3 +1012,86 @@ test("the preview keeps newly loaded defaults until the next draft is applied", 
   await expect.poll(() => neighborsRequested.at(-1)).toBe("7");
   expect(neighborsRequested).toEqual(["6", "7"]);
 });
+
+test("manual refresh keeps drafts and queued uploads while metadata is pending", async ({
+  page,
+}) => {
+  const metadata = Promise.withResolvers<void>();
+  let refreshing = false;
+  let uploadRequests = 0;
+  await page.route("**/api/admin/photo-graph/upload*", (route) => {
+    uploadRequests++;
+    return route.abort();
+  });
+  await page.route("**/api/admin/photo-graph/graph", async (route) => {
+    if (!refreshing) return route.fulfill({ json: graph });
+    await metadata.promise;
+    await route.fulfill({
+      json: {
+        ...graph,
+        defaultEdgeGeneration: {
+          ...graph.defaultEdgeGeneration,
+          neighborsPerNode: 6,
+        },
+      },
+    });
+  });
+
+  const uploads = page.getByRole("link", { name: "Uploads", exact: true });
+  const upload = page.getByRole("button", { name: "Upload + Update Graph" });
+  const queued = page.getByText("1 file(s) selected", { exact: true });
+  await page.goto("/admin#uploads");
+  const fileInput = page.locator('input[type="file"]');
+  await expect(fileInput).toBeEnabled();
+  await fileInput.setInputFiles({
+    name: "queued-photo.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXioAAAAASUVORK5CYII=",
+      "base64",
+    ),
+  });
+  await expect(upload).toBeEnabled();
+
+  await page.getByRole("link", { name: "Photos", exact: true }).click();
+  const manage = page.getByRole("region", { name: "Manage Photos" });
+  const model = page.locator(".pg-model");
+  const neighbors = page.getByRole("slider", { name: "Neighbors per photo" });
+  const defaults = page.locator(".pg-defaults");
+  const lines = defaults.getByRole("checkbox", {
+    name: "Show connecting lines",
+  });
+  const saveModel = model.getByRole("button", { name: "Save as Default" });
+  const saveGraph = defaults.getByRole("button", { name: "Save as Default" });
+  refreshing = true;
+  try {
+    await manage.getByRole("button", { name: "Refresh", exact: true }).click();
+    await expect(manage).toHaveAttribute("aria-busy", "true");
+    await uploads.press("Enter");
+    await expect(queued).toBeVisible();
+    await expect(upload).toBeDisabled();
+
+    await page.getByRole("link", { name: "Graph preview" }).press("Enter");
+    await neighbors.fill("7");
+    await defaults.locator("summary").click();
+    await lines.uncheck();
+    await expect(saveModel).toBeDisabled();
+    await expect(saveGraph).toBeDisabled();
+  } finally {
+    metadata.resolve();
+  }
+
+  await expect(saveModel).toBeEnabled();
+  await expect(saveGraph).toBeEnabled();
+  await expect(neighbors).toHaveValue("7");
+  await expect(lines).not.toBeChecked();
+  await model.getByRole("button", { name: "Reset", exact: true }).click();
+  await expect(neighbors).toHaveValue("6");
+  await defaults.getByRole("button", { name: "Reset", exact: true }).click();
+  await expect(lines).toBeChecked();
+
+  await uploads.press("Enter");
+  await expect(queued).toBeVisible();
+  await expect(upload).toBeEnabled();
+  expect(uploadRequests).toBe(0);
+});
