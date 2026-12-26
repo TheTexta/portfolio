@@ -213,7 +213,10 @@ export function usePhotoGraphImages({
         }
 
         if (preview) {
-          if (hoverRef.current === node) hoverPreview.current = { node, image };
+          if (hoverRef.current === node) {
+            hoverPreview.current = { node, image };
+            onNodeMutation();
+          }
         } else {
           applyLoadedImage(node, image, targetWidth);
         }
@@ -228,7 +231,7 @@ export function usePhotoGraphImages({
         }
       }
     },
-    [applyLoadedImage, logNodeImageError],
+    [applyLoadedImage, logNodeImageError, onNodeMutation],
   );
 
   const isNodeVisible = useCallback(

@@ -5,7 +5,7 @@ import { useCallback } from "react";
 
 import { getPhotoGraphLinkValue } from "@/lib/photo-graph/force-graph";
 
-import { LINK_CUT } from "./link-flow";
+import { fullLink, LINK_CUT } from "./link-flow";
 import type { PhotoGraphLink, PhotoGraphNode } from "./types";
 
 type UsePhotoGraphIntroArgs = {
@@ -74,7 +74,7 @@ export function usePhotoGraphIntro({
       );
       const stops = getLinkStops(link);
       const ink = activeDarkMode ? "255,255,255" : "0,0,0";
-      if (stops.every((alpha) => alpha === stops[0])) {
+      if (stops === fullLink || stops.every((alpha) => alpha === stops[0])) {
         context.strokeStyle = `rgba(${ink},${strength * stops[0]})`;
       } else {
         const gradient = context.createLinearGradient(
