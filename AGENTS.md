@@ -94,6 +94,11 @@ unrelated formatting or refactors. Run `npm run build` when changes can affect
 production output, routes, metadata, server or client boundaries, authentication,
 environment variables, Supabase, Next.js configuration, images or deployment.
 
+For changes to the project rail, directory, Photo Graph, animation lifecycles
+or client dependencies, run the [production budgets](docs/development.md#production-performance-budgets).
+Verify that input and visibility changes resume drawing after idle checks.
+Show the measured cost and user benefit before raising a limit.
+
 Use the [sitemap hooks](docs/seo/indexing.md#sitemap-dates) even on `main`.
 Check `core.hooksPath` in new clones. Never replace hooks without approval.
 Stage specific files and use ordinary commits and pushes. If hooks are unavailable,

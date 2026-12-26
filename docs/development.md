@@ -135,6 +135,47 @@ smoke checks are documented in [indexing](seo/indexing.md#http-validation).
 Feature-specific verification lives with the relevant design or pipeline guide.
 Neither a build nor a test run authorizes migration, backfill or deployment.
 
+### Production performance budgets
+
+Install Playwright Chromium, then run `npm run test:performance`. The command
+uses the offline fixture with local fonts and the production Turbopack compiler.
+It starts `next start` on `127.0.0.1:3198` and removes its build on exit.
+CI runs the [same Playwright tests](../tests/performance/portfolio.spec.mjs)
+against the output of `npm run build` in `validate`. Manual recovery skips
+these tests for older revisions without the performance config. The browser blocks
+external requests and service workers. The graph uses the checked-in
+100-photo worked example. Run one performance suite at a time.
+
+| Operation                                                   | Limit                                                                             |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Settled graph, before and after camera input                | Zero WebGL draws, Canvas image draws or Canvas clears over 30 frames              |
+| Desktop rail over 30 frames                                 | Zero card bounds reads while moving or offscreen. No offscreen movement           |
+| Mobile directory during 23 scroll steps                     | Zero section bounds reads                                                         |
+| First gallery opening                                       | No earlier graph fetch. One graph request and one completed request per thumbnail |
+| Gallery close                                               | Release WebGL and cancel outstanding thumbnail loads on early close               |
+| Repeated opens                                              | After collection, no reachable WebGL contexts from earlier cycles                 |
+| Homepage JavaScript                                         | 850,000 bytes                                                                     |
+| Cumulative JavaScript through gallery interaction           | 2,550,000 bytes desktop, 2,750,000 touch                                          |
+| Photo Graph article HTML                                    | 750,000 bytes                                                                     |
+| Article JavaScript before scrolling and after the Lab stage | 2,500,000 and 17,000,000 bytes respectively                                       |
+
+Payloads count decoded response bodies. JavaScript covers main-frame Next.js
+static scripts, including repeat requests. The homepage measurement includes
+scrolling the Photo Node-Gallery button into view. The gallery total includes
+the homepage and a camera interaction. Investigate new chunks, duplicate
+requests and serialized data before proposing a higher limit.
+Keep the drawing checks paired with working camera input and the rail checks
+paired with visible movement. The graph libraries still process pointer input
+on idle frames.
+
+For longer sessions, run `PORTFOLIO_PERF_CYCLES=20 npm run test:performance`.
+The default is three cycles. Odd cycles load all 100 photographs. Even cycles
+delay thumbnail responses and close the gallery with requests in flight.
+Compare the same phase of each cycle after warm-up.
+Heap, DOM nodes, listener counts and first-draw times are diagnostics.
+Repeat measurements on the same machine before attributing a change to code.
+Chromium touch emulation and software WebGL cannot establish device GPU cost.
+
 ## Frontend deployment
 
 Vercel builds pushes to `main` in parallel with Actions. On 2026-12-14 we

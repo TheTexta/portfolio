@@ -65,3 +65,57 @@ it("blocks Node HTTP, socket and fetch calls before they can contact any service
   );
   expect(result.status, result.stderr).toBe(0);
 });
+
+it.each([
+  ["pool_entry-[turbopack-node]_transforms_postcss_ts_test.js", "1", true],
+  ["pool_entry-[turbopack-node]_transforms_postcss_ts_test.js", "0", false],
+  ["other.js", "1", false],
+] as const)(
+  "limits loopback IPC for %s with opt-in %s",
+  (entry, enabled, allowed) => {
+    const guard = fileURLToPath(
+      new URL("../../scripts/offline-network-guard.mjs", import.meta.url),
+    );
+    const result = spawnSync(
+      process.execPath,
+      [
+        "-e",
+        `
+      const assert = require("node:assert/strict");
+      const net = require("node:net");
+      const server = net.createServer(socket => socket.end("local"));
+      server.listen(0, "127.0.0.1", async () => {
+        const port = server.address().port;
+        process.argv[2] = String(port);
+        await import(process.env.GUARD);
+        assert.throws(() => net.createConnection({host:"127.0.0.1", port:port+1}), /Network disabled/);
+        assert.throws(() => net.createConnection({host:"example.invalid", port}), /Network disabled/);
+        assert.throws(() => net.connect(port, "127.0.0.1"), /Network disabled/);
+        const open = () => net.createConnection({host:"127.0.0.1", port});
+        if (!${allowed}) {
+          assert.throws(open, /Network disabled/);
+          server.close();
+          return;
+        }
+        const client = open();
+        let body = "";
+        for await (const data of client) body += data;
+        assert.equal(body, "local");
+        server.close();
+      });
+      `,
+        entry,
+      ],
+      {
+        encoding: "utf8",
+        timeout: 5000,
+        env: {
+          NODE_ENV: "test",
+          GUARD: guard,
+          PORTFOLIO_TURBOPACK_IPC: enabled,
+        },
+      },
+    );
+    expect(result.status, result.stderr).toBe(0);
+  },
+);

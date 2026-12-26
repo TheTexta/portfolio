@@ -163,6 +163,10 @@ tests use local fixtures, not production services. For a local production server
 run `npm run build`, then `npm start`. Browser-test setup and isolated Auth checks
 are in the [development guide](docs/development.md#tests).
 
+With Playwright Chromium installed, run `npm run test:performance` to check
+[production performance budgets](docs/development.md#production-performance-budgets)
+in a disposable local build. CI checks the production build in `validate`.
+
 **Once per development clone**, review `.githooks/` and run
 `git config --local core.hooksPath .githooks` if you don't already have hooks.
 Normal commits then stage sitemap dates automatically, and pushes check the

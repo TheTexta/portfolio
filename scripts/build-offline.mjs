@@ -61,7 +61,15 @@ export function offlineEnvironment(env, guard) {
   };
 }
 
-async function build() {
+function run(cwd, args, env) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, args, { cwd, env, stdio: "inherit" });
+    child.once("error", reject);
+    child.once("exit", (code) => resolve(code ?? 1));
+  });
+}
+
+async function build(performance) {
   const tempRoot = path.join(root, ".tmp");
   await mkdir(tempRoot, { recursive: true });
   const fixture = await mkdtemp(path.join(tempRoot, "offline-build-"));
@@ -90,24 +98,40 @@ async function build() {
     console.log(
       "Offline fixture build: no app credentials; local substitute fonts; disposable output.",
     );
-    const code = await new Promise((resolve, reject) => {
-      const child = spawn(
-        process.execPath,
+    process.exitCode = await run(
+      fixture,
+      [
+        path.join(root, "node_modules/next/dist/bin/next"),
+        "build",
+        performance ? "--turbopack" : "--webpack",
+      ],
+      {
+        ...offlineEnvironment(process.env, guard),
+        ...(performance && { PORTFOLIO_TURBOPACK_IPC: "1" }),
+      },
+    );
+    if (performance && process.exitCode === 0) {
+      const { PATH, HOME, TMPDIR, SystemRoot, PLAYWRIGHT_BROWSERS_PATH } =
+        process.env;
+      process.exitCode = await run(
+        fixture,
         [
-          path.join(root, "node_modules/next/dist/bin/next"),
-          "build",
-          "--webpack",
+          path.join(root, "node_modules/@playwright/test/cli.js"),
+          "test",
+          "--config",
+          path.join(root, "tests/performance/playwright.config.mjs"),
         ],
         {
-          cwd: fixture,
-          env: offlineEnvironment(process.env, guard),
-          stdio: "inherit",
+          PATH,
+          HOME,
+          TMPDIR,
+          SystemRoot,
+          PLAYWRIGHT_BROWSERS_PATH,
+          PORTFOLIO_PERF_CYCLES: process.env.PORTFOLIO_PERF_CYCLES,
+          NEXT_TELEMETRY_DISABLED: "1",
         },
       );
-      child.once("error", reject);
-      child.once("exit", (code) => resolve(code ?? 1));
-    });
-    process.exitCode = code;
+    }
   } finally {
     await rm(fixture, { recursive: true, force: true });
   }
@@ -117,4 +141,4 @@ if (
   process.argv[1] &&
   path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 )
-  await build();
+  await build(process.argv.includes("--performance"));
