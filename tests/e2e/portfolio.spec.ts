@@ -1235,14 +1235,20 @@ test("switching previews cancels an unbridged iframe launch", async ({
   );
   await page.goto("/#project-elliotmairet");
   const frame = page.locator('iframe[title="Elliot Mairet preview"]');
-  await frame.contentFrame().getByRole("button", { name: "Visit" }).click();
+  const visit = frame.contentFrame().getByRole("button", { name: "Visit" });
+  await visit.scrollIntoViewIfNeeded();
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 100));
+
+  await visit.click();
   await expect(frame).toBeFocused();
   await page.locator(".project-focus-view").press("ArrowRight");
   await expect(
     frame.locator("xpath=ancestor::*[@inert]").first(),
   ).toBeAttached();
+  await expect(page).toHaveURL(/#project-bur1alrites$/);
   const next = page.url();
-  await page.waitForTimeout(750);
+  await page.clock.runFor(750);
   expect(page.url()).toBe(next);
   await expect(page.locator(".project-focus-view")).toBeVisible();
 });
