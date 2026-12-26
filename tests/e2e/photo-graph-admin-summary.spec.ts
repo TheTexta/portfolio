@@ -961,3 +961,54 @@ test("a refresh arriving during the preview debounce preserves the new draft", a
     page.getByText("Unsaved preview", { exact: true }),
   ).toBeVisible();
 });
+
+test("the preview keeps newly loaded defaults until the next draft is applied", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const metadata = Promise.withResolvers<void>();
+  const neighborsRequested: (string | null)[] = [];
+  page.on("request", (request) => {
+    const { pathname, searchParams } = new URL(request.url());
+    if (
+      pathname === "/api/admin/photo-graph/graph-preview" &&
+      searchParams.get("revision") !== "0"
+    ) {
+      neighborsRequested.push(searchParams.get("neighborsPerNode"));
+    }
+  });
+  await page.route("**/api/admin/photo-graph/graph", async (route) => {
+    await metadata.promise;
+    await route.fulfill({
+      json: {
+        ...graph,
+        defaultEdgeGeneration: {
+          ...graph.defaultEdgeGeneration,
+          neighborsPerNode: 6,
+        },
+      },
+    });
+  });
+
+  const neighbors = page.getByRole("slider", { name: "Neighbors per photo" });
+  try {
+    await page.goto("/admin");
+    await expect(neighbors).toHaveValue("4");
+    await page.clock.pauseAt(
+      new Date((await page.evaluate(() => Date.now())) + 100),
+    );
+  } finally {
+    metadata.resolve();
+  }
+  await expect(neighbors).toHaveValue("6");
+  await expect.poll(() => neighborsRequested).toEqual(["6"]);
+
+  await neighbors.press("ArrowRight");
+  await expect(neighbors).toHaveValue("7");
+  await expect(
+    page.getByText("Updating preview…", { exact: true }),
+  ).toBeVisible();
+  await page.clock.runFor(300);
+  await expect.poll(() => neighborsRequested.at(-1)).toBe("7");
+  expect(neighborsRequested).toEqual(["6", "7"]);
+});

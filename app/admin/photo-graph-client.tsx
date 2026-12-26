@@ -363,7 +363,7 @@ export default function PhotoGraphAdminClient({
     useState<PhotoGraphEdgeGenerationConfig>(
       DEFAULT_SPARSE_EDGE_GENERATION_CONFIG,
     );
-  const [debouncedPreviewConfig, setDebouncedPreviewConfig] =
+  const [appliedConfig, setAppliedConfig] =
     useState<PhotoGraphEdgeGenerationConfig>(
       DEFAULT_SPARSE_EDGE_GENERATION_CONFIG,
     );
@@ -431,10 +431,10 @@ export default function PhotoGraphAdminClient({
     [previewGraphControls, savedGraphControls],
   );
 
-  const appliedConfig = previewMatchesSavedDefaults
-    ? previewConfig
-    : debouncedPreviewConfig;
   const previewIsUpdating = !areEdgeConfigsEqual(previewConfig, appliedConfig);
+  if (previewMatchesSavedDefaults && previewIsUpdating) {
+    setAppliedConfig(previewConfig);
+  }
 
   const previewGraphUrl = useMemo(
     () => buildPreviewGraphUrl(appliedConfig, previewRevision),
@@ -495,14 +495,15 @@ export default function PhotoGraphAdminClient({
   }, []);
 
   useEffect(() => {
+    if (!previewIsUpdating) return;
     const timeout = window.setTimeout(() => {
-      setDebouncedPreviewConfig(previewConfig);
+      setAppliedConfig(previewConfig);
     }, PREVIEW_UPDATE_DEBOUNCE_MS);
 
     return () => {
       window.clearTimeout(timeout);
     };
-  }, [previewConfig]);
+  }, [previewConfig, previewIsUpdating]);
 
   const graphRequest = useRef<AbortController | null>(null);
   const fetchGraphNodes = useCallback(
@@ -716,7 +717,6 @@ export default function PhotoGraphAdminClient({
 
   const handleResetPreview = useCallback(() => {
     setPreviewConfig(savedEdgeGeneration);
-    setDebouncedPreviewConfig(savedEdgeGeneration);
     setStatusWithLog("Preview reset to the saved model defaults.", "info");
   }, [savedEdgeGeneration, setStatusWithLog]);
 
