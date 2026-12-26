@@ -126,31 +126,35 @@ export default function HomepageHistory({
   const playing = ready && !reduced && !paused && !drag && !wheeling;
   useMotionValueEvent(current, "change", setIndex);
 
-  const advance = useEffectEvent(() => {
-    if (document.hidden || position.isAnimating()) return;
-    settlingTo.current = null;
-    animate(position, Math.round(position.get()) + 1, {
-      duration: AUTO_WIPE_SECONDS,
-      ease: [0.8, 0, 0.2, 1],
-    });
-  });
-
   useEffect(() => {
-    if (!visible || !playing) return;
     let timer: number;
+    function advance() {
+      if (document.hidden || position.isAnimating()) return;
+      settlingTo.current = null;
+      animate(position, Math.round(position.get()) + 1, {
+        duration: AUTO_WIPE_SECONDS,
+        ease: [0.8, 0, 0.2, 1],
+      });
+    }
     function schedule() {
       window.clearTimeout(timer);
-      if (!document.hidden) timer = window.setTimeout(advance, 2000);
+      if (!visible || document.hidden || reduced) {
+        if (settlingTo.current === null && position.isAnimating())
+          position.jump(Math.round(position.get()));
+      } else if (playing) {
+        timer = window.setTimeout(advance, 2000);
+      }
     }
     schedule();
+    if (!visible || reduced || (!playing && !position.isAnimating())) return;
     const unsubscribe = position.on("animationComplete", schedule);
     document.addEventListener("visibilitychange", schedule);
     return () => {
-      window.clearTimeout(timer);
       unsubscribe();
+      window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", schedule);
     };
-  }, [playing, visible, position]);
+  }, [playing, visible, reduced, position]);
 
   function settle(target: number) {
     settlingTo.current = target;

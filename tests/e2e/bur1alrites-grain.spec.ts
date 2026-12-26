@@ -457,3 +457,35 @@ test("a no-JavaScript reader still gets a credited reel poster", async ({
   ).toBeVisible();
   await context.close();
 });
+
+test("a superseded video rejection cannot pause a later play", async ({
+  page,
+}) => {
+  const figure = await openDemo(page);
+  await figure.locator("video").evaluate((video: HTMLVideoElement) => {
+    const play = video.play.bind(video);
+    video.play = () => {
+      video.play = play;
+      return new Promise<void>((_, reject) => {
+        video.addEventListener(
+          "playing",
+          () => reject(new DOMException("Superseded", "AbortError")),
+          { once: true },
+        );
+      });
+    };
+  });
+  const play = figure.getByRole("button", { name: "Play", exact: true });
+  const pause = figure.getByRole("button", { name: "Pause", exact: true });
+  await play.click();
+  await pause.click();
+  await play.click();
+  await expect
+    .poll(() =>
+      figure
+        .locator("video")
+        .evaluate((video: HTMLVideoElement) => video.currentTime),
+    )
+    .toBeGreaterThan(0.1);
+  await expect(pause).toBeEnabled();
+});

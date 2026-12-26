@@ -10,6 +10,7 @@ import {
 } from "react";
 import { Pause, Play } from "lucide-react";
 import {
+  animationStageTimes,
   createAnimationTimeline,
   type AnimationFrame,
   type AnimationStage,
@@ -38,7 +39,7 @@ export default function AnimationPlayer({
   const playback = useRef({ playing: true, reduced: false });
   const [playing, setPlaying] = useState(true);
   const [reduced, setReduced] = useState(false);
-  const duration = stages.reduce((sum, stage) => sum + stage.durationMs, 0);
+  const { durationMs: duration, points } = animationStageTimes(stages);
 
   useEffect(() => {
     callback.current = onFrame;
@@ -54,13 +55,22 @@ export default function AnimationPlayer({
     const ticks = Array.from(
       element.querySelectorAll<HTMLElement>("[data-animation-stage]"),
     );
+    let previousStage: AnimationStage | undefined;
     const timeline = createAnimationTimeline(stages, (frame) => {
       if (progress.current) progress.current.value = frame.timeMs;
-      if (input.current) {
-        input.current.value = String(stages.indexOf(frame.stage));
-        input.current.setAttribute("aria-valuetext", frame.stage.label);
+      if (previousStage !== frame.stage) {
+        previousStage = frame.stage;
+        element.dataset.stage = frame.stage.id;
+        ticks.forEach((tick) => {
+          tick.dataset.active = String(
+            tick.dataset.animationStage === frame.stage.id,
+          );
+        });
+        if (input.current) {
+          input.current.value = String(stages.indexOf(frame.stage));
+          input.current.setAttribute("aria-valuetext", frame.stage.label);
+        }
       }
-      element.dataset.stage = frame.stage.id;
       element.dataset.time = String(frame.timeMs);
       element.dataset.cycle = String(frame.cycle);
       element.dataset.seeking = String(frame.seeking);
@@ -68,11 +78,6 @@ export default function AnimationPlayer({
       element.dataset.transitionProgress = frame.transition
         ? String(frame.transition.progress)
         : "";
-      ticks.forEach((tick) => {
-        tick.dataset.active = String(
-          tick.dataset.animationStage === frame.stage.id,
-        );
-      });
       if (playback.current.playing !== frame.playing) {
         playback.current.playing = frame.playing;
         setPlaying(frame.playing);
@@ -92,7 +97,9 @@ export default function AnimationPlayer({
       );
     const hide = () => timeline.setActive(false);
     const observer = new IntersectionObserver(
-      ([entry]) => {
+      (entries) => {
+        const entry = entries.at(-1);
+        if (!entry) return;
         activity.current.visible =
           entry.isIntersecting && entry.intersectionRatio >= 0.5;
         syncActivity();
@@ -152,10 +159,7 @@ export default function AnimationPlayer({
             className="pointer-events-none absolute top-1/2 block h-px w-full appearance-none border-0 bg-muted/40 text-ink [&::-moz-progress-bar]:bg-ink [&::-webkit-progress-bar]:bg-muted/40 [&::-webkit-progress-value]:bg-ink"
           />
           {stages.map((stage, index) => {
-            const start = stages
-              .slice(0, index)
-              .reduce((sum, entry) => sum + entry.durationMs, 0);
-            const left = (start / duration) * 100;
+            const left = (points[index] / duration) * 100;
             return (
               <Fragment key={stage.id}>
                 <span
@@ -198,11 +202,7 @@ export default function AnimationPlayer({
             }}
             onChange={(event) => {
               const index = Number(event.currentTarget.value);
-              clock.current?.seek(
-                stages
-                  .slice(0, index)
-                  .reduce((sum, stage) => sum + stage.durationMs, 0),
-              );
+              clock.current?.seek(points[index]);
             }}
             onKeyDown={(event) => {
               const timeline = clock.current;
@@ -210,12 +210,8 @@ export default function AnimationPlayer({
               if (event.key === " ") {
                 event.preventDefault();
                 timeline.toggle();
+                return;
               }
-              const points = stages.map((_, index) =>
-                stages
-                  .slice(0, index)
-                  .reduce((sum, stage) => sum + stage.durationMs, 0),
-              );
               const index = stages.indexOf(timeline.getFrame().stage);
               const targets: Record<string, number> = {
                 ArrowLeft: points[Math.max(0, index - 1)],

@@ -140,7 +140,9 @@ export default function GrainDemo() {
     const invalidate = () => {
       if (!frame && active()) frame = requestAnimationFrame(draw);
     };
+    let playAttempt = 0;
     const stop = () => {
+      playAttempt++;
       cancelAnimationFrame(frame);
       frame = 0;
       lastFrame = 0;
@@ -159,18 +161,15 @@ export default function GrainDemo() {
     const syncPlayback = () => {
       if (!renderer) return;
       if (!active() || !wantsPlay) stop();
-      else
-        void clip.play().then(
-          () => {
-            if (!active() || !wantsPlay) clip.pause();
-          },
-          () => {
-            if (!active() || !wantsPlay) return;
-            wantsPlay = false;
-            setPlaying(false);
-            invalidate();
-          },
-        );
+      else {
+        const attempt = ++playAttempt;
+        void clip.play().catch(() => {
+          if (attempt !== playAttempt || !active() || !wantsPlay) return;
+          wantsPlay = false;
+          setPlaying(false);
+          invalidate();
+        });
+      }
       invalidate();
     };
     controls.current = {
@@ -205,8 +204,8 @@ export default function GrainDemo() {
       }
     };
     const near = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
           void prepare();
           near.disconnect();
         }
@@ -214,8 +213,8 @@ export default function GrainDemo() {
       { rootMargin: "240px" },
     );
     const visibility = new IntersectionObserver(
-      ([entry]) => {
-        visible = entry.isIntersecting;
+      (entries) => {
+        visible = entries.at(-1)?.isIntersecting ?? false;
         syncPlayback();
       },
       { threshold: 0 },
