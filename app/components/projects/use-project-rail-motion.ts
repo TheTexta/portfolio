@@ -85,8 +85,6 @@ export function useProjectRailMotion({
     const travelWidths = configs.map(() => 0);
     const positions = savedPositions.current;
     const railOffsets = configs.map(() => 0);
-    // Recycling moves whole cards in the DOM. Keep their distance as well
-    // as the visible translate so a remount can reconstruct the same order.
     const recycled = configs.map(() => 0);
     const initialChildren = configs.map(({ groupRef }) =>
       groupRef.current ? Array.from(groupRef.current.children) : [],

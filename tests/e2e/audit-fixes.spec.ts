@@ -175,7 +175,6 @@ test("portfolio design uses live shared components without changing the article 
 test("write-ups separate labelled details and project links with rules above the lead", async ({
   page,
 }) => {
-  // This case compiles every write-up on a cold dev server.
   test.setTimeout(120_000);
   for (const project of projectCatalog.filter(
     (project) => project.writeUpHref,
@@ -639,7 +638,6 @@ test("embedding refusal retains a direct-open recovery path", async ({
   await expect(
     controls.getByText("Elliot Mairet", { exact: true }),
   ).toBeVisible();
-  // The iframe extends past the clipped media to hide native scrollbars.
   const mediaBounds = (await preview
     .locator(":scope > div")
     .first()

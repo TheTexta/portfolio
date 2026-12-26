@@ -1,7 +1,6 @@
 export const THEME_STORAGE_KEY = "portfolio-theme";
 export const THEME_MEDIA_QUERY = "(prefers-color-scheme: dark)";
 export const THEME_MOBILE_QUERY = "(max-width: 639px)";
-// Standalone project experiences keep their own, narrower control breakpoint.
 const PORTFOLIO_PATH = /^\/(?:portfolio\/?|write-ups\/.*)?$/;
 const PORTFOLIO_MOBILE_QUERY = "(width < 48rem)";
 

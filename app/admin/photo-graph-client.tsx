@@ -325,8 +325,6 @@ export default function PhotoGraphAdminClient({
   const previewRoot = useRef<HTMLDivElement>(null);
   const [previewDark, setPreviewDark] = useState<boolean>();
   useEffect(() => {
-    // Canvas drawing needs an explicit colour scheme; the public site theme
-    // and editor preference are independent, including in system mode.
     const root = previewRoot.current?.closest<HTMLElement>(".cms");
     if (!root) return;
     const system = window.matchMedia("(prefers-color-scheme: dark)");
@@ -1037,7 +1035,6 @@ export default function PhotoGraphAdminClient({
     isCheckingR2 ||
     deletingNodeId !== null;
   const adminBusy = graphBusy || isManagingMedia;
-  // The Photos panel announces its own result while it is visible.
   const announcedInPhotos =
     activeSection === "photos" && statusMessage === r2DiagnosticMessage;
 

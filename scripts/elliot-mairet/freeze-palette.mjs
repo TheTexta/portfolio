@@ -7,7 +7,6 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { format } from "prettier";
 
-// Explicit local generation only. No credentials, database calls or remote writes.
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const args = process.argv.slice(2);
 const check = args.includes("--check");
@@ -61,7 +60,6 @@ for (const file of [
   const pinned = execFileSync("git", ["show", `${sourceRevision}:${file}`], {
     cwd: owner,
   });
-  // Only executed production code must match; unrelated checkout work is allowed.
   if (file.startsWith("lib/"))
     assert.deepEqual(
       await readFile(path.join(owner, file)),
@@ -124,7 +122,6 @@ assert.equal(
   "Use only the approved, checksum-verified original photograph.",
 );
 
-// Call BOTH owning production entry points, not a port of the current model.
 const features = await extractImagePalette(original);
 const analysed = await analyseImage(original, "portfolio-frozen-example");
 assert.equal(analysed.algorithm, MMCQ_VIBRANT_ALGORITHM);

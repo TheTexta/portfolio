@@ -42,7 +42,7 @@ export default function PaletteExtraction() {
     const paletteElement = palette.current;
     if (!element || !surface || !paletteElement) return;
     const context = surface.getContext("2d");
-    if (!context) return; // The server-rendered photograph/palette stay usable.
+    if (!context) return;
     let disposed = false;
     let pose = palettePoseAt(PALETTE_DURATION);
     const draw = (next: PalettePose) => {

@@ -236,8 +236,6 @@ test.describe("desktop project rail scrolling", () => {
     await openRail(page);
     await expectPopupsMatchInteraction(page);
 
-    // Use real wheel input with a stationary pointer so DOM recycling also
-    // exercises the browser's hover boundary events.
     for (const deltaX of [900, -1100]) {
       for (let sample = 0; sample < 30; sample++) {
         await page.mouse.wheel(deltaX, 0);
@@ -276,8 +274,6 @@ test.describe("desktop project rail scrolling", () => {
       expect(await trackX(page)).toBeCloseTo(manualPosition, 3);
 
       let previousContribution = 0;
-      // A realistic tail fluctuates around the threshold instead of falling
-      // perfectly on every sample. It must not repeatedly interrupt autoplay.
       for (const ratio of [1.125, 1.02, 0.98, 1.18, 0.9, 1.24, 0.7, 0.2]) {
         const delta = direction * animationSpeed * ratio * 0.016;
         const result = await wheel(page, delta);
@@ -305,10 +301,8 @@ test.describe("desktop project rail scrolling", () => {
       );
     }
 
-    // Abruptly ending a gesture must also resume, even without a momentum tail.
     await wheel(page, -120);
     const stoppedPosition = await trackX(page);
-    // Allow the missing-sample window plus one render frame at any RAF phase.
     await page.clock.runFor(48);
     expect(await trackX(page)).toBeLessThan(stoppedPosition);
     await page.clock.runFor(1500);

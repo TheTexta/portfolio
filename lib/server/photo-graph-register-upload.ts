@@ -101,7 +101,6 @@ export async function registerPhotoGraphUpload(
     };
   }
   const existingNodes = cloneGraphNodes(loaded.nodes);
-  // Normalize the shared existing-node objects before planning, as in the original route.
   const maxLongSide = ensureProcessingFeatures(existingNodes);
   ensureGraphStoragePaths(existingNodes);
   const plan = planPhotoGraphUploadNodes(
@@ -113,7 +112,6 @@ export async function registerPhotoGraphUpload(
   if (storage && plan.legacyAssets.length)
     await preparePhotoGraphUploadAssets(storage, plan.legacyAssets);
   for (const asset of plan.r2Assets) await publishPhotoGraphR2Upload(asset);
-  // Preserve neighbor-read timing: originals are published before graph generation.
   const previousNeighbors =
     loaded.source === "static"
       ? []

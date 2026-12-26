@@ -261,8 +261,6 @@ export function usePhotoGraphTextures({
         visible.add(node.id);
         const sprite = sprites.get(node.id);
         if (!sprite) continue;
-        // The original is composited above the selected sprite. Reserve the
-        // larger texture allocations for its exposed neighbours.
         const desired =
           view?.id === node.id
             ? (sprite.userData.loadedWidth ?? GRAPH_CONFIG.initialImageMaxWidth)

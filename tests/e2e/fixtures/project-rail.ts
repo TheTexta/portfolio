@@ -18,7 +18,6 @@ export async function waitForProjectGallery(page: Page) {
   if (await page.evaluate(() => matchMedia("(min-width: 48rem)").matches)) {
     await waitForProjectRail(page);
   } else {
-    // Hydration removes the server-rendered rail on mobile.
     await expect(page.locator("#projects .project-rail")).toHaveCount(0);
   }
   await expect(

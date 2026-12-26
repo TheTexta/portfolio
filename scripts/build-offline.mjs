@@ -13,8 +13,6 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 
-// Only the disposable fixture substitutes already-bundled local typefaces.
-// Production typography, environment and build configuration stay unchanged.
 export function offlineLayout(source) {
   if (
     !source.includes(
@@ -53,7 +51,6 @@ export function offlineLayout(source) {
  * @returns {NodeJS.ProcessEnv}
  */
 export function offlineEnvironment(env, guard) {
-  // Do not inherit credentials, app settings, NODE_OPTIONS or dotenv files.
   return {
     ...(env.PATH ? { PATH: env.PATH } : {}),
     ...(env.SystemRoot ? { SystemRoot: env.SystemRoot } : {}),
@@ -112,7 +109,6 @@ async function build() {
     });
     process.exitCode = code;
   } finally {
-    // Remove only the unique disposable directory created by this invocation.
     await rm(fixture, { recursive: true, force: true });
   }
 }

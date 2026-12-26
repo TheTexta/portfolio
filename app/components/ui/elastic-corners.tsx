@@ -46,7 +46,6 @@ function connectFrame(
     const pulled = handles[moving];
     const cell = pulled?.arms.getBoundingClientRect();
     if (cell) {
-      // Keep both lines projecting beyond each crossing, even in narrow gutters.
       const bounds = frame.getBoundingClientRect();
       const sideInset = Math.min(overhang, cell.width / 2);
       offset.x = pulled.left
@@ -57,7 +56,6 @@ function connectFrame(
         : Math.min(offset.y, bounds.bottom - overhang - rect.bottom);
     }
     const points = handles.map(({ grip, arms, left, top }, i) => {
-      // Both crossings on a guide follow the same perpendicular displacement.
       const dx = pulled?.left === left ? offset.x : 0;
       const dy = pulled?.top === top ? offset.y : 0;
       const x = (left ? 0.5 : rect.width - 0.5) + dx;
@@ -78,7 +76,6 @@ function connectFrame(
       return { x, y, extra };
     });
 
-    // At rest the original border owns the entrance animation and crisp rules.
     frame.classList.toggle(styles.pulled, moving >= 0);
     if (!cell) {
       frame.style.removeProperty("--frame-shift");
@@ -154,8 +151,6 @@ function connectFrame(
     if (drag) {
       const x = event.clientX - drag.start.x;
       const y = event.clientY - drag.start.y;
-      // Follow the pointer across the full padding on each axis. Resist only
-      // inward pulls so the opposite edges cannot cross.
       const { left, top } = handles[moving];
       const limit = Math.min(44, overlay.clientHeight * 0.45);
       const resist = (delta: number) =>

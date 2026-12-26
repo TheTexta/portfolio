@@ -15,7 +15,6 @@ const manifest = "lib/sitemap-dates.json";
 const state = "scripts/seo/published.json";
 
 function bundle(head: string, json: string) {
-  // Package tracked source only, without the operator's dotenv or untracked files.
   mkdirSync(".tmp", { recursive: true });
   const directory = mkdtempSync(".tmp/release-");
   const archive = `${directory}.tar`;

@@ -102,9 +102,7 @@ export function useIframeOpenOnClick(
       if (declaredHref) {
         try {
           href = new URL(declaredHref, frameDocument.baseURI).href;
-        } catch {
-          // An invalid destination opens the project's main site.
-        }
+        } catch {}
       }
 
       if (getPageHref(href)) {

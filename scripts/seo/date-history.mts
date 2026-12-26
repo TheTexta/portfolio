@@ -134,8 +134,6 @@ export function scan(
     notes: [] as string[],
   }));
   const sections = ["body", "catalogue", "metadata", "media"] as const;
-  // A hook can compare the index tree to HEAD without creating a commit.
-  // Only real commits above are eligible for publication overrides.
   if (candidate.pending)
     history.push([candidate.pending.tree, candidate.pending.time]);
   for (const [id, time] of [[sha, "0"], ...history]) {

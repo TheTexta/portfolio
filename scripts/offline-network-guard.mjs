@@ -1,4 +1,3 @@
-// Loaded in the disposable build and its Node workers, never in the application.
 import http from "node:http";
 import https from "node:https";
 import net from "node:net";

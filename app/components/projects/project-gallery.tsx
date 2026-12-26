@@ -6,7 +6,6 @@ import { browserProjects, type ProjectId } from "./project-catalog";
 import ProjectTitle from "./project-title";
 import styles from "./project-browser.module.css";
 
-// Short gallery captions sit alongside the longer categories in focus view.
 const captions: Partial<Record<ProjectId, string>> = {
   "grailed-plus": "Browser extension",
   "photo-graph": "Photography, data visualisation",
@@ -34,8 +33,6 @@ export default function ProjectGallery({
       {browserProjects.map((project) => {
         const expanded = expandedKey === project.id;
         const panelId = `${galleryId}-${project.id}-details`;
-        // Only crop artwork with a strong centre. Show the complete site
-        // screenshots, including their navigation, margins and wordmarks.
         const portrait =
           project.id === "bur1alrites" ||
           project.id === "nepobabiesruntheunderground";

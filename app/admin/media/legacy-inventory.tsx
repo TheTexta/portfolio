@@ -38,9 +38,7 @@ function LegacyResults({ project }: { project: MediaProject }) {
           signal: controller.signal,
         });
         if (response.ok) inventory = (await response.json()) as LegacyInventory;
-      } catch {
-        // A missing inventory must be distinguishable from an empty result.
-      }
+      } catch {}
       if (!controller.signal.aborted) setResult({ url, revision, inventory });
     }
     void load();

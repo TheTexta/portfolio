@@ -8,8 +8,6 @@ export async function GET() {
       return mediaError("Media owner access required.", 403);
     const report = await mediaStorage();
     if (report) return mediaReply(report);
-  } catch {
-    // Keep provider errors private.
-  }
+  } catch {}
   return mediaError("Storage measurements are unavailable.", 503);
 }

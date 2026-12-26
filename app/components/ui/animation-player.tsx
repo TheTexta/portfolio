@@ -15,8 +15,6 @@ import {
   type AnimationStage,
 } from "@/lib/animation/timeline";
 
-/** Reusable scene-agnostic animation shell. onFrame can draw SVG/canvas, set
- * paused CSS-animation times, or forward time to a validated iframe renderer. */
 export default function AnimationPlayer({
   children,
   stages,
@@ -57,7 +55,6 @@ export default function AnimationPlayer({
       element.querySelectorAll<HTMLElement>("[data-animation-stage]"),
     );
     const timeline = createAnimationTimeline(stages, (frame) => {
-      // Transient values stay out of React state: no 60fps scene re-render.
       if (progress.current) progress.current.value = frame.timeMs;
       if (input.current) {
         input.current.value = String(stages.indexOf(frame.stage));

@@ -115,7 +115,6 @@ export function usePhotoGraphHover(
     }
     const animation = animate(0, duration, {
       duration: duration / 1000,
-      // Crossing a narrow gap between photos shouldn't start a global reset.
       delay: !focus && inside.current ? 0.06 : 0,
       ease: "linear",
       onUpdate: update,

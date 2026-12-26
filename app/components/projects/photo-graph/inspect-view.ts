@@ -32,10 +32,7 @@ export type InspectFrame = {
   height: number;
 };
 
-// A temporary camera isolates the inspection zoom from pan/zoom limits,
-// simulation state and the user's saved camera in each renderer.
 export type InspectView = {
-  // Reproject the return position if the viewport changes during inspection.
   origin: (
     width: number,
     height: number,
@@ -78,8 +75,6 @@ export function inspectFrame(
   const y = Math.max(1, height - barHeight) / 2;
   const start = view?.origin(width, height) ?? { x, y, scale };
   if (pullingBack) {
-    // Keep the photo centred in the space above the receding controls,
-    // even if the pointer or pinch midpoint was originally off-axis.
     const farScale = Math.min(start.scale, scale * 0.6);
     return {
       zoom,

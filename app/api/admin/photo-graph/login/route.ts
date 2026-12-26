@@ -178,7 +178,6 @@ export async function POST(request: Request) {
       !isMediaOwner(data.user) &&
       !(await hasPhotoGraphAccess(data.user, supabase)))
   ) {
-    // A valid Supabase account alone does not grant admin access.
     if (data.session) {
       await supabase.auth.signOut({ scope: "local" });
     }

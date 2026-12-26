@@ -89,7 +89,6 @@ export function buildOptimizedImageCandidates(
   storageProvider?: "r2",
 ) {
   if (storageProvider === "r2") {
-    // Do not fall back to an unverified URL after an invalid/private R2 path.
     try {
       const reference = { storagePath, storageProvider } as const;
       const optimized = photoGraphMediaUrl(reference, { width, quality });

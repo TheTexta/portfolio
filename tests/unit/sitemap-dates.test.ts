@@ -274,7 +274,6 @@ it(
     expect(git("rev-list", "--count", `${start}..origin/main`)).toBe("3");
     expect(git("status", "--porcelain")).toBe("");
 
-    // Simulate a client without the hooks. Push a non-HEAD stale ref.
     git("switch", "-qc", "stale");
     git("config", "--unset", "core.hooksPath");
     write(elliot, text(elliot) + "\nUnprepared content\n");

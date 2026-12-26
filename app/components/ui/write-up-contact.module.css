@@ -36,7 +36,6 @@
   background: rgb(var(--canvas-rgb));
 }
 
-/* Carry the two 20px gutter marks through the bottom rule. */
 .paper > div {
   position: relative;
 }
@@ -49,7 +48,6 @@
   pointer-events: none;
 }
 
-/* The rule draws inwards from each edge after the two ticks extend. */
 .paper::before,
 .paper::after {
   content: "";

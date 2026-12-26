@@ -1,4 +1,3 @@
-/* Only prose is justified. Demos, figure captions and tables retain their own alignment. */
 .body > :is(p, ul, ol, blockquote),
 .meta + [data-write-up-lead] {
   text-align: justify;
@@ -62,7 +61,6 @@
   outline-offset: 0;
 }
 
-/* Distinguish links to another page, another site, and further down the article. */
 .meta nav a::after {
   content: "→" / "";
   flex: none;

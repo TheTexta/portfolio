@@ -45,8 +45,6 @@ export function bindInspectMotion(
   let span = gesture?.span;
   let midpoint = gesture && span ? { x: gesture.x, y: gesture.y } : null;
 
-  // Sample all channels at the same instant and repaint the graph just once.
-  // Retain the spring's actual velocity, even for sub-frame input bursts.
   function tick({ delta }: FrameData) {
     elapsed += delta;
     const current = { ...goal };
@@ -76,7 +74,6 @@ export function bindInspectMotion(
     const current = motion.get();
     springs = axes.map((axis) => {
       const pixels = axis === "dx" || axis === "dy";
-      // Cap large discrete wheel impulses when the softer spring takes over.
       const limit = pixels ? 1800 : physics === follow ? 25 : 6;
       return spring({
         keyframes: [current[axis], next[axis]],
@@ -144,7 +141,6 @@ export function bindInspectMotion(
       return;
     const delta = -wheelPixels(event);
     const speed = Math.abs(delta);
-    // Let go early on the inertial tail. A reversal always takes priority.
     const reversed = inward ? delta < 0 : delta > 0;
     if (reversed || speed > last * 1.15) slowing = 0;
     else if (speed < last) slowing++;
@@ -175,7 +171,6 @@ export function bindInspectMotion(
     } else {
       event.preventDefault();
       event.stopPropagation();
-      // Ignore finger jitter without losing a slow deliberate pinch.
       if (
         Math.abs(next - span) < 2 &&
         Math.hypot(x - midpoint.x, y - midpoint.y) < 2

@@ -135,8 +135,6 @@ export default function ProjectLivePreview({
         className,
       )}
     >
-      {/* Photo Graph handles dragging, zooming, and inspection in the preview.
-          Other previews keep their own click-to-open navigation. */}
       <div className="relative min-h-0 flex-1 overflow-hidden">
         {renderProjectPreview(project.id, compact, keepMounted, onPreviewReady)}
       </div>

@@ -257,9 +257,6 @@ export async function readStaticGraph(
     "static",
     photoGraphImageBasePath(),
   ).nodes;
-  // This checked-in snapshot predates provider metadata. Its available originals
-  // were migrated under unchanged keys; scope the R2 default to this snapshot,
-  // never to provider-less database rows or recoverable upload journals.
   for (const node of nodes) {
     node.storageProvider = storageProvider === "r2" ? "r2" : undefined;
     node.storagePath ??= imagePathForLegacyId(node.id);

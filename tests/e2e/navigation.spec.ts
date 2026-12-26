@@ -221,7 +221,6 @@ test("embedded navigation leaves document history alone and restores its origina
   ).toEqual(before);
 });
 
-// The legacy #about link should still land readers on the article list.
 function sectionTarget(page: Page, id: string) {
   return page.locator(
     id === "about" && page.viewportSize()!.width < 768
@@ -618,8 +617,6 @@ test("a cached Grailed Plus page re-enables install links when restored", async 
     "transform",
     /^(none|matrix\(1, 0, 0, 1, 0, 0\))$/,
   );
-  // Routing disables real bfcache. Reproduce restoration, retrying, and late
-  // Ads callbacks locally; no real store or tracking request is sent.
   const attempts = await page.evaluate((href) => {
     const callbacks: Array<() => void> = [];
     window.gtag = (...args: unknown[]) => {

@@ -4,7 +4,6 @@ import { mediaProjectIds, type MediaProject } from "@/lib/media/projects";
 import type { StorageReport } from "@/lib/media/usage";
 import { ownerMediaCredentials } from "./owner-media";
 
-// Dedicated media buckets, including private originals and staging.
 const buckets: Record<MediaProject, string[]> = {
   portfolio: [
     "dextery-photo-graph",

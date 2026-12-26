@@ -134,8 +134,6 @@ export default function PhotoGraph3DRenderer({
         wheelFactor: (event) =>
           0.95 ** (wheelPixels(event) * 0.01 * orbit.zoomSpeed),
         pinch(scale, x, y) {
-          // Reproject the initial midpoint on the photograph's plane, preserving
-          // the orbit orientation while the two fingers pan and zoom together.
           const distance = focal / Math.max(0.001, scale);
           const forward = camera.getWorldDirection(new Vector3());
           const offset = new Vector3(
@@ -242,8 +240,6 @@ export default function PhotoGraph3DRenderer({
       if (projected.z < -1 || projected.z > 1) return null;
       const forward = camera.getWorldDirection(new Vector3());
       const start = camera.quaternion.clone();
-      // Look through the selected photo towards the centre of the whole
-      // cloud. A photo already at the centre needs no change of orientation.
       const centre = new Vector3();
       const position = new Vector3();
       for (const photo of spritesRef.current.values()) {

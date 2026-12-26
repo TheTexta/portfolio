@@ -71,8 +71,6 @@ export function usePhotoGraphImages({
     invalidate: () => void;
   } | null>(null);
   const hoverRef = useRef<PhotoGraphNode | null>(null);
-  // Keep just the latest eager preview. Moving across the archive shouldn't
-  // permanently promote every node's resident thumbnail to 1280px.
   const hoverPreview = useRef<{
     node: PhotoGraphNode;
     image: HTMLImageElement;
@@ -237,7 +235,6 @@ export function usePhotoGraphImages({
     (node: PhotoGraphNode) => {
       const graph = fgRef.current;
       const view = inspection.current;
-      // The selected image is already loaded by the inspector itself.
       if (view?.id === node.id) return false;
       const dimensions = view?.frame ?? dimensionsRef.current;
       if (!graph || !dimensions.width || !dimensions.height) {
@@ -279,8 +276,6 @@ export function usePhotoGraphImages({
           Math.min(targetWidth, GRAPH_CONFIG.initialImageMaxWidth),
         );
       }
-      // Recheck demand after the thumbnail resolves: zoom/visibility may change
-      // while this slot is waiting on the network.
       if (
         imageQueueRef.current === queue &&
         initialPhaseRef.current === "ready" &&

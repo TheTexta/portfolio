@@ -382,12 +382,10 @@ test("rapid trackpad flicks each advance one version before the previous snap fi
     }, deltas);
   };
 
-  // One accelerating flick, followed by two more during its momentum tail.
   await flicks([0.07, 0.15, 0.09, 0.02, 0.08, 0.03, 0.01, 0.08, 0.04, 0.01]);
   await page.clock.runFor(180);
   await expect(date).toHaveAttribute("datetime", /^2026-09-17T23:55/);
 
-  // Equal bursts with brief gaps and an immediate change of direction.
   await flicks([-0.08]);
   await page.clock.runFor(65);
   await flicks([-0.08]);

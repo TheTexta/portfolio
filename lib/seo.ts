@@ -28,7 +28,6 @@ const tvmDiscordBot = getProject("tvm-discord-bot");
 const botOrNot = getProject("bot-or-not");
 const portfolioDesign = getProject("portfolio-design");
 
-// Prepared from reviewed publication history before release (npm run seo:dates).
 export const PUBLIC_PAGES = {
   portfolio: {
     path: PROJECT_ROUTES.home,

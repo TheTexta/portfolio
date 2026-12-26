@@ -138,7 +138,7 @@ export default function MathematicalDemo({
       if (disposed || !element.isConnected) return;
       pose = next;
       time = nextTime;
-      if (!native && !restoring) return; // Keep the complete server-rendered evidence while loading.
+      if (!native && !restoring) return;
       const phase = phaseIndex(pose, stages.length);
       const transfer = equationTransfer(pose);
       element.dataset.phase = stages[phase].id;
@@ -155,7 +155,6 @@ export default function MathematicalDemo({
       if (kind === "vectors") {
         const sample = phaseProgress(pose, 0);
         const gathering = phaseProgress(pose, 1);
-        // Retire the source-sized layers before the photograph contracts.
         const retirePixels = Math.min(1, gathering / 0.25);
         const revealCandidates = Math.max(0, (gathering - 0.25) / 0.75);
         const space = phaseProgress(pose, 2);
@@ -227,7 +226,6 @@ export default function MathematicalDemo({
           slots[phase].top,
           phaseProgress(pose, phase),
         );
-        // Retain the preceding line above the current calculation.
         const offset = Math.max(0, shift - slots[1].top);
         track.style.transform = `translateY(${-offset}px)`;
         rows.forEach((row, i) => {

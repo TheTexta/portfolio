@@ -304,7 +304,6 @@ export function SiteHeader({
   sticky = true,
   ariaLabel = "Site navigation",
 }: SiteHeaderProps) {
-  // A document navigation resets home even when its route is already active.
   return (
     <EditorialHeaderBar
       sticky={sticky}

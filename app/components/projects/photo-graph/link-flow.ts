@@ -1,7 +1,6 @@
 import { clamp, getPhotoGraphLinkValue } from "@/lib/photo-graph/force-graph";
 import type { PhotoGraphLink, PhotoGraphNode } from "./types";
 
-// Keep the boundary between full ink and the tail within one short segment.
 export const LINK_STOPS = 33;
 // Keep ordinary pulses and releases smooth. A jump of more than half the
 // link's normal opacity marks the moving cut, including on interrupted pulls.
@@ -26,8 +25,6 @@ function id(node: string | PhotoGraphNode) {
   return typeof node === "string" ? node : node.id;
 }
 
-// Measure hops through visible links, independent of stored direction or
-// camera position. Every branch participates, even when paths join or split.
 export function linkWave(
   links: PhotoGraphLink[],
   focus: string,
@@ -61,8 +58,6 @@ export function linkWave(
     // Disconnected links recede with the outermost links. On a tie the
     // midpoint is furthest away, so the wave splits towards both ends.
     if (a !== undefined && b !== undefined) {
-      // Stagger the hops, not the individual pixels. Even on a deep graph
-      // each line gets enough time for the cut to visibly cross its length.
       const depth = Math.min(a, b);
       const start =
         (STAGGER_MS * (outerDepth - depth)) / Math.max(1, outerDepth - 1);
@@ -133,7 +128,6 @@ function redirect(
       const depth = Math.min(da + u, db + 1 - u);
       if (stops[i] >= LINK_CUT) travel = 0;
       if (timing.selected) {
-        // Remaining spokes fan out only once the front reaches the new photo.
         arrivals[i] = Math.min(
           travel * step,
           distance(focus) * step + depth * 52,
@@ -171,7 +165,6 @@ export function sampleLink(
     const start = from[i];
     const time = ms - delays[i];
     if (releaseAt !== null) {
-      // Reverse only the part of the wave that has already travelled.
       const delay = selected
         ? 0
         : (Math.max(0, Math.min(SWEEP_END, releaseAt) - delays[i]) *

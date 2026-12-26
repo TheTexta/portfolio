@@ -21,7 +21,6 @@ import { settleExampleLayout } from "@/app/write-ups/photo-graph/_components/lay
 const data = fixture as unknown as ExampleDataset;
 describe("decision-led Photo Graph inspectors", () => {
   it("ranks alternative queries with the production distance, self-exclusion and deterministic ties", () => {
-    // Keep identities and ranks exact, allowing only cross-platform float noise.
     expect(rankExampleCandidates(data.nodes, data.queryId)).toEqual(
       data.queryRanking.map((row) => ({
         ...row,

@@ -76,7 +76,6 @@ export default function ColorTransformAnimation({
     if (!element || !surface || !image || !ready) return;
     const context = surface.getContext("2d");
     if (!context) return;
-    // Analyse the exact, local lossless raster once, never the display thumbnail.
     const raster = document.createElement("canvas");
     raster.width = image.naturalWidth;
     raster.height = image.naturalHeight;
@@ -271,8 +270,6 @@ export default function ColorTransformAnimation({
       surface.width = Math.round(bounds.width * dpr);
       surface.height = Math.round(bounds.height * dpr);
       track.style.transform = "none";
-      // Earlier steps scroll away; only the final two stay printed together.
-      // Measure only on resize/font load, never from the current playback stage.
       const heights = equations.map(
         (row) => row.getBoundingClientRect().height,
       );

@@ -11,8 +11,6 @@ import {
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Rebuild the owning repository's demo, then snapshot only public static assets.
-// No network, production operations, model/runtime copy, or source-code rewriting.
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const source = path.resolve(root, process.argv[2] || "../grailed-plus");
 const destination = path.join(

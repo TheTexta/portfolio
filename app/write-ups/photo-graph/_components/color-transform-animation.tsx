@@ -15,7 +15,6 @@ const math = createColorTransformMath(
   photograph.analysis.weightSum,
 );
 
-/** Typeset static LaTeX on the server, never in the animation's frame loop. */
 export default function ColorTransformAnimation() {
   return <ColorTransformAnimationClient math={math} />;
 }

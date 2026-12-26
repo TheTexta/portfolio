@@ -53,9 +53,6 @@ function resolveDarkMode(preference: ThemePreference) {
 
 function getInitialThemeState() {
   return {
-    // Keep the first client render aligned with the server render.
-    // The mounted effect reconciles to the persisted/system theme immediately
-    // after hydration, while the inline script already sets the document class.
     darkMode: false,
     preference:
       typeof window === "undefined"

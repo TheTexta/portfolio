@@ -1,9 +1,6 @@
 import gallery from "@/public/projects/photo-graph/write-up/gallery.json";
 import provenance from "@/public/projects/photo-graph/write-up/sources.json";
 
-// Reuse authored descriptions only for the images whose identity is recorded in
-// the article's source manifest. Unknown/new photographs must not inherit a
-// description merely because their node ID resembles an older image.
 const descriptions = new Map(
   [
     ...gallery.reviewImages,

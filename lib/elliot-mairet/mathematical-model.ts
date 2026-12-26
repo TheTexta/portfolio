@@ -103,7 +103,6 @@ export const phaseProgress = (pose: number, phase: number) =>
 export const phaseIndex = (pose: number, count: number) =>
   Math.max(0, Math.min(count - 1, Math.ceil(pose) - 1));
 
-/** Settled stage selection and interrupted seeks use the shared player's clock. */
 export function createWorkedRenderer(
   stages: readonly AnimationStage[],
   draw: (pose: number, time: number) => void,

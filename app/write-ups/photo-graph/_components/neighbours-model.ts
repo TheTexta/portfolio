@@ -104,7 +104,6 @@ export function neighboursPoseAt(time: number): NeighboursPose {
     weight: ease((time - 8000) / 2200),
     merge: ease((time - 12000) / 1800),
     reverse: ease((time - 14500) / 1700),
-    // Linear so the exact-equality hold occupies real reading time.
     boundary: Math.max(0, Math.min(1, (time - 18000) / 3600)),
     graph: ease((time - 23000) / 2100),
   };

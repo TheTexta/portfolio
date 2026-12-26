@@ -53,7 +53,6 @@ function canonicalLinks(html: string) {
 }
 
 export function inspectHtml(body: string) {
-  // Ignore script payloads, including Next.js's serialized component tree.
   const html = body
     .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, "")
     .replace(/<!--[\s\S]*?-->/g, "");

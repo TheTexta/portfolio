@@ -575,8 +575,6 @@ test("view navigation, runtime settings and enlarged preview remain functional",
 
 test("saving a snapshot does not replace a newer preview", async ({ page }) => {
   const saved = structuredClone(graph);
-  // Only the newer model has a photograph, so a stale debounced preview
-  // is distinguishable from the selected value even after the save returns.
   await page.route("**/api/admin/photo-graph/graph-preview?**", (route) => {
     const params = new URL(route.request().url()).searchParams;
     const photo = {
@@ -664,7 +662,6 @@ test("saving a snapshot does not replace a newer preview", async ({ page }) => {
     expect(requests).toEqual(edge ? ["edge"] : ["edge", "graph"]);
     if (edge) {
       await model.selectOption("mean-lab-cie76");
-      // On mobile the controls scroll the graph out of view, pausing its renderer.
       await preview.scrollIntoViewIfNeeded();
       await expect(preview).toBeInViewport();
       await expect(preview.locator("canvas").first()).toBeVisible();
@@ -836,7 +833,6 @@ test("real provider-aware thumbnails and queued files survive view changes", asy
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXioAAAAASUVORK5CYII=",
     "base64",
   );
-  // The image bytes are fulfilled locally; this never reads a remote original.
   await page.route("https://images.dextery.dev/photo-graph/**", (route) =>
     route.fulfill({ contentType: "image/png", body: image }),
   );

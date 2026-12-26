@@ -84,7 +84,6 @@ export function usePhotoGraphIntro({
           targetY,
         );
         stops.forEach((alpha, index) => {
-          // Only the ends of a constant-opacity run need gradient stops.
           if (alpha === stops[index - 1] && alpha === stops[index + 1]) return;
           const previous = stops[index - 1];
           if (index > 0 && Math.abs(alpha - previous) > LINK_CUT) {

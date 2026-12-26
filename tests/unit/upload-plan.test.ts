@@ -122,7 +122,6 @@ describe("pure upload graph planning", () => {
       [smallUpload],
       ["101"],
     );
-    // A directed snapshot can include a source far outside the new node's neighborhood.
     const graph = planPhotoGraphUploadGraph(
       plan,
       [

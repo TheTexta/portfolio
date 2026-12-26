@@ -7,7 +7,6 @@ export const PULSE_DURATION_SECONDS =
 
 const EXPANDED_SCALE = 2.4;
 
-/** Ease from soft to firm, briefly flex the edge, then soften it over the return. */
 export function pulseHardness(
   seconds: number,
   from = 0,
@@ -30,10 +29,8 @@ export function pulseHardness(
   return 1 - progress ** 2;
 }
 
-/** Expansion, brief settling wobble and slow return have independent timings. */
 export function revealPulse(seconds: number, from = 1, reducedMotion = false) {
   if (!Number.isFinite(seconds) || seconds < 0) return 1;
-  // Keep the comparison available without spatial animation or a bouncing edge.
   if (reducedMotion) return seconds < PULSE_RETURN_SECONDS ? EXPANDED_SCALE : 1;
   if (seconds >= PULSE_DURATION_SECONDS) return 1;
   if (seconds < PULSE_EXPAND_SECONDS) {
@@ -56,7 +53,6 @@ export function revealPulse(seconds: number, from = 1, reducedMotion = false) {
 
 export type RevealPoint = { x: number; y: number };
 
-/** A slow, non-circular path, inset so the idle clearing stays inside the image. */
 export function idleReveal(seconds: number): RevealPoint {
   return {
     x: 0.5 + 0.25 * Math.sin(seconds * 0.43) + 0.07 * Math.sin(seconds * 0.91),

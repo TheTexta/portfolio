@@ -429,7 +429,6 @@ function FocusCarousel({
     >
       <div className="project-focus-stage relative mx-auto w-full overflow-hidden p-2 md:p-[clamp(0.5rem,1.25vw,1.25rem)]">
         {projectCatalog.map((project) => {
-          // Side previews are live on desktop. Keep a single viewer on phones.
           if (mobile && project.id !== projectId) return null;
           const position =
             project.id === previous.id
@@ -690,8 +689,6 @@ export default function ProjectBrowser({
     changeFocusedProject,
   } = useProjectBrowserNavigation({ embedded, onFocusChange });
   const focusedProject = focusedProjectId ? getProject(focusedProjectId) : null;
-  // CSS picks the initial layout before hydration. Mount just the active
-  // browser afterwards, restarting the rail when the viewport widens.
   const desktop = useSyncExternalStore<boolean | null>(
     subscribeToRailLayout,
     getRailLayout,

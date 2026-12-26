@@ -37,15 +37,12 @@ export function useHomeSection(homePath: string | null): HomeSectionId {
       frame ??= window.requestAnimationFrame(measure);
     };
 
-    // Focus views, fonts and responsive layouts can resize sections without scrolling.
     const resizeObserver = new ResizeObserver(scheduleMeasure);
     for (const { element } of sections)
       resizeObserver.observe(element, { box: "border-box" });
     if (header) resizeObserver.observe(header, { box: "border-box" });
     window.addEventListener("scroll", scheduleMeasure, { passive: true });
     window.addEventListener("resize", scheduleMeasure);
-    // The header survives article navigation; replace the previous home
-    // section before painting a restored scroll position.
     measure();
 
     return () => {

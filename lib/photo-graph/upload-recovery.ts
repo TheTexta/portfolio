@@ -10,7 +10,6 @@ export type PhotoGraphUploadRecovery = {
   files?: Record<string, { name: string; size: number; sha256: string }>;
 };
 
-// Contains image metadata only, never signed upload tokens or credentials.
 export function readPhotoGraphUploadRecovery(
   storage: Pick<Storage, "getItem">,
 ) {

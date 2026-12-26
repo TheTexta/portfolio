@@ -95,7 +95,6 @@ export function HomeSectionFocus() {
           // entry so a pending project-hash restore cannot overwrite it later.
           router.replace(window.location.href, { scroll: false });
         }
-        // Legacy #about links point at the index below the gallery on phones.
         const mobileIndex =
           id === "about" && window.matchMedia("(width < 48rem)").matches;
         const target = document.getElementById(mobileIndex ? "write-ups" : id);
