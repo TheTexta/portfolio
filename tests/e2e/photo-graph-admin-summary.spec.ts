@@ -874,3 +874,90 @@ test("real provider-aware thumbnails and queued files survive view changes", asy
     page.getByRole("button", { name: "Upload + Update Graph" }),
   ).toHaveCount(0);
 });
+
+test("refresh after initial failure restores both saved defaults without creating edits", async ({
+  page,
+}) => {
+  let recovered = false;
+  await page.route("**/api/admin/photo-graph/graph", (route) =>
+    recovered
+      ? route.fulfill({
+          json: {
+            ...graph,
+            defaultGraphControls: {
+              ...graph.defaultGraphControls,
+              hideConnections: true,
+            },
+            defaultEdgeGeneration: {
+              ...graph.defaultEdgeGeneration,
+              model: "mean-oklab",
+            },
+          },
+        })
+      : route.fulfill({ status: 503, json: { error: "Unavailable" } }),
+  );
+  await page.goto("/admin");
+  const retry = page
+    .getByRole("alert")
+    .getByRole("button", { name: "Refresh graph" });
+  await expect(retry).toBeEnabled();
+  recovered = true;
+  await retry.click();
+  await expect(retry).toHaveCount(0);
+  await expect(page.getByLabel("Color model", { exact: true })).toHaveValue(
+    "mean-oklab",
+  );
+  await page.locator(".pg-defaults summary").click();
+  await expect(
+    page.getByRole("checkbox", { name: "Show connecting lines" }),
+  ).not.toBeChecked();
+  const save = page.getByRole("button", { name: "Save as Default" });
+  await expect(save).toHaveCount(2);
+  await expect(save.first()).toBeDisabled();
+  await expect(save.last()).toBeDisabled();
+});
+
+test("a refresh arriving during the preview debounce preserves the new draft", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const pending = Promise.withResolvers<void>();
+  const models: string[] = [];
+  await page.route("**/api/admin/photo-graph/graph-preview?**", (route) => {
+    models.push(new URL(route.request().url()).searchParams.get("model")!);
+    return route.fulfill({ json: { nodes: [], links: [] } });
+  });
+  await page.route("**/api/admin/photo-graph/graph", async (route) => {
+    await pending.promise;
+    await route.fulfill({
+      json: {
+        ...graph,
+        defaultEdgeGeneration: {
+          ...graph.defaultEdgeGeneration,
+          model: "mean-oklab",
+        },
+      },
+    });
+  });
+  const request = page.waitForRequest("**/api/admin/photo-graph/graph");
+  await page.goto("/admin");
+  await request;
+  const model = page.getByLabel("Color model", { exact: true });
+  await expect(model).toBeVisible();
+  try {
+    await page.clock.pauseAt(
+      new Date((await page.evaluate(() => Date.now())) + 100),
+    );
+    await model.selectOption("mean-lab-cie76");
+  } finally {
+    pending.resolve();
+  }
+  await expect(page.locator(".pg-model .pg-source")).toHaveText("database");
+  await expect(model).toHaveValue("mean-lab-cie76");
+  await page.clock.runFor(300);
+  await expect.poll(() => models.at(-1)).toBe("mean-lab-cie76");
+  expect(models).not.toContain("mean-oklab");
+  await expect(
+    page.getByText("Unsaved preview", { exact: true }),
+  ).toBeVisible();
+});
