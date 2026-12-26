@@ -2,15 +2,6 @@ export function isAbortError(error: unknown) {
   return error instanceof DOMException && error.name === "AbortError";
 }
 
-export function clearTimeoutRef(timeoutRef: { current: number | null }) {
-  if (timeoutRef.current === null) {
-    return;
-  }
-
-  window.clearTimeout(timeoutRef.current);
-  timeoutRef.current = null;
-}
-
 export function getCurrentDevicePixelRatio() {
   return typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
 }
