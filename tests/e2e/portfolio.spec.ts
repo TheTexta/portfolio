@@ -1331,3 +1331,42 @@ for (const type of ["open-site", "open-link"] as const) {
     );
   });
 }
+
+test("adjacent Grailed Plus loads its visible side hero and keeps the narrow focused card", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "Desktop shows visible side previews");
+  await page.setViewportSize({ width: 820, height: 844 });
+  let heroRequests = 0;
+  await page.route("**/grailed-plus?view=hero", (route) => {
+    heroRequests += 1;
+    return route.fulfill({ contentType: "text/html", body: "<p>Hero</p>" });
+  });
+  await page.goto("/#project-grailed-plus");
+  const grailed = page.locator('[data-project-preview-id="grailed-plus"]');
+  const hero = grailed.locator(
+    'iframe[title="Grailed Plus product hero preview"]',
+  );
+  const card = grailed.getByRole("link", {
+    name: "Open the full Grailed Plus site",
+  });
+  await expect(card).toBeVisible();
+  await expect(hero).toHaveCount(0);
+  expect(heroRequests).toBe(0);
+
+  const focus = page.locator(".project-focus-view");
+  await focus.press("ArrowRight");
+  await expect(
+    grailed.getByRole("button", { name: "Center Grailed Plus" }),
+  ).toBeInViewport();
+  await expect(hero.contentFrame().getByText("Hero")).toBeVisible();
+  expect(heroRequests).toBe(1);
+
+  await focus.press("ArrowLeft");
+  await expect(card).toBeVisible();
+  await expect(card).toHaveAttribute("href", "/grailed-plus");
+  await expect(hero).toBeHidden();
+  await expect(hero).toHaveAttribute("inert", "");
+  expect(heroRequests).toBe(1);
+});
