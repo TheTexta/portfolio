@@ -3079,3 +3079,203 @@ test("completing a delayed 3D import does not replace or defocus the browser", a
     release();
   }
 });
+
+async function pinned3DScene(page: Page) {
+  await page.emulateMedia({ colorScheme: "light" });
+  const requests: string[] = [];
+  await page.route("**/api/photo-graph/graph", (route) => {
+    requests.push(route.request().url());
+    return route.fulfill({
+      json: {
+        nodes: [-350, 0, 350].map((x, index) => ({
+          id: String(index),
+          sourceUrl: `/__photo-graph-test.svg?id=${index}`,
+          baseSize: 100,
+          aspectRatio: 1.6,
+          hasKnownAspectRatio: true,
+          layerNoise: 0,
+          w: 160,
+          h: 100,
+          renderArea: 16000,
+          x,
+          y: 0,
+          z: 0,
+          fx: x,
+          fy: 0,
+          fz: 0,
+        })),
+        links: [{ source: "0", target: "1", value: 0.8, baseValue: 0.8 }],
+      },
+    });
+  });
+  await page.addInitScript(() => {
+    const draws = new WeakMap<HTMLCanvasElement, number>();
+    Object.assign(window, { webglDraws: draws });
+    const gl = WebGL2RenderingContext.prototype;
+    for (const method of ["drawArrays", "drawElements"] as const) {
+      const draw = gl[method];
+      gl[method] = function (this: WebGL2RenderingContext, ...args: number[]) {
+        if (this.canvas instanceof HTMLCanvasElement)
+          draws.set(this.canvas, (draws.get(this.canvas) ?? 0) + 1);
+        Reflect.apply(draw, this, args);
+      };
+    }
+  });
+  return requests;
+}
+
+function sceneDraws(canvas: Locator, frames = 0) {
+  return canvas.evaluate(async (element, frames) => {
+    if (!(element instanceof HTMLCanvasElement))
+      throw new Error("Expected the WebGL canvas");
+    if (!("webglDraws" in window) || !(window.webglDraws instanceof WeakMap))
+      throw new Error("Expected the WebGL draw probe");
+    for (let frame = 0; frame < frames; frame++)
+      await new Promise(requestAnimationFrame);
+    const count: unknown = window.webglDraws.get(element);
+    return typeof count === "number" ? count : 0;
+  }, frames);
+}
+
+async function waitForSceneIdle(canvas: Locator) {
+  await expect
+    .poll(
+      async () => {
+        const before = await sceneDraws(canvas);
+        return (await sceneDraws(canvas, 30)) - before;
+      },
+      { timeout: 15_000, message: "No WebGL draws over 30 foreground frames" },
+    )
+    .toBe(0);
+}
+
+test("retained 3D preview suspends draws offscreen and document-hidden and resumes the same view", async ({
+  page,
+}) => {
+  const requests = await pinned3DScene(page);
+  await page.goto("/write-ups/photo-graph");
+  const canvas = page
+    .locator("[data-write-up-preview]")
+    .locator('[data-graph-mode="3d"] canvas');
+  const showPreview = () =>
+    canvas.evaluate((element) =>
+      element.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
+  await showPreview();
+  await photographPoint(page);
+  const original = await canvas.elementHandle();
+  const screenshot = () => canvas.screenshot({ scale: "css" });
+  const initialView = await screenshot();
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.85, box.y + box.height / 2);
+  await page.mouse.wheel(0, 300);
+  await page.mouse.move(0, 0);
+  await expect
+    .poll(async () => pixelDifference(initialView, await screenshot()))
+    .toBeGreaterThan(0.1);
+  const retainedView = await screenshot();
+  const initialRequests = requests.length;
+  expect(initialRequests).toBeGreaterThan(0);
+
+  const setDocumentHidden = (hidden: boolean) =>
+    page.evaluate((hidden) => {
+      if (hidden) {
+        Object.defineProperties(document, {
+          hidden: { configurable: true, get: () => true },
+          visibilityState: { configurable: true, get: () => "hidden" },
+        });
+      } else {
+        Reflect.deleteProperty(document, "hidden");
+        Reflect.deleteProperty(document, "visibilityState");
+      }
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, hidden);
+
+  for (const suspension of ["offscreen", "document hidden"] as const) {
+    await test.step(suspension, async () => {
+      if (suspension === "offscreen") {
+        await canvas.evaluate((element) =>
+          window.scrollBy({
+            top: element.getBoundingClientRect().bottom + 32,
+            behavior: "instant",
+          }),
+        );
+        await expect(canvas).not.toBeInViewport();
+      } else {
+        await setDocumentHidden(true);
+      }
+      await waitForSceneIdle(canvas);
+      const suspended = await sceneDraws(canvas);
+      for (const colorScheme of ["dark", "light"] as const) {
+        await page.emulateMedia({ colorScheme });
+        await expect(page.locator("html")).toHaveCSS(
+          "color-scheme",
+          colorScheme,
+        );
+        expect(await sceneDraws(canvas, 30)).toBe(suspended);
+      }
+      if (suspension === "offscreen") await showPreview();
+      else await setDocumentHidden(false);
+      await expect.poll(() => sceneDraws(canvas)).toBeGreaterThan(suspended);
+      expect(
+        await canvas.evaluate((element, first) => element === first, original),
+      ).toBe(true);
+      await expect
+        .poll(async () => pixelDifference(retainedView, await screenshot()))
+        .toBeLessThan(0.01);
+      expect(requests).toHaveLength(initialRequests);
+    });
+  }
+  expect(errors.get(page)).toEqual([]);
+});
+
+test("settled 3D scene repaints its background and connecting line after settings toggles", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "Desktop theme switch and fixed projected line sample");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const requests = await pinned3DScene(page);
+  await enable3D(page);
+  await photographPoint(page);
+  const canvas = mode(page, "3d").locator("canvas");
+  const theme = page.getByRole("checkbox", { name: /^(Light|Dark)$/ });
+  const lines = page.getByRole("checkbox", { name: "Show connecting lines" });
+  const connectionRegion = { x: 384, y: 388, width: 32, height: 24 };
+  const sampleScene = async () => {
+    const pixels = await sharp(
+      await page.screenshot({
+        clip: connectionRegion,
+        scale: "css",
+      }),
+    )
+      .greyscale()
+      .raw()
+      .toBuffer();
+    const background = pixels[0];
+    const contrast = pixels.reduce(
+      (peak, pixel) => Math.max(peak, Math.abs(pixel - background)),
+      0,
+    );
+    return { background, lineVisible: contrast > 30 };
+  };
+  await expect
+    .poll(sampleScene)
+    .toEqual({ background: 255, lineVisible: true });
+  const initialRequests = requests.length;
+  expect(initialRequests).toBeGreaterThan(0);
+  for (const { control, background, lineVisible } of [
+    { control: theme, background: 0, lineVisible: true },
+    { control: lines, background: 0, lineVisible: false },
+    { control: lines, background: 0, lineVisible: true },
+    { control: theme, background: 255, lineVisible: true },
+  ]) {
+    await waitForSceneIdle(canvas);
+    const before = await sceneDraws(canvas);
+    await control.press("Space");
+    await expect.poll(sampleScene).toEqual({ background, lineVisible });
+    expect(await sceneDraws(canvas)).toBeGreaterThan(before);
+  }
+  expect(requests).toHaveLength(initialRequests);
+  expect(errors.get(page)).toEqual([]);
+});
