@@ -16,6 +16,7 @@ import {
 
 type GrailedPlusPreviewProps = {
   className?: string;
+  active?: boolean;
   keepMounted?: boolean;
   onPreviewReady?: (ready?: boolean) => void;
 };
@@ -26,16 +27,12 @@ const NARROW_PREVIEW_BREAKPOINT = 640;
 
 export default function GrailedPlusPreview({
   className,
+  active = true,
   keepMounted = false,
   onPreviewReady,
 }: GrailedPlusPreviewProps) {
   const frameRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const iframeClick = useIframeOpenOnClick(
-    iframeRef,
-    PROJECT_ROUTES.grailedPlus,
-    GRAILED_PLUS_HERO_PREVIEW_ROUTE,
-  );
   const frameSize = useElementSize(frameRef, {
     preserveLastNonZero: keepMounted,
   });
@@ -45,6 +42,12 @@ export default function GrailedPlusPreview({
   const hasMeasuredFrame = previewScale > 0;
   const isNarrowFrame =
     hasMeasuredFrame && frameSize.width < NARROW_PREVIEW_BREAKPOINT;
+  const iframeClick = useIframeOpenOnClick(
+    iframeRef,
+    PROJECT_ROUTES.grailedPlus,
+    GRAILED_PLUS_HERO_PREVIEW_ROUTE,
+    { active: active && !isNarrowFrame },
+  );
   const [heroReady, setHeroReady] = useState(false);
   const showHero = hasMeasuredFrame && !isNarrowFrame;
 

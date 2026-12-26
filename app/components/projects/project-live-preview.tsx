@@ -66,8 +66,9 @@ const PROJECT_PREVIEW_RENDERERS: Record<ProjectId, ProjectPreviewRenderer> = {
   ),
   "tvm-discord-bot": () => <StaticProjectPreview projectId="tvm-discord-bot" />,
   "bot-or-not": () => <StaticProjectPreview projectId="bot-or-not" />,
-  "anya-kasuri": ({ onPreviewReady }) => (
+  "anya-kasuri": ({ compact, onPreviewReady }) => (
     <HtmlProjectPreview
+      active={!compact}
       onPreviewReady={onPreviewReady}
       title={anyaKasuri.title}
       previewSrc={PROJECT_ROUTES.anyaKasuriLive}
@@ -75,8 +76,9 @@ const PROJECT_PREVIEW_RENDERERS: Record<ProjectId, ProjectPreviewRenderer> = {
       clipScrollbars={false}
     />
   ),
-  bur1alrites: ({ onPreviewReady }) => (
+  bur1alrites: ({ compact, onPreviewReady }) => (
     <HtmlProjectPreview
+      active={!compact}
       onPreviewReady={onPreviewReady}
       title="bur1alrites"
       previewSrc={PROJECT_ROUTES.bur1alritesLive}
@@ -85,8 +87,9 @@ const PROJECT_PREVIEW_RENDERERS: Record<ProjectId, ProjectPreviewRenderer> = {
       mobilePreviewScale={0.75}
     />
   ),
-  "grailed-plus": ({ keepMounted, onPreviewReady }) => (
+  "grailed-plus": ({ compact, keepMounted, onPreviewReady }) => (
     <GrailedPlusPreview
+      active={!compact}
       keepMounted={keepMounted}
       onPreviewReady={onPreviewReady}
     />
@@ -100,16 +103,18 @@ const PROJECT_PREVIEW_RENDERERS: Record<ProjectId, ProjectPreviewRenderer> = {
       onPreviewReady={onPreviewReady}
     />
   ),
-  nepobabiesruntheunderground: ({ onPreviewReady }) => (
+  nepobabiesruntheunderground: ({ compact, onPreviewReady }) => (
     <HtmlProjectPreview
+      active={!compact}
       onPreviewReady={onPreviewReady}
       title="nepobabiesruntheunderground"
       previewSrc={PROJECT_ROUTES.nepobabiesPreview}
       projectHref={PROJECT_ROUTES.nepobabiesLive}
     />
   ),
-  elliotmairet: ({ onPreviewReady }) => (
+  elliotmairet: ({ compact, onPreviewReady }) => (
     <HtmlProjectPreview
+      active={!compact}
       onPreviewReady={onPreviewReady}
       title={elliotMairet.title}
       previewSrc={elliotMairet.liveHref!}

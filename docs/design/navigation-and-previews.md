@@ -154,6 +154,10 @@ the portfolio must validate both the sender's frame and origin. Unreported click
 fall back to the project's main site. bur1alrites video links open the selected
 video's room.
 
+Only the active preview can launch a site. Switching projects cancels a pending
+fallback, even if the visitor switches back. A retained side preview can still
+report readiness while inactive.
+
 Changing this contract requires coordinated changes in `bur1alrites`,
 `elliotmairet` and `nepobabiesruntheunderground`. Until a hosted site supports it,
 the overview still opens that project's main site. Do not bypass sender/origin

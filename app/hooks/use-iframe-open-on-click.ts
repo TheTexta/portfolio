@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, type RefObject } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  type RefObject,
+} from "react";
 
 const PREVIEW_NAVIGATION_SOURCE = "dextery-preview-navigation";
 const FALLBACK_DELAY_MS = 650;
@@ -22,8 +28,13 @@ export function useIframeOpenOnClick(
   iframeRef: RefObject<HTMLIFrameElement | null>,
   fallbackHref: string,
   previewSrc: string,
-  enabled = true,
+  {
+    enabled = true,
+    active = true,
+  }: { enabled?: boolean; active?: boolean } = {},
 ) {
+  const canNavigate = enabled && active;
+  const canNavigateRef = useRef(canNavigate);
   const pointerInsideRef = useRef(false);
   const bridgeReadyRef = useRef(false);
   const fallbackTimerRef = useRef<number | null>(null);
@@ -35,6 +46,22 @@ export function useIframeOpenOnClick(
       fallbackTimerRef.current = null;
     }
   }, []);
+
+  useLayoutEffect(() => {
+    canNavigateRef.current = canNavigate;
+    if (!canNavigate) {
+      clearFallback();
+      pointerInsideRef.current = false;
+    }
+  }, [canNavigate, clearFallback]);
+
+  const isActiveFrame = useCallback(
+    (frame: HTMLIFrameElement) =>
+      canNavigateRef.current &&
+      frame === iframeRef.current &&
+      !frame.closest("[inert]"),
+    [iframeRef],
+  );
 
   const openFallback = useCallback(() => {
     clearFallback();
@@ -91,6 +118,8 @@ export function useIframeOpenOnClick(
     }
 
     const handleClick = (event: MouseEvent) => {
+      if (!isActiveFrame(frame)) return;
+
       const target = event.target as Element | null;
       const anchor = target?.closest?.<HTMLAnchorElement>("a[href]");
       const navigationButton = target?.closest?.<HTMLElement>(
@@ -123,7 +152,14 @@ export function useIframeOpenOnClick(
     bridgeReadyRef.current = true;
     frame.dataset.previewNavigationReady = "true";
     clearFallback();
-  }, [clearFallback, enabled, iframeRef, openFallback, openPage]);
+  }, [
+    clearFallback,
+    enabled,
+    iframeRef,
+    isActiveFrame,
+    openFallback,
+    openPage,
+  ]);
 
   useEffect(() => {
     if (!enabled) {
@@ -136,8 +172,10 @@ export function useIframeOpenOnClick(
     const previewOrigin = new URL(previewSrc, window.location.href).origin;
 
     const handleMessage = (event: MessageEvent) => {
+      const currentFrame = iframeRef.current;
       if (
-        event.source !== iframeRef.current?.contentWindow ||
+        !currentFrame ||
+        event.source !== currentFrame.contentWindow ||
         event.origin !== previewOrigin ||
         event.data?.source !== PREVIEW_NAVIGATION_SOURCE ||
         (event.data.type !== "open-link" &&
@@ -150,11 +188,12 @@ export function useIframeOpenOnClick(
 
       if (event.data.type === "ready") {
         bridgeReadyRef.current = true;
-        const currentFrame = iframeRef.current;
-        if (currentFrame) currentFrame.dataset.previewNavigationReady = "true";
+        currentFrame.dataset.previewNavigationReady = "true";
         clearFallback();
         return;
       }
+
+      if (!isActiveFrame(currentFrame)) return;
 
       if (event.data.type === "keep-native") {
         clearFallback();
@@ -175,6 +214,7 @@ export function useIframeOpenOnClick(
       const target = iframeRef.current;
       if (
         !target ||
+        !isActiveFrame(target) ||
         !pointerInsideRef.current ||
         bridgeReadyRef.current ||
         document.visibilityState !== "visible" ||
@@ -186,12 +226,7 @@ export function useIframeOpenOnClick(
       clearFallback();
       fallbackTimerRef.current = window.setTimeout(() => {
         fallbackTimerRef.current = null;
-        if (
-          target === iframeRef.current &&
-          !target.closest("[inert]") &&
-          !document.hidden
-        )
-          openFallback();
+        if (isActiveFrame(target) && !document.hidden) openFallback();
       }, FALLBACK_DELAY_MS);
     };
 
@@ -212,6 +247,7 @@ export function useIframeOpenOnClick(
     clearFallback,
     enabled,
     iframeRef,
+    isActiveFrame,
     openFallback,
     openPage,
     previewSrc,

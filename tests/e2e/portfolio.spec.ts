@@ -1246,3 +1246,88 @@ test("switching previews cancels an unbridged iframe launch", async ({
   expect(page.url()).toBe(next);
   await expect(page.locator(".project-focus-view")).toBeVisible();
 });
+
+test("returning to an unbridged preview does not revive a pending launch", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "Desktop retains adjacent previews");
+  await page.route("https://elliotmairet.com/**", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<button>Visit</button>" }),
+  );
+  await page.goto("/#project-elliotmairet");
+  const frame = page.locator('iframe[title="Elliot Mairet preview"]');
+  const visit = frame.contentFrame().getByRole("button", { name: "Visit" });
+  await visit.scrollIntoViewIfNeeded();
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 100));
+
+  await visit.click({ force: true });
+  await expect(frame).toBeFocused();
+  const focus = page.locator(".project-focus-view");
+  const inactiveFrame = frame.locator("xpath=ancestor::*[@inert]").first();
+  await focus.press("ArrowLeft");
+  await expect(inactiveFrame).toBeAttached();
+  await focus.press("ArrowRight");
+  await expect(inactiveFrame).toHaveCount(0);
+  await page.clock.runFor(700);
+  await expect(page).toHaveURL(/#project-elliotmairet$/);
+
+  await visit.click({ force: true });
+  await page.clock.runFor(700);
+  await expect(page).toHaveURL("https://elliotmairet.com/");
+});
+
+for (const type of ["open-site", "open-link"] as const) {
+  test(`retained preview ignores a delayed ${type} while inactive`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "Desktop retains adjacent previews");
+    const href = "https://elliotmairet.com/photos/test";
+    await page.route("https://elliotmairet.com/**", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: `
+          <button onclick="setTimeout(openPreview, 100)">Visit</button>
+          <script>
+            const send = (type, href) =>
+              parent.postMessage({ source: "dextery-preview-navigation", type, href }, "*");
+            const openPreview = () => send("${type}", "${href}");
+            send("ready");
+          </script>`,
+      }),
+    );
+    await page.goto("/#project-bur1alrites");
+    const frame = page.locator('iframe[title="Elliot Mairet preview"]');
+    const inactiveFrame = frame.locator("xpath=ancestor::*[@inert]").first();
+    await expect(inactiveFrame).toBeAttached();
+    await expect(frame).toHaveAttribute(
+      "data-preview-navigation-ready",
+      "true",
+    );
+
+    const focus = page.locator(".project-focus-view");
+    await focus.press("ArrowLeft");
+    const visit = frame.contentFrame().getByRole("button", { name: "Visit" });
+    await visit.scrollIntoViewIfNeeded();
+    await page.clock.install();
+    await page.clock.pauseAt(new Date(Date.now() + 100));
+    await visit.click({ force: true });
+    await focus.press("ArrowRight");
+    await expect(inactiveFrame).toBeAttached();
+    await page.clock.runFor(700);
+    await expect(page).toHaveURL(/#project-bur1alrites$/);
+
+    await focus.press("ArrowLeft");
+    await expect(frame).toHaveAttribute(
+      "data-preview-navigation-ready",
+      "true",
+    );
+    await visit.click({ force: true });
+    await page.clock.runFor(100);
+    await expect(page).toHaveURL(
+      type === "open-link" ? href : "https://elliotmairet.com/",
+    );
+  });
+}

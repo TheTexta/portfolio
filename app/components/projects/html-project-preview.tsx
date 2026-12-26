@@ -13,6 +13,7 @@ type HtmlProjectPreviewProps = {
   desktopPreviewScale?: number;
   mobilePreviewScale?: number;
   interaction?: "launch" | "native";
+  active?: boolean;
   clipScrollbars?: boolean;
   allowPointerLock?: boolean;
   onPreviewReady?: () => void;
@@ -47,6 +48,7 @@ export default function HtmlProjectPreview({
   desktopPreviewScale = 1,
   mobilePreviewScale = 1,
   interaction = "launch",
+  active = true,
   clipScrollbars = true,
   allowPointerLock = false,
   onPreviewReady,
@@ -54,12 +56,10 @@ export default function HtmlProjectPreview({
 }: HtmlProjectPreviewProps) {
   const shellRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const iframeClick = useIframeOpenOnClick(
-    iframeRef,
-    projectHref,
-    previewSrc,
-    interaction === "launch",
-  );
+  const iframeClick = useIframeOpenOnClick(iframeRef, projectHref, previewSrc, {
+    enabled: interaction === "launch",
+    active,
+  });
   const shellSize = useElementSize(shellRef);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const isMeasured = shellSize.width > 0 && shellSize.height > 0;
