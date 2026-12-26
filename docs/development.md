@@ -55,7 +55,9 @@ ignored. Keep it out of the index: it isn't a submodule or a build dependency.
 `.gitignore` excludes `.env*`, `*.env`, `*.env.*` and `.tmp`; ignore rules do not
 remove already tracked files. `npm run check:repository` reads paths from the Git
 index and rejects tracked temporary paths/environment filenames, even forced
-additions. It never prints file contents and is not a secret-content/history scan.
+additions. It also rejects the generated Modernize delegation hook and local
+Impeccable critique reports excluded from source checks. It never prints file
+contents and is not a secret-content/history scan.
 Credentials in otherwise permitted files still need review. See the
 [credential-exposure record](security/credential-exposure.md) for containment and
 recovery gates.

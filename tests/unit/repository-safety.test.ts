@@ -3,6 +3,16 @@ import { describe, expect, it } from "vitest";
 import { findUnsafeTrackedFiles } from "../../scripts/security/check-tracked-files";
 
 describe("tracked repository files", () => {
+  it("rejects local tool output excluded from source checks", () => {
+    const paths = [
+      ".github/modernize/.runtime/agent-hooks/guardModernizeDelegation.mjs",
+      ".github/modernize/.runtime/agent-hooks/guardModernizeDelegation.mjs/source.js",
+      ".impeccable/critique/session.md",
+      ".impeccable/critique/session.MD",
+    ];
+    expect(findUnsafeTrackedFiles(paths)).toEqual(paths);
+  });
+
   it("rejects temporary deployment snapshots at any depth", () => {
     const paths = [
       ".tmp/coolify-live/supabase.env",
