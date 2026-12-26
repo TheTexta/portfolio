@@ -1,13 +1,12 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import AnimationPlayer from "@/app/components/ui/animation-player";
 import type { AnimationFrame } from "@/lib/animation/timeline";
 import {
   COLOR_TRANSFORM_STAGES,
   COLOR_TRANSFORM_DURATION,
-  colorTransformExample,
   colorEquationTransfer,
   colorTransformCoordinates,
   colorResultPose,
@@ -18,7 +17,6 @@ import {
   type ColorTransformExample,
   type ColorTransformPose,
 } from "@/lib/photo-graph/color-transform-animation";
-import { useExample } from "./example-context";
 import styles from "./color-transform-animation.module.css";
 import type { EquationLayout, ManimColorScene } from "./manim-color-scene";
 import type { ColorTransformMath, RenderedMath } from "./color-transform-math";
@@ -42,18 +40,19 @@ function equationResults(model: ColorTransformExample) {
   ];
 }
 
+type Photo = { src: string; width: number; height: number };
+
 export default function ColorTransformAnimation({
   math,
+  model,
+  photograph,
+  candidate,
 }: {
   math: ColorTransformMath;
+  model: ColorTransformExample;
+  photograph: Photo | null;
+  candidate: Photo;
 }) {
-  const { data } = useExample();
-  const photograph = data.nodes.find((photo) => photo.id === "112")!;
-  const candidate = data.nodes.find((photo) => photo.id === "27")!;
-  const model = useMemo(
-    () => colorTransformExample(photograph.rgb, candidate.lab),
-    [photograph.rgb, candidate.lab],
-  );
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const source = useRef<HTMLImageElement | null>(null);
@@ -61,7 +60,7 @@ export default function ColorTransformAnimation({
     typeof createColorTransformRenderer
   > | null>(null);
   const [ready, setReady] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState(!photograph);
   const [manimReady, setManimReady] = useState(false);
   const [engineFailed, setEngineFailed] = useState(false);
   const onFrame = useCallback(
@@ -129,6 +128,7 @@ export default function ColorTransformAnimation({
     const results = equationResults(model);
     const scaleLabel = element.querySelector<HTMLElement>("[data-axis-scale]")!;
     let positions: EquationLayout = [];
+    let painted: ColorTransformPose | undefined;
     const draw = (next: ColorTransformPose, nextRotation: number) => {
       if (disposed || !element.isConnected) return;
       pose = next;
@@ -140,7 +140,7 @@ export default function ColorTransformAnimation({
       const isAdjusted = display.adjust > 0.5;
       const isLab = display.lab > 0.5;
       const isDistance = display.distance > 0.5;
-      element.dataset.representation = isDistance
+      const representation = isDistance
         ? "difference"
         : isAdjusted
           ? "adjusted"
@@ -151,13 +151,7 @@ export default function ColorTransformAnimation({
       surface.style.opacity = native ? "1" : "0";
       scaleLabel.textContent = `${isLab ? "Lab" : "RGB"} · ${isLab ? model.labExtent : model.rgbExtent} units / axis`;
       scaleLabel.style.opacity = String(native ? pose.rgb : 0);
-      const representation = isDistance
-        ? "difference"
-        : isAdjusted
-          ? "adjusted"
-          : isLab
-            ? "lab"
-            : "rgb";
+      element.dataset.representation = representation;
       values.forEach((node, i) => {
         node.textContent =
           fixed(geometry.values[i]) +
@@ -214,6 +208,8 @@ export default function ColorTransformAnimation({
       }
       native?.draw(display, rotation, pose);
 
+      if (painted?.average === pose.average && painted.rgb === pose.rgb) return;
+      painted = pose;
       const sx = surface.width / 400;
       const sy = surface.height / 340;
       context.resetTransform();
@@ -269,6 +265,7 @@ export default function ColorTransformAnimation({
       const dpr = Math.min(devicePixelRatio || 1, 2);
       surface.width = Math.round(bounds.width * dpr);
       surface.height = Math.round(bounds.height * dpr);
+      painted = undefined;
       track.style.transform = "none";
       const heights = equations.map(
         (row) => row.getBoundingClientRect().height,
@@ -301,6 +298,7 @@ export default function ColorTransformAnimation({
     observer.observe(element);
     // Canvas colours do not follow currentColor automatically while paused.
     const themeObserver = new MutationObserver(() => draw(pose, rotation));
+    surface.addEventListener("contextrestored", resize);
     themeObserver.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ["class", "style"],
@@ -353,6 +351,7 @@ export default function ColorTransformAnimation({
       renderer.current = null;
       observer.disconnect();
       themeObserver.disconnect();
+      surface.removeEventListener("contextrestored", resize);
     };
   }, [math, model, ready]);
 
@@ -374,17 +373,19 @@ export default function ColorTransformAnimation({
         >
           <div className={styles.scene}>
             <div className={styles.plot}>
-              <Image
-                ref={source}
-                src={photograph.analysis.src!}
-                alt="Performance: blue and magenta stage lighting reduced to its average colour."
-                width={photograph.analysis.width}
-                height={photograph.analysis.height}
-                unoptimized
-                className={styles.photograph}
-                onLoad={() => setReady(true)}
-                onError={() => setFailed(true)}
-              />
+              {photograph && (
+                <Image
+                  ref={source}
+                  src={photograph.src}
+                  alt="Performance: blue and magenta stage lighting reduced to its average colour."
+                  width={photograph.width}
+                  height={photograph.height}
+                  unoptimized
+                  className={styles.photograph}
+                  onLoad={() => setReady(true)}
+                  onError={() => setFailed(true)}
+                />
+              )}
               <canvas
                 ref={canvas}
                 width={400}
