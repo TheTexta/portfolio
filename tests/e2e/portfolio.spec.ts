@@ -305,8 +305,6 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
       level: 1,
     });
     const frame = heading.locator("..").locator("..");
-    // The accessible text sets the layout; the SVG draws each letter before
-    // the supersampled canvas takes over the static outline.
     await expect(heading.getByText("Dexter Young", { exact: true })).toHaveCSS(
       "color",
       "rgba(0, 0, 0, 0)",
@@ -734,6 +732,7 @@ test("About keeps every write-up visible on mobile and bounds the desktop list",
   }
   const paragraph = await introduction.boundingBox();
   const frame = about.locator("[data-write-up-frame]");
+  await expect(frame).toHaveCSS("border-radius", "0px");
   const list = await frame.boundingBox();
   const panel = navigation.locator("..");
   const panelBounds = (await panel.boundingBox())!;
@@ -1155,4 +1154,20 @@ test("closing a later desktop project restores visible keyboard focus", async ({
     .press("Escape");
   await expect(trigger).toBeFocused();
   await expect(trigger).toBeInViewport({ ratio: 0.5 });
+});
+
+test("public pages and admin send the site security headers", async ({
+  request,
+}) => {
+  for (const path of ["/", "/write-ups/elliot-mairet", "/admin"]) {
+    const response = await request.get(path);
+    await expect(response).toBeOK();
+    expect(response.headers(), path).toMatchObject({
+      "x-content-type-options": "nosniff",
+      "referrer-policy": "strict-origin-when-cross-origin",
+      "permissions-policy":
+        "camera=(), geolocation=(), microphone=(), payment=(), usb=()",
+      "x-frame-options": "SAMEORIGIN",
+    });
+  }
 });
