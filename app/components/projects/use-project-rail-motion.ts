@@ -2,12 +2,10 @@
 
 import { type RefObject, useLayoutEffect, useRef } from "react";
 
+import { observeProjectVisibility } from "./observe-project-visibility";
 import { getRailAutoplayWeight } from "./project-rail-scroll";
 
-type RailDirection = "forward" | "reverse";
-
 type RailMotionConfig = {
-  direction: RailDirection;
   groupRef: RefObject<HTMLDivElement | null>;
   offsetRatio: number;
   trackRef: RefObject<HTMLDivElement | null>;
@@ -22,8 +20,6 @@ type ProjectRailMotionOptions = {
 };
 
 const TARGET_LOOP_SECONDS = 34;
-const MIN_LOOP_SECONDS = 25;
-const MAX_LOOP_SECONDS = 40;
 const SLOW_SPEED_RATIO = 0.12;
 const MIN_SLOW_SPEED_PX_PER_SECOND = 5;
 const MAX_SLOW_SPEED_PX_PER_SECOND = 8;
@@ -38,14 +34,6 @@ const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
 function clamp(value: number, minimum: number, maximum: number) {
   return Math.min(maximum, Math.max(minimum, value));
-}
-
-function getBaseSpeed(travelWidth: number) {
-  const targetSpeed = travelWidth / TARGET_LOOP_SECONDS;
-  const minimumSpeed = travelWidth / MAX_LOOP_SECONDS;
-  const maximumSpeed = travelWidth / MIN_LOOP_SECONDS;
-
-  return clamp(targetSpeed, minimumSpeed, maximumSpeed);
 }
 
 function getSlowSpeed(baseSpeed: number) {
@@ -89,6 +77,7 @@ export function useProjectRailMotion({
     const initialChildren = configs.map(({ groupRef }) =>
       groupRef.current ? Array.from(groupRef.current.children) : [],
     );
+    const cardSpans = new Map<Element, number>();
     let referenceTravelWidth = 0;
     let baseSpeed = 0;
     let currentSpeed = 0;
@@ -101,6 +90,7 @@ export function useProjectRailMotion({
     let targetAutoplayWeight = 1;
     let pointerInside = false;
     let focusInside = false;
+    let inView = false;
 
     const shouldAnimate = () =>
       finePointerQuery.matches && !reducedMotionQuery.matches;
@@ -117,33 +107,27 @@ export function useProjectRailMotion({
         return;
       }
 
-      const gap = Number.parseFloat(getComputedStyle(group).columnGap) || 0;
       railOffsets[index] %= travelWidths[index];
 
       while (railOffsets[index] < 0) {
-        const lastCard = group.lastElementChild as HTMLElement | null;
-        const cardSpan = (lastCard?.getBoundingClientRect().width ?? 0) + gap;
-        if (!lastCard || cardSpan <= 0) {
-          break;
-        }
+        const lastCard = group.lastElementChild;
+        if (!lastCard) break;
+        const cardSpan = cardSpans.get(lastCard);
+        if (!cardSpan) break;
 
         railOffsets[index] += cardSpan;
         recycled[index] -= cardSpan;
         group.prepend(lastCard);
       }
 
-      let firstCard = group.firstElementChild as HTMLElement | null;
-
-      while (firstCard) {
-        const cardSpan = firstCard.getBoundingClientRect().width + gap;
-        if (cardSpan <= 0 || railOffsets[index] < cardSpan) {
-          break;
-        }
+      while (group.firstElementChild) {
+        const firstCard = group.firstElementChild;
+        const cardSpan = cardSpans.get(firstCard);
+        if (!cardSpan || railOffsets[index] < cardSpan) break;
 
         railOffsets[index] -= cardSpan;
         recycled[index] += cardSpan;
         group.append(firstCard);
-        firstCard = group.firstElementChild as HTMLElement | null;
       }
     };
 
@@ -178,7 +162,14 @@ export function useProjectRailMotion({
 
     const measure = () => {
       configs.forEach(({ groupRef, offsetRatio }, index) => {
-        const measured = groupRef.current?.getBoundingClientRect().width ?? 0;
+        const group = groupRef.current;
+        const measured = group?.getBoundingClientRect().width ?? 0;
+        if (group && measured > 0) {
+          const gap = Number.parseFloat(getComputedStyle(group).columnGap) || 0;
+          for (const card of group.children) {
+            cardSpans.set(card, card.getBoundingClientRect().width + gap);
+          }
+        }
         const previousWidth = travelWidths[index];
         travelWidths[index] = Math.max(0, measured);
 
@@ -191,8 +182,7 @@ export function useProjectRailMotion({
       });
 
       referenceTravelWidth = travelWidths.find((width) => width > 0) ?? 0;
-      baseSpeed =
-        referenceTravelWidth > 0 ? getBaseSpeed(referenceTravelWidth) : 0;
+      baseSpeed = referenceTravelWidth / TARGET_LOOP_SECONDS;
       if (currentSpeed === 0 && !focusInside) {
         currentSpeed = pointerInside ? getSlowSpeed(baseSpeed) : baseSpeed;
       }
@@ -246,21 +236,25 @@ export function useProjectRailMotion({
         (1 - Math.exp(-deltaSeconds / HANDOFF_EASING_SECONDS));
       if (autoplayWeight > 0.999) autoplayWeight = 1;
 
-      railOffsets.forEach((offset, index) => {
-        railOffsets[index] =
-          offset + currentSpeed * autoplayWeight * deltaSeconds;
-      });
-      applyTransforms();
+      const distance = currentSpeed * autoplayWeight * deltaSeconds;
+      if (distance) {
+        railOffsets.forEach((offset, index) => {
+          railOffsets[index] = offset + distance;
+        });
+        applyTransforms();
+      }
       frameId = window.requestAnimationFrame(tick);
     };
 
     const start = () => {
-      if (!shouldAnimate() || frameId != null || referenceTravelWidth <= 0) {
-        if (!shouldAnimate()) {
-          clearTransforms();
-        }
+      if (
+        !inView ||
+        focusInside ||
+        !shouldAnimate() ||
+        frameId != null ||
+        referenceTravelWidth <= 0
+      )
         return;
-      }
 
       lastTimestamp = null;
       frameId = window.requestAnimationFrame(tick);
@@ -350,8 +344,10 @@ export function useProjectRailMotion({
     };
 
     const handleFocusIn = () => {
+      stop();
       focusInside = true;
       lastWheelTimestamp = null;
+      autoplayWeight = targetAutoplayWeight = 1;
       currentSpeed = 0;
       updateTargetSpeed();
     };
@@ -366,6 +362,7 @@ export function useProjectRailMotion({
 
       focusInside = false;
       updateTargetSpeed();
+      start();
     };
 
     const handleMediaChange = () => {
@@ -391,12 +388,16 @@ export function useProjectRailMotion({
       }
     };
 
-    const handleVisibilityChange = () => {
-      lastTimestamp = null;
+    const stopObserving = observeProjectVisibility(container, (visible) => {
+      inView = visible;
       lastWheelTimestamp = null;
-    };
-
-    const resizeObserver = new ResizeObserver(measure);
+      if (!inView) stop();
+      else start();
+    });
+    const resizeObserver = new ResizeObserver(() => {
+      measure();
+      start();
+    });
     resizeObserver.observe(container);
     configs.forEach(({ groupRef }) => {
       if (groupRef.current) {
@@ -413,19 +414,8 @@ export function useProjectRailMotion({
     }
     finePointerQuery.addEventListener("change", handleMediaChange);
     reducedMotionQuery.addEventListener("change", handleMediaChange);
-    document.addEventListener("visibilitychange", handleVisibilityChange);
 
-    pointerInside = finePointerQuery.matches && container.matches(":hover");
-    focusInside = container.contains(document.activeElement);
-    measure();
-    currentSpeed = focusInside
-      ? 0
-      : pointerInside
-        ? getSlowSpeed(baseSpeed)
-        : baseSpeed;
-    updateTargetSpeed();
-    applyTransforms();
-    start();
+    handleMediaChange();
 
     return () => {
       stop();
@@ -436,6 +426,7 @@ export function useProjectRailMotion({
         }
       });
       resizeObserver.disconnect();
+      stopObserving();
       container.removeEventListener("pointerenter", handlePointerEnter);
       container.removeEventListener("pointerleave", handlePointerLeave);
       container.removeEventListener("focusin", handleFocusIn);
@@ -443,7 +434,6 @@ export function useProjectRailMotion({
       container.removeEventListener("wheel", handleWheel);
       finePointerQuery.removeEventListener("change", handleMediaChange);
       reducedMotionQuery.removeEventListener("change", handleMediaChange);
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
       clearTransforms();
       configs.forEach(({ groupRef }, index) => {
         const group = groupRef.current;

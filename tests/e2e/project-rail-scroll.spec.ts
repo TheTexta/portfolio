@@ -464,3 +464,25 @@ test("touch rail popups only open after a tap and dismiss outside the browser", 
   await popup.tap();
   await expect(page.locator(".project-focus-view")).toBeVisible();
 });
+
+test("rail pauses below the fold and resumes on entry", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "Desktop rail only");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.setViewportSize({ width: 1366, height: 540 });
+  await page.goto("/");
+  await waitForProjectGallery(page);
+  const track = page.locator(".project-rail-track");
+  await expect(track).not.toBeInViewport();
+  const moved = () =>
+    track.evaluate(async (element: HTMLElement) => {
+      const start = element.style.transform;
+      for (let i = 0; i < 8; i++) await new Promise(requestAnimationFrame);
+      return start !== element.style.transform;
+    });
+  await expect.poll(moved).toBe(false);
+  await track.scrollIntoViewIfNeeded();
+  await expect.poll(moved).toBe(true);
+});

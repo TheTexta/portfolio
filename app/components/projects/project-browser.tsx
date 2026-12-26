@@ -702,7 +702,6 @@ export default function ProjectBrowser({
     () =>
       [
         {
-          direction: "forward",
           groupRef: firstRailGroupRef,
           offsetRatio: 0.08,
           trackRef: firstRailTrackRef,
