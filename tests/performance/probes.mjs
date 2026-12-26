@@ -3,6 +3,7 @@ export function installProbes() {
   const owned = new WeakSet();
   const draws = new WeakMap();
   const camera = new WeakMap();
+  const placeholders = new WeakMap();
   const work = { cards: 0, sections: 0, webgl: 0, images: 0, clears: 0 };
   const bounds = Element.prototype.getBoundingClientRect;
   Element.prototype.getBoundingClientRect = function () {
@@ -45,7 +46,8 @@ export function installProbes() {
         canvas.closest?.(`[data-graph-mode="${mode}"]`)
       ) {
         work[counter]++;
-        if (counter !== "clears") {
+        if (counter === "clears") placeholders.set(canvas, 0);
+        else {
           if (mode === "2d") camera.set(canvas, this.getTransform().a);
           draws.set(canvas, (draws.get(canvas) ?? 0) + 1);
         }
@@ -62,9 +64,29 @@ export function installProbes() {
     observe(WebGL2RenderingContext.prototype, method, "webgl", "3d");
   observe(CanvasRenderingContext2D.prototype, "drawImage", "images", "2d");
   observe(CanvasRenderingContext2D.prototype, "clearRect", "clears", "2d");
+  function visiblePlaceholder(context, x, y, width, height) {
+    const { a, d, e, f } = context.getTransform();
+    return (
+      x * a + e < context.canvas.width &&
+      y * d + f < context.canvas.height &&
+      (x + width) * a + e > 0 &&
+      (y + height) * d + f > 0
+    );
+  }
+  const fill = CanvasRenderingContext2D.prototype.fillRect;
+  CanvasRenderingContext2D.prototype.fillRect = function (x, y, width, height) {
+    const canvas = this.canvas;
+    if (
+      placeholders.has(canvas) &&
+      visiblePlaceholder(this, x, y, width, height)
+    )
+      placeholders.set(canvas, placeholders.get(canvas) + 1);
+    return fill.call(this, x, y, width, height);
+  };
 
   window.probe = {
     work,
+    placeholders,
     draws,
     camera,
     contexts,

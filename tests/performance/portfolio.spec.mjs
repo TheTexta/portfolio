@@ -196,6 +196,13 @@ async function checkRenderer(page, mode) {
   await page.mouse.move(box.x + box.width * 0.92, box.y + box.height * 0.5);
   const idle = async () => {
     await page.evaluate(() => window.probe.sample(100));
+    if (mode === "2d") {
+      await expect
+        .poll(() =>
+          canvas.evaluate((element) => window.probe.placeholders.get(element)),
+        )
+        .toBe(0);
+    }
     const delta = await page.evaluate(() => window.probe.sample());
     console.log(mode, delta);
     expect.soft(delta.webgl).toBe(0);
@@ -285,12 +292,14 @@ test("standalone canvas stops painting and responds to camera input", async ({
   await page.goto("/projects/photo-graph/experience");
   await page.waitForFunction(() => window.probe.work.webgl > 0);
   await network.loaded();
+  expect(network.photos.toSorted()).toEqual(thumbnails);
   await page.getByRole("button", { name: "Open graph controls" }).click();
   await page.getByRole("checkbox", { name: "3D", exact: true }).press("Space");
   await page.getByRole("button", { name: "Close graph controls" }).click();
   await page.waitForFunction(() => window.probe.work.images > 0);
-  await network.loaded();
   await checkRenderer(page, "2d");
+  await network.loaded();
+  expect(network.photos.toSorted()).toEqual(network.started.toSorted());
   expect(network.requests).toBe(1);
   expect(network.errors).toEqual([]);
 });

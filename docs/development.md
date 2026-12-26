@@ -152,6 +152,7 @@ external requests and service workers. The graph uses the checked-in
 | Desktop rail over 30 frames                                 | Zero card bounds reads while moving or offscreen. No offscreen movement           |
 | Mobile directory during 23 scroll steps                     | Zero section bounds reads                                                         |
 | First gallery opening                                       | No earlier graph fetch. One graph request and one completed request per thumbnail |
+| Standalone Canvas after switching from 3D                   | No visible placeholders or unfinished thumbnail requests after zoom               |
 | Gallery close                                               | Release WebGL and cancel outstanding thumbnail loads on early close               |
 | Repeated opens                                              | After collection, no reachable WebGL contexts from earlier cycles                 |
 | Homepage JavaScript                                         | 850,000 bytes                                                                     |
