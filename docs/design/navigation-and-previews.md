@@ -157,10 +157,14 @@ site named below the button in the same tab. Use browser Back to return to
 the project, then **All projects** to close the preview.
 
 **Open** loads Nepobabies as a full document on `dextery.dev`.
+The desktop carousel shows the poster until the visitor selects Nepobabies.
+This keeps the animated images and WebGL work out of adjacent projects.
+Once loaded, the preview stays mounted when the visitor switches projects.
+
 Grailed Plus, Nepobabies and three external sites use HTML previews. In overview
 mode, reported clicked links navigate the top-level page while wheel/touch
-scrolling stays inside the frame. Grailed Plus and Nepobabies links can be read on the same
-origin. External sites send URLs via a `dextery-preview-navigation` `postMessage`;
+scrolling stays inside the frame. Grailed Plus and Nepobabies links can be read
+on the same origin. External sites send URLs via a `dextery-preview-navigation` `postMessage`;
 the portfolio must validate both the sender's frame and origin. Unreported clicks
 fall back to the project's main site. bur1alrites video links open the selected
 video's room.

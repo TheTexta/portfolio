@@ -584,11 +584,13 @@ function FocusPreviewContent({
   });
   const isMeasured = width > 0 && height > 0;
   const current = position === "current";
+  const showPreview =
+    current || ready || project.id !== "nepobabiesruntheunderground";
   const scale = width / SIDE_PREVIEW_VIEWPORT_WIDTH;
 
   return (
     <div ref={frameRef} className="relative size-full overflow-hidden">
-      {isMeasured ? (
+      {isMeasured && showPreview ? (
         <div
           className="absolute top-0 left-0 isolate origin-top-left"
           style={{

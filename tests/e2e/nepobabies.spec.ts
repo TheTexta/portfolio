@@ -20,6 +20,35 @@ test.beforeEach(async ({ context }) => {
   );
 });
 
+test("the desktop carousel loads the collage only after selection", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "Only desktop shows adjacent previews");
+  await page.route("**/api/photo-graph/graph", (route) =>
+    route.fulfill({ json: { nodes: [], links: [] } }),
+  );
+  let requests = 0;
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === project) requests++;
+  });
+  await page.goto("/#project-grailed-plus");
+  const focus = page.locator(".project-focus-view");
+  const frame = focus.locator(`iframe[src="${project}"]`);
+  const select = focus.getByRole("button", {
+    name: "Center nepobabiesruntheunderground",
+  });
+  await expect(select).toBeVisible();
+  await expect(frame).toHaveCount(0);
+  expect(requests).toBe(0);
+  await select.press("Enter");
+  await expect(frame).toHaveAttribute("data-preview-navigation-ready", "true");
+  await focus.press("ArrowLeft");
+  await expect(select).toBeVisible();
+  await expect(frame).toBeAttached();
+  expect(requests).toBe(1);
+});
+
 test("the project preview opens a full document even without WebGL2", async ({
   page,
   isMobile,
