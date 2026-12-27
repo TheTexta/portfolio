@@ -14,7 +14,7 @@ import {
 
 import { useTheme } from "@/app/components/theme/theme-provider";
 import { PROJECT_ROUTES } from "@/app/components/projects/project-routes";
-import { ControlButton } from "@/app/components/ui/control";
+import { ControlButton, ControlLink } from "@/app/components/ui/control";
 import ExperienceNav from "@/app/components/ui/experience-nav";
 import { photoGraphMediaUrl } from "@/lib/photo-graph/media-url";
 import { useReducedMotion } from "@/app/hooks/use-reduced-motion";
@@ -45,6 +45,8 @@ import type { InspectView, ZoomGesture } from "./inspect-view";
 import { usePhotoGraphData } from "./usePhotoGraphData";
 import styles from "./photo-graph-controls.module.css";
 import loadingStyles from "./photo-graph-loading.module.css";
+
+const navigationControlClass = `px-2 py-0 whitespace-nowrap sm:px-3 ${photoGraphControlRowClass} ${photoGraphControlTextClass}`;
 
 function buildInspectPreviewUrl(node: PhotoGraphNode) {
   if (!node.storagePath) return node.sourceUrl;
@@ -364,24 +366,21 @@ export default function PhotoGraphCanvas({
     <div
       data-settings-open={menuOpen && showControls}
       data-browser-open={browserOpen && showControls}
-      data-controls-columns={dimensions.width >= 640}
       style={
         { "--photo-graph-height": `${dimensions.height}px` } as CSSProperties
       }
       className={`${styles.shell} relative size-full transition-colors ${photoGraphShellClass}`}
     >
       <div
+        data-standalone-navigation={showNavigation && isFullPageRoute}
         inert={inspecting && !isFullPageRoute}
-        className={`size-full ${inspecting ? styles.inspecting : ""}`}
+        className={`${styles.viewport} size-full ${inspecting ? styles.inspecting : ""}`}
       >
         {showControls && (
           <PhotoGraphControls
             menuOpen={menuOpen}
             controls={activeControls}
-            reserveNavigationSpace={showNavigation}
-            reserveResetSpace={
-              showNavigation && isFullPageRoute && showControls
-            }
+            reserveNavigationSpace={showNavigation && !isFullPageRoute}
             showTheme={isFullPageRoute && forcedDarkMode === undefined}
             show3D={canUse3D}
             threeDEnabled={canUse3D && mode !== "2d"}
@@ -396,13 +395,9 @@ export default function PhotoGraphCanvas({
         )}
         {showNavigation && (
           <ExperienceNav
-            writeUpHref={
-              isFullPageRoute ? PROJECT_ROUTES.photoGraph : undefined
-            }
             experienceHref={
               isFullPageRoute ? undefined : PROJECT_ROUTES.photoGraphExperience
             }
-            showWriteUpLabel={false}
             ariaLabel="Photo graph controls"
             className="[&>*]:min-h-8"
           >
@@ -410,12 +405,34 @@ export default function PhotoGraphCanvas({
               <ControlButton
                 layout="action"
                 size="sm"
-                className={`px-3 py-0 ${photoGraphControlRowClass} ${photoGraphControlTextClass}`}
+                className={navigationControlClass}
                 disabled={loadStatus !== "ready" || mode === "loading"}
                 onClick={() => setResetViewKey((key) => key + 1)}
               >
                 Reset
               </ControlButton>
+            )}
+            {isFullPageRoute && (
+              <>
+                <ControlLink
+                  href={PROJECT_ROUTES.portfolioProjects}
+                  aria-label="Projects"
+                  layout="action"
+                  size="sm"
+                  className={navigationControlClass}
+                >
+                  Projects
+                </ControlLink>
+                <ControlLink
+                  href={PROJECT_ROUTES.photoGraph}
+                  aria-label="Write-up"
+                  layout="action"
+                  size="sm"
+                  className={navigationControlClass}
+                >
+                  Write-up
+                </ControlLink>
+              </>
             )}
           </ExperienceNav>
         )}

@@ -1552,27 +1552,35 @@ test("3D photographs inspect through the shared overlay and settings survive swi
   expect(errors.get(page)).toEqual([]);
 });
 
-test("reset stays beside compact in both modes without overlapping narrow controls", async ({
+test("reset stays beside Projects and Write-up without overlapping graph settings", async ({
   page,
 }) => {
   await open2D(page);
   const reset = page.getByRole("button", { name: "Reset", exact: true });
-  const compact = page.getByRole("link", {
-    name: "Return to project write up",
-    exact: true,
-  });
+  const projects = page.getByRole("link", { name: "Projects", exact: true });
+  const writeUp = page.getByRole("link", { name: "Write-up", exact: true });
   await expect(reset).toBeEnabled();
   for (const width of [320, 390, 844, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     const resetBox = (await reset.boundingBox())!;
-    const compactBox = (await compact.boundingBox())!;
+    const projectsBox = (await projects.boundingBox())!;
+    const writeUpBox = (await writeUp.boundingBox())!;
     const controlsBox = (await page
       .getByRole("button", { name: "Open graph controls", exact: true })
       .locator("../..")
       .boundingBox())!;
-    expect(resetBox.x + resetBox.width).toBeLessThan(compactBox.x);
-    expect(resetBox.y).toBe(compactBox.y);
-    expect(controlsBox.x + controlsBox.width).toBeLessThan(resetBox.x);
+    expect(resetBox.x + resetBox.width).toBeLessThan(projectsBox.x);
+    expect(projectsBox.x + projectsBox.width).toBeLessThan(writeUpBox.x);
+    expect(writeUpBox.x + writeUpBox.width).toBeLessThanOrEqual(width);
+    expect(resetBox.y).toBe(projectsBox.y);
+    expect(resetBox.y).toBe(writeUpBox.y);
+    if (width <= 390) {
+      expect(resetBox.y + resetBox.height).toBeLessThan(controlsBox.y);
+      expect(projectsBox.height).toBeGreaterThanOrEqual(44);
+      expect(writeUpBox.height).toBeGreaterThanOrEqual(44);
+    } else {
+      expect(controlsBox.x + controlsBox.width).toBeLessThan(resetBox.x);
+    }
   }
   await openSettings(page);
   await toggle(page).check();
@@ -1583,6 +1591,8 @@ test("reset stays beside compact in both modes without overlapping narrow contro
     .getByRole("button", { name: "Close graph controls", exact: true })
     .click();
   await expect(reset).toBeVisible();
+  await expect(projects).toBeVisible();
+  await expect(writeUp).toBeVisible();
   expect(errors.get(page)).toEqual([]);
 });
 
@@ -1647,13 +1657,12 @@ test("only buttons and square slider handles invert, with stable borders and tra
       await expect(reset).toHaveCSS("background-color", original.color);
       await expect(reset).toHaveCSS("color", original.background);
       await expect(reset).toHaveCSS("border-color", border);
-      const compact = page.getByRole("link", {
-        name: "Return to project write up",
-        exact: true,
-      });
-      await compact.hover();
-      await expect(compact).toHaveCSS("background-color", original.color);
-      await expect(compact).toHaveCSS("border-color", original.color);
+      for (const name of ["Projects", "Write-up"]) {
+        const link = page.getByRole("link", { name, exact: true });
+        await link.hover();
+        await expect(link).toHaveCSS("background-color", original.color);
+        await expect(link).toHaveCSS("border-color", original.color);
+      }
       const appearance = (input: Locator) =>
         input.locator("..").evaluate((label) => {
           const style = getComputedStyle(label);

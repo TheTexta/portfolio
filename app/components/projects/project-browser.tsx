@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, ArrowUpRight, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
 import { AnimatePresence, motion, type Transition } from "framer-motion";
 import Image from "next/image";
 import {
@@ -385,6 +385,11 @@ function FocusCarousel({
 }: FocusCarouselProps) {
   const { previous, next } = getAdjacentProjects(projectId);
   const current = getProject(projectId);
+  const destination = current.experienceHref ?? current.liveHref;
+  const hostname =
+    destination && current.previewKind === "html"
+      ? new URL(destination).hostname
+      : null;
   const shouldReduceMotion = useReducedMotion();
   const detailTransition = getStandardTransition(shouldReduceMotion);
 
@@ -457,12 +462,24 @@ function FocusCarousel({
         })}
       </div>
 
-      <EditorialGutter className="project-focus-details relative border-b border-ink py-4">
+      <EditorialGutter className="project-focus-details relative border-b border-ink pb-4">
         <AnimatedHorizontalRule edge="top" />
-        <div className="absolute top-0 right-5 z-10 flex sm:right-8 lg:right-12">
+        <div className="project-focus-controls top-0 right-5 z-10 flex items-center sm:right-8 lg:right-12">
           <button
             type="button"
-            className={cn(FOCUS_CONTROL_CLASS, "project-focus-step")}
+            className={cn(
+              EDITORIAL_HEADER_CONTROL_CLASS,
+              "min-h-11 gap-2 text-xs font-semibold tracking-[0.08em] whitespace-nowrap uppercase",
+            )}
+            onClick={(event) => onClose(event.detail === 0)}
+            aria-label="All projects"
+          >
+            <ArrowLeft aria-hidden className="size-4" />
+            All projects
+          </button>
+          <button
+            type="button"
+            className={cn(FOCUS_CONTROL_CLASS, "project-focus-step ml-auto")}
             onClick={selectPrevious}
             aria-label={`Show ${previous.title}`}
           >
@@ -475,14 +492,6 @@ function FocusCarousel({
             aria-label={`Show ${next.title}`}
           >
             <ArrowRight aria-hidden className="size-4" />
-          </button>
-          <button
-            type="button"
-            className={FOCUS_CONTROL_CLASS}
-            onClick={(event) => onClose(event.detail === 0)}
-            aria-label="Close project focus"
-          >
-            <X aria-hidden className="size-4" />
           </button>
         </div>
         <AnimatePresence mode="wait" initial={false}>
@@ -526,16 +535,32 @@ function FocusCarousel({
                   write up
                 </ActionLink>
               ) : null}
-              {current.experienceHref || current.liveHref ? (
+              {destination ? (
                 <ActionLink
-                  href={current.experienceHref ?? current.liveHref ?? "/"}
+                  href={destination}
                   variant="primary"
                   className="w-full max-md:tracking-normal sm:w-auto"
                 >
-                  Launch experience
-                  <ArrowUpRight aria-hidden className="size-4" />
+                  {hostname ? (
+                    <>
+                      Visit
+                      <ArrowUpRight aria-hidden className="size-4" />
+                    </>
+                  ) : (
+                    <>
+                      {current.previewKind === "grailed-plus"
+                        ? "View product"
+                        : "Open"}
+                      <ArrowRight aria-hidden className="size-4" />
+                    </>
+                  )}
                 </ActionLink>
               ) : null}
+              {hostname && (
+                <span className="w-full text-center text-xs text-muted sm:text-left sm:[overflow-wrap:anywhere]">
+                  {hostname}
+                </span>
+              )}
             </div>
           </motion.div>
         </AnimatePresence>

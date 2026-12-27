@@ -406,10 +406,7 @@ test.describe("desktop project rail scrolling", () => {
         await expect(root).not.toHaveAttribute("data-project-motion");
         if (exit === "Escape") await page.keyboard.press("Escape");
         else if (exit === "Back") await page.goBack();
-        else
-          await page
-            .getByRole("button", { name: "Close project focus" })
-            .click();
+        else await page.getByRole("button", { name: "All projects" }).click();
       }
       await expect(page).toHaveURL("/");
       await page.mouse.move(5, 5);
