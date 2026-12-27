@@ -37,6 +37,14 @@ const supabasePatterns = supabaseImageRemotePattern();
 
 const nextConfig: NextConfig = {
   pageExtensions: ["js", "jsx", "ts", "tsx", "mdx"],
+  async rewrites() {
+    return [
+      {
+        source: PROJECT_ROUTES.nepobabies,
+        destination: `${PROJECT_ROUTES.nepobabies}/index.html`,
+      },
+    ];
+  },
   async headers() {
     return [
       {
@@ -56,6 +64,11 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      {
+        source: `${PROJECT_ROUTES.nepobabies}/index.html`,
+        destination: PROJECT_ROUTES.nepobabies,
+        permanent: true,
+      },
       ...LEGACY_WRITE_UP_REDIRECTS.map(([source, destination]) => ({
         source,
         destination,

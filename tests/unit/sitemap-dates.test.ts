@@ -17,6 +17,7 @@ import { scan, type Publication } from "@/scripts/seo/date-history.mjs";
 import { article, articleLinks, pages } from "@/scripts/seo/page-content.mjs";
 
 const earlierDates = {
+  nepobabies: "2026-12-12",
   portfolio: "2026-12-12",
   photoGraph: "2026-12-13",
   elliotMairet: "2026-12-12",
@@ -86,6 +87,10 @@ function fixture(beforeAnya = false) {
   ])
     write(file, text(file));
   for (const page of pages) {
+    if (page === "nepobabies") {
+      write("vendor/nepobabies", "first pin");
+      continue;
+    }
     if (beforeAnya && page === "anyaKasuri") continue;
     const { path } = PUBLIC_PAGES[page];
     const entry = join(
@@ -192,6 +197,13 @@ it("requires a matching published registry and restores the verified date on rev
   );
   commit("2026-12-16T00:00:00Z");
   expect(proposed).toThrow(/page mapping/);
+});
+
+it("dates only the embedded site when its Git pointer changes", () => {
+  const { write, commit, proposed } = fixture();
+  write("vendor/nepobabies", "new pin");
+  commit("2026-12-14T00:00:00Z");
+  expect(proposed()).toEqual({ ...dates, nepobabies: "2026-12-14" });
 });
 
 it("dates the homepage alone when the carousel artwork changes", () => {

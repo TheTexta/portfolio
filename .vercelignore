@@ -9,3 +9,9 @@ playwright-report
 coverage
 .DS_Store
 *.tsbuildinfo
+public/projects/nepobabiesruntheunderground/
+vendor/nepobabies/assets/images/*
+!vendor/nepobabies/assets/images/favicons/
+vendor/nepobabies/assets/images/favicons/favicon.svg
+vendor/nepobabies/archive/
+vendor/nepobabies/references/

@@ -529,6 +529,7 @@ function FocusCarousel({
               {current.experienceHref || current.liveHref ? (
                 <ActionLink
                   href={current.experienceHref ?? current.liveHref ?? "/"}
+                  reloadDocument={current.id === "nepobabiesruntheunderground"}
                   variant="primary"
                   className="w-full max-md:tracking-normal sm:w-auto"
                 >

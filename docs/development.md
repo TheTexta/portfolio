@@ -164,6 +164,18 @@ Heap, DOM nodes, listener counts and first-draw times are diagnostics.
 Repeat measurements on the same machine before attributing a change to code.
 Chromium touch emulation and software WebGL cannot establish device GPU cost.
 
+## Publishing Nepobabies
+
+The Git pointer at `vendor/nepobabies` selects the static site. Its `media.json` selects an independent revision of the published images. The two revisions can differ. The build uses the local D3 dependency and verifies it against the integrity attribute in `portfolio.html`.
+
+1. Review the standalone commit, including inline scripts and author-supplied journal HTML. These run on `dextery.dev`. Keep service workers out of the shared origin.
+2. Publish new media through the infrastructure repository before releasing a new media revision. Verify each checksum and the corresponding `https://media.dextery.dev/nepobabies/<revision>/<file>` response. Keep the previous media revision available for rollback. The portfolio build needs no storage credentials.
+3. Fetch the reviewed commit in `vendor/nepobabies` and check it out detached. If the standalone PR was squash-merged, use the final upstream commit. Stage `vendor/nepobabies` and inspect `git diff --cached --submodule=log`. Include any new runtime inputs in `scripts/nepobabies/source.mts`.
+4. Run `npm run nepobabies:stage`, `npm run build` and `npx playwright test tests/e2e/nepobabies.spec.ts`. The browser tests substitute image bytes. Check the real media on the preview, including the graph and journal, before merging.
+5. For a manual release, `release:prepare` exports the exact child commit recorded in the parent Git tree. Verify the upload includes `vendor/nepobabies/media.json` and excludes original images. Keep the upload directory unchanged.
+
+Restore the previous verified Git pointer and rebuild to roll back. Leave GitHub Pages available until the production URL, legacy redirect and preview navigation have passed. Disabling Pages requires approval and breaks old `github.io` bookmarks.
+
 ## Frontend deployment
 
 Vercel builds pushes to `main` in parallel with Actions. On 2026-12-14 we

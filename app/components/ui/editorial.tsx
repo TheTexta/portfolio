@@ -71,6 +71,7 @@ export function ActionButton({
 type ActionLinkProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> &
   ActionVariants & {
     href: LinkProps["href"] | string;
+    reloadDocument?: boolean;
   };
 
 export function ActionLink({
@@ -79,13 +80,14 @@ export function ActionLink({
   size,
   fullWidth,
   href,
+  reloadDocument,
   ...props
 }: ActionLinkProps) {
   const hrefString = href.toString();
   const external =
     hrefString.startsWith("http://") || hrefString.startsWith("https://");
 
-  if (external) {
+  if (external || reloadDocument) {
     return (
       <a
         href={hrefString}

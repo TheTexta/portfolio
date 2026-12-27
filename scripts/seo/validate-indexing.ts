@@ -37,8 +37,9 @@ const REDIRECTS = [
   ["/components/projects/grailed-plus", PROJECT_ROUTES.grailedPlus],
   [
     "/components/projects/nepobabiesruntheunderground",
-    PROJECT_ROUTES.nepobabiesLive,
+    PROJECT_ROUTES.nepobabies,
   ],
+  [`${PROJECT_ROUTES.nepobabies}/index.html`, PROJECT_ROUTES.nepobabies],
   ["/admin/photo-graph", PROJECT_ROUTES.admin],
   ["/admin/photo-graph/login", PROJECT_ROUTES.admin],
   ["/admin/photo-graph/upload", PROJECT_ROUTES.admin],

@@ -19,6 +19,9 @@ test.beforeEach(async ({ context }) => {
   await context.route("**/grailed-plus?view=hero", (route) =>
     route.fulfill({ contentType: "text/html", body: previewDocument }),
   );
+  await context.route("**/projects/nepobabiesruntheunderground", (route) =>
+    route.fulfill({ contentType: "text/html", body: previewDocument }),
+  );
   await context.route("**/api/photo-graph/graph", (route) =>
     route.fulfill({ json: { nodes: [], links: [] } }),
   );

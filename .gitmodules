@@ -1,0 +1,4 @@
+[submodule "vendor/nepobabies"]
+	path = vendor/nepobabies
+	url = https://github.com/TheTexta/nepobabiesruntheunderground.git
+	shallow = true

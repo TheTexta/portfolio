@@ -10,17 +10,20 @@ import {
 import { parseArgs } from "node:util";
 import { PUBLIC_PAGES } from "@/lib/seo";
 import { scan } from "./date-history.mjs";
+import { checkout, exportSite, inputs, source } from "../nepobabies/source.mjs";
 
 const manifest = "lib/sitemap-dates.json";
 const state = "scripts/seo/published.json";
 
 function bundle(head: string, json: string) {
+  checkout();
   mkdirSync(".tmp", { recursive: true });
   const directory = mkdtempSync(".tmp/release-");
   const archive = `${directory}.tar`;
   try {
     execFileSync("git", ["archive", "-o", archive, head]);
     execFileSync("tar", ["-xf", archive, "-C", directory]);
+    exportSite(head, directory);
   } finally {
     rmSync(archive, { force: true });
   }
@@ -49,10 +52,11 @@ function bundle(head: string, json: string) {
     },
   );
   writeFileSync(`${directory}.upload.json`, dryRun);
-  assert(
-    JSON.stringify(JSON.parse(dryRun)).includes(`"${manifest}"`),
-    `Upload missing ${manifest}`,
-  );
+  const upload = JSON.stringify(JSON.parse(dryRun));
+  for (const file of inputs) {
+    assert(upload.includes(`"${source}/${file}"`), `Upload missing ${file}`);
+  }
+  assert(upload.includes(`"${manifest}"`), `Upload missing ${manifest}`);
   assert.equal(readFileSync(target, "utf8"), json);
   console.log(
     `Verified ${manifest}. Review ${directory}.upload.json before approval.`,

@@ -6,9 +6,10 @@
     "node": ">=22.12.0 <25"
   },
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "build:offline": "node scripts/build-offline.mjs",
+    "nepobabies:stage": "tsx scripts/nepobabies/stage.mts",
+    "dev": "npm run nepobabies:stage && next dev",
+    "build": "npm run nepobabies:stage && next build",
+    "build:offline": "npm run nepobabies:stage && node scripts/build-offline.mjs",
     "doctor": "node scripts/doctor.mjs",
     "verify": "npm run check && npm test && npm run build:offline",
     "grailed-plus:sync-demo": "node scripts/grailed-plus/sync-recorded-demo.mjs",
@@ -26,7 +27,7 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "test:inspect": "node verification/photo-graph.mjs",
-    "test:performance": "node scripts/build-offline.mjs --performance",
+    "test:performance": "npm run nepobabies:stage && node scripts/build-offline.mjs --performance",
     "seo:validate": "tsx scripts/seo/validate-indexing.ts",
     "seo:dates": "tsx scripts/seo/dates.mts",
     "release:prepare": "tsx scripts/seo/dates.mts --bundle",

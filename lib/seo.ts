@@ -27,6 +27,7 @@ const grailedPlus = getProject("grailed-plus");
 const tvmDiscordBot = getProject("tvm-discord-bot");
 const botOrNot = getProject("bot-or-not");
 const portfolioDesign = getProject("portfolio-design");
+const nepobabies = getProject("nepobabiesruntheunderground");
 
 export const PUBLIC_PAGES = {
   portfolio: {
@@ -108,6 +109,14 @@ export const PUBLIC_PAGES = {
     lastModified: dates.grailedPlus,
     image: grailedPlus,
     project: grailedPlus,
+  },
+  nepobabies: {
+    path: PROJECT_ROUTES.nepobabies,
+    title: nepobabies.title,
+    description: nepobabies.summary,
+    lastModified: dates.nepobabies,
+    image: nepobabies,
+    project: nepobabies,
   },
 } satisfies Record<string, PublicPage>;
 

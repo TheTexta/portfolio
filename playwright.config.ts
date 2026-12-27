@@ -27,7 +27,7 @@ export default defineConfig({
   ],
   webServer: {
     // Wait for the fixture owner, not a shell or npm wrapper that can exit first.
-    command: `${process.platform === "win32" ? "" : "exec "}node --import tsx scripts/tests/start-browser-fixture.mts`,
+    command: `npm run nepobabies:stage && ${process.platform === "win32" ? "" : "exec "}node --import tsx scripts/tests/start-browser-fixture.mts`,
     gracefulShutdown: { signal: "SIGTERM", timeout: 15_000 },
     url: `http://localhost:${port}/`,
     reuseExistingServer: false,

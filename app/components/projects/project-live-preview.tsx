@@ -108,8 +108,8 @@ const PROJECT_PREVIEW_RENDERERS: Record<ProjectId, ProjectPreviewRenderer> = {
       active={!compact}
       onPreviewReady={onPreviewReady}
       title="nepobabiesruntheunderground"
-      previewSrc={PROJECT_ROUTES.nepobabiesPreview}
-      projectHref={PROJECT_ROUTES.nepobabiesLive}
+      previewSrc={PROJECT_ROUTES.nepobabies}
+      projectHref={PROJECT_ROUTES.nepobabies}
     />
   ),
   elliotmairet: ({ compact, onPreviewReady }) => (

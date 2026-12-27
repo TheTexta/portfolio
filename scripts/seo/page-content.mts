@@ -20,6 +20,7 @@ export const articleLinks = {
   botOrNot: ["sourceHref"],
   portfolioDesign: ["sourceHref"],
   grailedPlus: [],
+  nepobabies: [],
 } satisfies Record<Page, (keyof ProjectDefinition)[]>;
 export const pages = Object.keys(articleLinks) as Page[];
 
@@ -163,10 +164,13 @@ function metadata(read: (file: string) => string) {
     binding(file(projects + "project-routes.ts"), "PROJECT_ROUTES"),
   );
   const registry = fields(binding(seo, "PUBLIC_PAGES"));
+  const introducedLater = new Set<Page>(["anyaKasuri", "nepobabies"]);
   assert.deepEqual(
     Object.keys(registry).sort(),
     pages
-      .filter((key) => key !== "anyaKasuri" || Object.hasOwn(registry, key))
+      .filter(
+        (key) => !introducedLater.has(key) || Object.hasOwn(registry, key),
+      )
       .sort(),
     "Review page mapping",
   );
@@ -233,7 +237,8 @@ function metadata(read: (file: string) => string) {
   return {
     routes,
     page(key: Page) {
-      if (key === "anyaKasuri" && !Object.hasOwn(registry, key)) return null;
+      if (introducedLater.has(key) && !Object.hasOwn(registry, key))
+        return null;
       const home = key === "portfolio";
       const meta = fields(registry[key]);
       // Resolve this tree's registry, even during a partial stage or a push
@@ -371,7 +376,10 @@ export function contentReader(blob: (oid: string) => string) {
       const { route, posters, catalogue, metadata } = page;
       const articlePage = route.startsWith("/write-ups/");
       const root = key === "grailedPlus" ? "app" : "app/(portfolio)";
-      const entry = path.join(root, route, "page.tsx");
+      const entry =
+        key === "nepobabies"
+          ? "vendor/nepobabies"
+          : path.join(root, route, "page.tsx");
       assert(files.has(entry), `Review missing page: ${entry}`);
       const queue = new Set([entry, ...posters.map((p) => "public" + p)]);
       // ProjectPreview and Gallery are supplied globally by mdx-components.tsx.

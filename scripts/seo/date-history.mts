@@ -4,7 +4,8 @@ import { contentReader, pages, type Page } from "./page-content.mjs";
 
 export type Publication = {
   sha: string;
-  dates: Record<Exclude<Page, "anyaKasuri">, string> & { anyaKasuri?: string };
+  dates: Record<Exclude<Page, "anyaKasuri" | "nepobabies">, string> &
+    Partial<Record<"anyaKasuri" | "nepobabies", string>>;
   overrides: {
     page: Page;
     sha: string;
@@ -110,6 +111,7 @@ export function scan(
       "lib/photo-graph",
       "lib/discord-shoot-manager",
       "public/projects",
+      "vendor/nepobabies",
     ).split("\0")) {
       if (!line) continue;
       const [info, file] = line.split("\t");
