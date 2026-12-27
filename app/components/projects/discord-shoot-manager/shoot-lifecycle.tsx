@@ -166,8 +166,9 @@ export default function ShootLifecycle() {
         </div>
       </AnimationPlayer>
       <figcaption className="mt-4 text-[0.8125rem] leading-relaxed text-muted">
-        Illustrated workflow using synthetic members—not a recording. Archive
-        permissions show an ordinary participant’s view.
+        I used fictional members to illustrate a shoot. This is an animation,
+        not a recording of the live bot. The archive shows what an ordinary
+        participant can see.
       </figcaption>
       <p className="sr-only">
         Create: an administrator publishes a Campus interview shoot invitation.

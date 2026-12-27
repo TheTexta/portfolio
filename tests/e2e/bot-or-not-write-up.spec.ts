@@ -37,7 +37,7 @@ test("Bot or Not explains the classifier before scoped results and renders its e
   expect(text.indexOf("1.000")).toBeGreaterThan(qualification);
 
   const table = article.getByRole("table", {
-    name: "Saved practice results and checked-in input overlap—not an independent assessment.",
+    name: "Saved practice scores alongside exact timeline matches in the checked-in files. These scores do not establish performance on unseen content.",
   });
   await expect(table.getByRole("columnheader")).toHaveText([
     "Language",
@@ -79,7 +79,7 @@ test("Bot or Not explains the classifier before scoped results and renders its e
   await expect(article).toContainText("164/171 French");
   await expect(article).toContainText("Of the French matches, 131 also");
   await expect(article).toContainText(
-    "audit and split-guard source remain local",
+    "At the time of the November review, the audit and split-guard code was local.",
   );
   await expect(article).toContainText(
     "Those hashes identify its current inputs, not the April training bytes",

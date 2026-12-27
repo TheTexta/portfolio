@@ -1,5 +1,6 @@
 "use client";
 
+import { useInView } from "framer-motion";
 import Image from "next/image";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import AnimationPlayer from "@/app/components/ui/animation-player";
@@ -59,7 +60,9 @@ export default function ColorTransformAnimation({
   const renderer = useRef<ReturnType<
     typeof createColorTransformRenderer
   > | null>(null);
-  const [ready, setReady] = useState(false);
+  const [photoLoaded, setPhotoLoaded] = useState(false);
+  const near = useInView(root, { margin: "400px", once: true });
+  const ready = photoLoaded && near;
   const [failed, setFailed] = useState(!photograph);
   const [manimReady, setManimReady] = useState(false);
   const [engineFailed, setEngineFailed] = useState(false);
@@ -382,7 +385,7 @@ export default function ColorTransformAnimation({
                   height={photograph.height}
                   unoptimized
                   className={styles.photograph}
-                  onLoad={() => setReady(true)}
+                  onLoad={() => setPhotoLoaded(true)}
                   onError={() => setFailed(true)}
                 />
               )}

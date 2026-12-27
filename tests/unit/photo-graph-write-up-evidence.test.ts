@@ -77,11 +77,11 @@ describe("Photo Graph article evidence boundaries", () => {
     expect(article).toContain("<NeighboursDemo />");
     expect(copy).toContain("photographs on my bedroom wall");
     expect(copy).toContain(
-      "the complementary relationships on the wall remain outside its comparison model",
+      "On the wall I also paired complementary colours, something the graph doesn't do.",
     );
     expect(copy).toContain("renders the same precomputed relationships");
     expect(copy).toContain(
-      "does not use a different similarity model or establish that viewers find more useful photographs",
+      "using the same similarity model. The colour scores can't tell me which view helps people find more useful photographs.",
     );
   });
 

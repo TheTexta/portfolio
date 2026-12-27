@@ -69,7 +69,7 @@ describe("Bot or Not write-up", () => {
     expect(methodology).toContain("selected_holdout");
     expect(methodology).toContain(`${source}/tests/test_modeling.py`);
     expect(prose).toContain(
-      "they do not establish that the historical numbers have been reproduced",
+      "Those files alone don't show that the April scores have been reproduced.",
     );
   });
 
@@ -103,7 +103,7 @@ describe("Bot or Not write-up", () => {
       ).toEqual(expected.slice(1));
     }
     expect(prose).toContain(
-      "It does not measure how much overlap affected the scores, nor establish that every official validation fold was invalid.",
+      "I didn't measure how much the overlap affected the scores. The practice comparison also doesn't show that every official validation fold was invalid.",
     );
   });
 
@@ -125,7 +125,7 @@ describe("Bot or Not write-up", () => {
       );
     }
     expect(prose).toContain(
-      "These local safeguards postdate the pinned historical run and tests above",
+      "I added these safeguards after the pinned historical run and tests above",
     );
   });
 
@@ -152,15 +152,21 @@ describe("Bot or Not write-up", () => {
     expect(followUp).toContain(
       "Those hashes identify its current inputs, not the April training bytes",
     );
-    expect(followUp).toContain("audit and split-guard source remain local");
+    expect(followUp).toContain(
+      "At the time of the November review, the audit and split-guard code was local.",
+    );
     expect(followUp).toContain("has not reproduced the saved scores");
     expect(followUp).not.toContain("https://github.com");
   });
 
   it("explains alias guards and ends with an unexecuted independent-assessment protocol", () => {
     expect(prose).toContain("new ID but with an identical list of post texts");
-    expect(prose).toContain("boundaries fail before fitting");
-    expect(prose).toContain("rather than quietly moving or dropping records");
+    expect(prose).toContain(
+      "If aliases cross a fixed official-shard, train/practice or primary/auxiliary boundary, the workflow stops before fitting.",
+    );
+    expect(prose).toContain(
+      "It doesn't move or drop records to make the split pass.",
+    );
     expect(prose).toContain("misses paraphrases, edited timelines");
     expect(prose).toContain(
       "affecting the probabilities used for threshold selection",
@@ -179,8 +185,8 @@ describe("Bot or Not write-up", () => {
       "Assess the fixed system on the reserved accounts.",
     ]);
     expect(assessment).toContain("That assessment has not been run.");
-    expect(assessment).toContain(
-      "independent predictive performance remains unresolved",
+    expect(assessment.replace(/\s+/g, " ")).toContain(
+      "I still don't know how well either model would classify accounts it hasn't seen before.",
     );
   });
 

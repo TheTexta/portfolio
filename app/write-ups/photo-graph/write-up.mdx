@@ -19,59 +19,50 @@ import ProjectPreview from "@/app/components/projects/project-write-up-preview";
 
 <Lead>
   {
-    "An interactive photography archive for following colour relationships instead of categories. I built the image-processing and sparse neighbour-generation pipeline, the graph interface and recoverable uploads, translating an arrangement of printed photographs into a digital space."
+    "I wanted to browse my archive the way I arranged prints on my bedroom wall. I built a graph that links photographs by colour and added recoverable uploads so I could keep adding to it."
   }
 </Lead>
 
 </header>
 
 The preview below loads the live archive. The two demonstrations use a frozen
-4 November 2026 extraction; the saved model-selection review covers 100 photographs
-and seven queries from August. Neither snapshot is a live catalogue count.
+4 November 2026 extraction. I chose the colour model using a saved review of
+100 photographs and seven queries from August. Neither snapshot is a live
+catalogue count.
 
 <ProjectPreview projectId="photo-graph" />
 
 ## Browsing by colour
 
-The project began with photographs on my bedroom wall. While arranging my
-prints, I found that grouping similar colours gave the collection a pleasing visual
-structure. Complementary colours helped neighbouring groups meet, creating
-connections between photographs of different subjects.
+I grouped the photographs on my bedroom wall by colour. Complementary colours
+helped neighbouring groups meet, even when the photographs showed different
+subjects.
 
 <Figure
   src="/projects/photo-graph/write-up/bedroom-wall.webp"
   width={2000}
   height={1500}
   alt="Printed photographs arranged across a bedroom wall in groups of similar colours, with contrasting colours where the groups meet."
-  caption="The bedroom photo wall that inspired Photo Graph."
+  caption="My prints grouped by colour on my bedroom wall."
 />
 
-I wanted to explore that physical arrangement process into an automated programmed arrangement process.
-A graph lets each photograph
-connect to several others, so viewers can follow relationships through the
-collection instead of choosing a category first. The implementation currently
-models similar-colour connections; the complementary relationships on the wall
-remain outside its comparison model.
-
-Building it involved three decisions: how to represent a photograph's colour,
-which comparisons should become links, and how to arrange those links while
-keeping the photographs readable.
+I automated one part of that arrangement. The graph links photographs with
+similar colours. On the wall I also paired complementary colours, something
+the graph doesn't do. Each photograph can have several neighbours, so you
+choose which link to follow.
 
 ## Defining what “similar” means
 
-I started with a simple descriptor: **the average RGB colour of each photograph,
-converted into a CIELAB vector**. The average provides a broad signal about the
-image's colour cast and illumination. It is also easy to inspect: I can display
-the descriptor as a swatch beside the photograph and see what the reduction has
-preserved.
+On upload, I make a copy for analysis and scale down large photographs.
+I average the red, green and blue channels across that copy, weighting each
+pixel by its opacity. I convert **that one RGB colour to CIELAB** and put a
+swatch beside the photograph to see how well it captures the lighting and
+colour cast.
 
-The processing order matters. I average the RGB channels across the analysis
-image, then convert that average into LAB. This produces three coordinates,
+The three coordinates $[L^*, a^*, b^*]$ describe lightness, position on a
+green-to-red axis and position on a blue-to-yellow axis.
 
-$[L^*, a^*, b^*]$: lightness, a green-to-red axis and a blue-to-yellow
-axis.
-
-For photograph Iᵢ, the representation and comparison are:
+For photograph Iᵢ, I store the vector and compare it with each candidate:
 
 $$
 {v}_i = \operatorname{Lab}(\overline {\operatorname{RGB}}(I_i))
@@ -82,62 +73,63 @@ d_{ij} = \Delta E_{00}(v_i, v_j)
 $$
 
 **CIEDE2000 adjusts the Lab vectors each time I compare a pair of photographs.**
-It uses the pair's average chroma to compute a shared scale factor $G_{ij}$,
-then rescales $a^*$, the green–red coordinate. This adjustment is strongest near
-grey. In the adjusted colour plane, chroma $C'$ is the distance from neutral and
-hue $h'$ is the angle. For either photograph $k$ in the pair, the temporary
-coordinates are
+It uses the pair's average chroma to calculate a shared scale factor $G_{ij}$
+and rescale $a^*$, the green-to-red coordinate. The adjustment is strongest near
+grey. In the adjusted colour plane, chroma $C'$ measures distance from neutral,
+and hue $h'$ is the angle. Either photograph $k$ in the pair has these temporary
+coordinates:
 
 $$
 [L_k^*,a_k^*,b_k^*]\;\longrightarrow\;[L_k^*,C_k',h_k'],
 \qquad a_k'=(1+G_{ij})a_k^*.
 $$
 
-Because $G_{ij}$ comes from both colours, the same photograph can have different
-adjusted coordinates depending on what I compare it with. CIEDE2000 then
-calculates differences in lightness, chroma and hue. The hue difference takes
-both the angle between the colours and their chroma into account, so a change
-in hue matters less near grey.
+Because $G_{ij}$ depends on both colours, changing one photograph can change
+the other's adjusted coordinates. CIEDE2000 then calculates differences in
+lightness, chroma and hue. The hue difference depends on the angle between the
+colours and their chroma, so a change in hue counts for less near grey.
 
-The formula scales those three differences based on the pair's average
-lightness, chroma and hue. If $x_L$, $x_C$ and $x_H$ are the scaled differences,
-the final score is
+The formula scales the three differences using the pair's average lightness,
+chroma and hue. If $x_L$, $x_C$ and $x_H$ are the scaled differences, the final
+score is:
 
 $$
 d_{ij}=\sqrt{x_L^2+x_C^2+x_H^2+R_Tx_Cx_H}.
 $$
 
-The last term lets chroma and hue differences interact, especially in the blue
-region. This gives me a single colour-difference score for each pair. The smaller
-the score, the higher the candidate ranks as a neighbour.
+The last term accounts for the interaction between chroma and hue differences,
+especially for blues. I rank candidates by this score, with the smallest colour
+difference first.
 
-The descriptor makes this comparison compact, but also limits what it can
-recognise. Separate blue and magenta regions in a performance photograph collapse
-into one average. Different colour distributions can produce similar vectors,
-and the positions of objects and colours disappear entirely. The graph therefore
-follows overall colour affinity, with no knowledge of what a photograph depicts.
+The descriptor reduces a whole photograph to one colour. A blue region and a
+magenta region in a performance photograph contribute to the same average.
+Photographs with different colour distributions can produce similar vectors.
+The average tells me nothing about where the colours appear or what the
+photograph depicts.
 
 <ColorTransformAnimation />
 
-I compared this baseline with a mean in Oklab, a 64-component Oklab histogram
-and a weighted palette compared using Earth Mover distance. The histogram and
-palette preserve more of an image's colour distribution, but neither outperformed
-mean LAB with CIEDE2000 on the top-four criterion in my small manual review.
-In that August review, CIEDE2000 yielded **25 positive positions out of 28**,
-compared with **24 out of 28** for CIE76. These are counts within judged candidate
-sets, not archive-wide retrieval accuracy. I retained the simpler representation
-for this archive. The seven hand-picked queries informed model selection; a
-stronger assessment would use new queries and separately collected judgments.
+I compared mean LAB with a mean in Oklab, a 64-component Oklab histogram and a
+weighted palette scored with Earth Mover distance. The histogram and palette
+retain more of each photograph's colour distribution, but both placed fewer
+positives in the first four positions than mean LAB with CIEDE2000.
+
+In my August review, mean LAB with CIEDE2000 had **25 positive positions out of
+28**, compared with **24 out of 28** for mean LAB with CIE76. These counts apply
+only to judged candidates and are not archive-wide retrieval accuracy. I kept
+the simpler mean LAB descriptor with CIEDE2000 after testing on seven hand-picked
+queries. An independent assessment would need new queries and separately
+collected judgements.
 
 ### Colour-model comparison and review method
 
 {<div className="my-4">
 
   <p>
-    The saved 26 August 2026 benchmark covered 100 photographs. For each of
-    seven queries, I selected eight positive and eight negative examples based
-    on colour and tone. I filtered each model's ranking to those 16 judged
-    candidates, then counted positives in the first four positions. This gives
+    In the saved 26 August 2026 benchmark, I compared models on 100 photographs.
+    For each of seven queries, I picked eight positive and eight negative examples
+    by colour and tone. I filtered each model's ranking to those 16 judged
+    candidates and counted positives in the first four positions. That gave me
     28 evaluated positions across the seven queries.
   </p>
 </div>}
@@ -196,23 +188,22 @@ stronger assessment would use new queries and separately collected judgments.
 {<div className="my-4">
 
   <p>
-    CIEDE2000 gained one positive position over CIE76 in this review. The same
-    queries informed model selection. Unjudged photographs were excluded from
-    the score rather than counted as incorrect, so the counts do not describe
-    the first four neighbours from the complete archive.
+    CIEDE2000 scored one more positive than CIE76. The same queries informed
+    model selection. Unjudged photographs were excluded from the score rather
+    than counted as incorrect, so the counts do not describe the first four
+    neighbours from the complete archive.
   </p>
   <p>
-    Graph cutoffs also differed: CIEDE2000 used 16 and CIE76 used 19.
-    Connectivity depends on these settings as well as the comparison formula.
-    The benchmark describes the saved August extraction, separately from the
-    worked example and live archive.
+    CIEDE2000 used 16 and CIE76 used 19 as graph cutoffs. Both the cutoff and the
+    comparison formula affect which photographs link. These are August results.
+    The worked example uses a later extraction and the preview uses the live archive.
   </p>
 </div>}
 
 <Gallery
   images={props.gallery.reviewImages}
   label="Seven August review photographs"
-  caption="The photographs used for the saved colour-affinity review."
+  caption="The seven query photographs from the August review."
 />
 
 {<div className="my-4">
@@ -234,8 +225,8 @@ stronger assessment would use new queries and separately collected judgments.
 ## Turning similarity into a useful graph
 
 With 100 photographs, comparing every unique pair requires **4,950 calculations**.
-That is manageable during preprocessing, but is so many connections become overwhelming for the user to the point of unusability.
-I therefore had to decuct a method for selecting a sparser set of relationships:
+I can run those comparisons during preprocessing, but drawing every link would
+make the graph hard to read. I limit the links:
 
 1. Calculate colour differences between photographs.
 2. Exclude candidates beyond the colour-difference cutoff.
@@ -243,44 +234,41 @@ I therefore had to decuct a method for selecting a sparser set of relationships:
 4. Combine those directional selections into undirected links.
 5. Convert the retained differences into weights for the layout.
 
-The neighbour limit applies to each photograph's selections. Its final number
-of links can be higher because other photographs can select it too. A connection
-therefore survives when either end chooses the other.
+Either photograph can select the other. A photograph can end up with more than
+four links if other photographs select it too.
 
 The [sparse generator](https://github.com/TheTexta/portfolio/blob/4ef4a2de9e668f896f0a4024518a09f6a8756fdf/lib/photo-graph/sparse-edge-generation.ts)
-keeps those selections separate from the merged links. Its
+keeps the selections separate from the merged links. Its
 [boundary tests](https://github.com/TheTexta/portfolio/blob/4ef4a2de9e668f896f0a4024518a09f6a8756fdf/tests/unit/photo-graph-nomination-semantics.test.ts)
-check reverse selections, cutoff equality and isolated photographs rather than
-forcing every photograph into a connection.
+check reverse selections, candidates exactly at the cutoff and photographs with
+no links.
 
-For colour difference d and cutoff τ, I calculate the link weight as:
+For a colour difference d and cutoff τ, the link weight is:
 
 $$
 s = \max\!\left(0,\min\!\left(1,1-\frac{d}{\tau}\right)\right)
 $$
 
-Closer matches receive larger weights. At the cutoff, the weight reaches zero
-and no link is retained. The cutoff therefore affects both which relationships
-appear and the weights of the surviving links.
+Closer matches get higher weights. At the cutoff, a selection has zero weight
+and produces no link. Changing the cutoff affects which links appear and what
+weight each one gets.
 
-Increasing the neighbour limit gives photographs more connections, but adds
-clutter. Tightening the cutoff can leave photographs isolated. I used the manual
-colour review alongside visual inspection of the graph to settle on the current
-defaults: **up to four neighbours and a CIEDE2000 cutoff of 16**.
+Increasing the neighbour limit can clutter the graph. Lowering the cutoff can
+leave photographs isolated. I used the manual colour review and inspected the
+graph before settling on **up to four neighbours and a CIEDE2000 cutoff of 16**.
 
-In the worked example, Harbour is Performance's third-nearest candidate, with a
-colour difference of **{props.example.harbourCiede2000}**. Its weight is only
-**{props.example.harbourWeight}**, placing it just inside the cutoff. A small
-reduction in the cutoff removes that connection. This makes it a useful example
-of how the browsing rules affect the graph.
+In the worked example, Harbour ranks third among Performance's candidates, with
+a colour difference of **{props.example.harbourCiede2000}**. The link is just
+inside the cutoff and has a weight of **{props.example.harbourWeight}**.
+Lower the cutoff a little and the link disappears.
 
 <NeighboursDemo />
 
 {<p className="text-sm leading-relaxed text-muted">
 These demonstrations use a frozen extraction of 100 photographs dated{" "}
 
-  <strong>{props.example.date}</strong>. The final neighbour map shows relationships,
-  not colour-space coordinates. This snapshot is separate from the live archive. Its{" "}
+  <strong>{props.example.date}</strong>. The final map places photographs by
+  their links, not by their colour-space coordinates. For this snapshot, the{" "}
   <a href="/projects/photo-graph/worked-example/fixture.json">data fixture</a>
   {" and "}
   <a href="/projects/photo-graph/worked-example/README.md">
@@ -291,66 +279,60 @@ These demonstrations use a frozen extraction of 100 photographs dated{" "}
 
 ## Making the graph usable
 
-Image analysis and neighbour generation happen when the archive is updated.
-The browsing interface loads the precomputed graph, so panning and zooming do
-not require decoding original images or comparing photographs again.
+I analyse the images and generate neighbours when I update the archive. The
+browsing interface loads the precomputed graph. Panning and zooming need
+neither the original image files nor another round of colour comparisons.
 
-A force layout lets a photograph be drawn toward several related images at
-once. Stronger link weights favour shorter distances and stronger attraction;
-repulsion spreads the collection out. The resulting positions reflect those
-competing influences across the graph.
+A force layout lets several neighbours pull on the same photograph at once.
+Higher link weights increase the attraction and shorten the preferred distance.
+Repulsion spreads the photographs apart.
 
-Photographs occupy rectangles rather than points. I preserve their aspect ratios
-and use rectangle collisions to account for their different dimensions.
-Preferred link spacing also considers image size, reducing overlap between
-large photographs.
+I keep each photograph's aspect ratio and use its rectangle for collision
+checks. The preferred distance between linked photographs also accounts for
+their dimensions to reduce overlap between larger photographs.
 
-Rendering is handled separately from the simulation. Images load near the
-viewport and upgrade resolution as zoom and device pixel ratio require it.
-The canvas follows its container size, and narrow screens retain a pannable
-view rather than fitting the whole collection into tiny thumbnails.
+The renderer runs separately from the simulation. It loads images near the
+viewport and requests higher resolutions based on zoom and device pixel ratio.
+The canvas resizes with its container. On narrow screens you can pan across
+the graph without shrinking the whole collection to fit.
 
-The layout is a way to explore the relationships. Moving a photograph changes
-its screen coordinates while its colour vector and calculated differences stay
-the same. Nearby images may also be positioned together because of their other
-neighbours, so screen distance is only a visual expression of the graph's
-relationships.
+Two photographs can end up close together because they share neighbours.
+Dragging one across the screen leaves its colour scores unchanged.
 
-The optional 3D view renders the same precomputed relationships in another
-layout. It does not use a different similarity model or establish that viewers
-find more useful photographs.
+The graph opens in 3D when the browser supports it. The 2D view renders the
+same precomputed relationships using the same similarity model. The colour
+scores can't tell me which view helps people find more useful photographs.
 
 ## Updating the archive
 
-Adding a photograph can change the nearest neighbours of existing photographs
-as well as introducing a new node. The admin pipeline prepares image features,
-uploads the original and generates the affected relationships. Cloudflare R2
-delivers published images; Supabase stores metadata and graph state.
+When I add a photograph, it can become one of the closest neighbours of a
+photograph already in the graph. The admin pipeline prepares the image features,
+uploads the original and recalculates the affected relationships. Cloudflare R2
+delivers the published images. Supabase stores the metadata and graph state.
 
-One failure I needed to handle was a committed upload whose response never
-reaches the browser. Repeating an ordinary insert could create duplicates.
-Instead, each batch has a stable identity: retrying a completed batch returns
-its recorded result, while reusing that identity with a different payload is
-rejected.
+An upload can commit even if the response never reaches the browser. Retrying
+that insert could create duplicate nodes, so I give each batch a stable ID. A
+retry of a completed batch returns the recorded result. The server rejects the
+same ID with a different payload.
 
-A separate revision check handles concurrent updates. If the graph changes
-while relationships are being generated, registration rejects the stale work
-so it can be regenerated. New nodes, affected relationships and the accepted
-batch result are committed together in a database transaction.
+A revision check handles concurrent updates. If another update changes the
+graph during neighbour generation, registration rejects the stale work so it
+can be regenerated against the latest revision. New nodes, affected
+relationships and the accepted batch result are committed together in a
+database transaction.
 
 ### Recovering interrupted uploads
 
-Before sending image bytes, the client records the batch's paths, checksums
-and upload phase in a recovery journal. After an interruption, it can check
-which objects arrived and request any missing originals again. Recovery
-continues the same batch.
+Before sending image bytes, the browser saves the batch's paths, checksums and
+upload phase in a recovery journal. After an interruption it checks which
+objects arrived and asks for any missing originals to resume the same batch.
 
-Object storage sits outside the database transaction. For R2 uploads, the
-server checks staged size, type and checksum metadata, then publishes and
-verifies the copy before committing graph registration. Private staging
-cleanup follows a successful commit. A publication or commit failure retains
-the recovery source; failed cleanup leaves the journal available for another
-attempt.
+Object storage is outside the database transaction. For R2 uploads, the server
+checks the staged object's size, type and checksum metadata. It publishes and
+verifies the copy before committing graph registration. Private staging cleanup
+follows a successful commit. If publication or commit fails, the staged original
+remains available for recovery. If cleanup fails, the journal stays available
+for a retry.
 {<div>
 
 <p>
@@ -358,27 +340,24 @@ attempt.
   <a href="https://github.com/TheTexta/portfolio/blob/4ef4a2de9e668f896f0a4024518a09f6a8756fdf/tests/unit/upload-route.test.ts#L107">
     registration-order tests
   </a>{" "}
-  check publication before commit and cleanup afterward. The{" "}
+  check that publication precedes commit and that cleanup follows it. The{" "}
   <a href="https://github.com/TheTexta/portfolio/blob/4ef4a2de9e668f896f0a4024518a09f6a8756fdf/tests/unit/upload-database.test.ts#L83">
     database regressions
   </a>{" "}
-  cover rollback, rejection of stale generations and replay without duplicate
-  nodes after a lost response. These are isolated adapter and database checks,
-  not a production recovery drill.
+  cover rollback, stale revision rejection and retries after a lost response.
+  They check that retrying doesn't create duplicate nodes. These isolated
+  adapter and database checks are not a production recovery drill.
 </p>
 
    </div>}
 
 Upload recovery is not an archive backup. The previous Supabase originals were
-retired after R2 verification; a Supabase-only rollback requires reverse-copying
-and verifying every required R2 original. The
+removed after R2 verification. The
 [source-retirement record](https://github.com/TheTexta/portfolio/blob/4ef4a2de9e668f896f0a4024518a09f6a8756fdf/docs/photo-graph-r2-migration.md#owner-approved-source-retirement--2026-10-15)
-documents that boundary.
+explains why a Supabase-only rollback requires reverse-copying and verifying
+every required R2 original.
 
-The average-colour descriptor remains the clearest limitation. It can connect
-photographs with different distributions of colour and separate photographs
-whose lighting differs, even when their subjects are closely related. My next
-experiment would use a held-out review focused on those cases, testing whether
-a distribution-aware representation produces more useful browsing paths. That
-would give the added complexity a concrete purpose: preserving visual
-relationships that the current average cannot express.
+The average can link photographs with very different colour distributions or
+leave photographs of related subjects unlinked when the lighting differs. I'd
+use a held-out review of those cases to test whether keeping more of the colour
+distribution gives viewers more useful paths through the graph.

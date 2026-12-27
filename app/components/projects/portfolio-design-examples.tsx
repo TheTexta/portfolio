@@ -18,8 +18,8 @@ export function PortfolioFrameExample() {
         </span>
       </BorderContainer>
       <figcaption className="mt-4 text-xs text-muted">
-        The site&apos;s shared animated frame. Makes the text within feel
-        anchored and visually balanced.
+        As the window narrows, the corners of the frame move in and the title
+        stays centred.
       </figcaption>
     </figure>
   );
@@ -34,8 +34,8 @@ export function PortfolioBrowserExample() {
     >
       <ProjectBrowser embedded />
       <figcaption className="mt-4 text-xs text-muted">
-        The live project browser. Open a project, use the arrow keys, then
-        Escape to return. Its state stays inside this example.
+        Open a project here. Use the arrow keys to switch projects and press
+        Escape to close the preview.
       </figcaption>
     </figure>
   );

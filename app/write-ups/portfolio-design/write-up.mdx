@@ -19,21 +19,22 @@ import history from "@/public/projects/portfolio-design/homepage-history/sources
 
 <Lead>
   {
-    "A common dynamic frame for projects that shows skillfull composition and cross aspect ratio and mobile support."
+    "Photo Graph used to take up my whole homepage. As I added more projects, I wanted visitors to be able to try them without losing their place."
   }
 </Lead>
 
 </header>
-I built my portfolio around a shared minimalist dynamic framework to
-aesthetically present information about myself and my projects.
 
-My work brings together browser tools, photography, backend workflows
-and interactive 3D scenes. A screenshot can introduce an archive, but cannot show
-how a graph responds to dragging or how a browser tool changes a listing.
+You can drag a photograph across Photo Graph to see how its neighbours move,
+then open Grailed Plus to compare listings. For projects like Discord Shoot
+Manager, the most interesting part is harder to show. I wrote about what
+happens when the bot saves a change but never gets a reply from Discord.
 
-Photo Graph used to take up the entire homepage. As I added projects, I gave
-each one a card, then moved the cards into a horizontal rail. Swipe through
-the versions below to see how much of the first screen I left for the work.
+I first gave Photo Graph a card with its own title, description and smaller
+preview. As I added projects, I moved the cards into a horizontal rail. Swipe
+through the captures to see how much of the first screen each version gave to
+the projects. These are Chromium captures of local revisions. The dates are
+commit times.
 
 <HomepageHistory
   basePath="/projects/portfolio-design/homepage-history"
@@ -42,61 +43,63 @@ the versions below to see how much of the first screen I left for the work.
 
 ## Giving the projects a common frame
 
-The surrounding interface stays monochrome, with thin rules, square media frames
-and compact labels. Photographs and project interfaces supply the colour. A
-restrained photography archive and a reactive scene can share that setting
-without adopting the same visual identity.
+I used thin rules, square media frames and compact labels around the projects.
+Elliot Mairet's photography archive and the 3D scene I built for Allie's
+lighting work on bur1alrites share that monochrome frame. Each site keeps
+its own type and colours.
 
-Typography provides the hierarchy: large display text introduces the collection,
-while a quieter reading measure holds descriptions, navigation and articles.
-Light and dark themes share semantic canvas, ink and muted-text roles rather
-than changing the structure of a page.
+The same intersecting rules frame my name on the homepage and the title of
+each write-up. The frame narrows with the page and grows taller if a long
+article title wraps. I use Red Hat Display for the large titles and Red Hat
+Text for the prose. Switching themes changes the page background, main text
+and muted text colours without moving anything.
 
 <PortfolioFrameExample />
 
 ## Moving from an overview to a project
 
-On desktop, moving rails introduce the visual projects. Selecting one opens its
-preview, description and links, with neighbouring work remaining visible. The
-focus state has a URL hash so it can be shared and restored through browser
-navigation. Arrow keys change projects; Escape closes the view and returns focus
-to the control that opened it.
+On the desktop homepage, selecting a card in the moving rail opens its preview,
+description and links. Where there's room, the neighbouring projects stay
+visible. The open project has its own URL hash, so you can share that view
+or return to it with the browser's Back button. Use the arrow keys to switch
+projects. Escape closes the preview and returns focus to the control that
+opened it.
 
-Small screens use an expandable list instead of shrinking the desktop rails.
-Discord Shoot Manager and Bot or Not remain directly linked write-ups: their engineering
-explanations do not require a simulated visual experience. Both the browsing
-collection and article list draw their identity and links from one catalogue.
+On phones, I put the covers in a single column with a plus button to show the
+details for each project. I link Discord Shoot Manager and Bot or Not directly
+from the write-up list. The project browser and write-up list get their titles
+and links from the same catalogue. The browser below lets you try the same
+keyboard controls without changing the article's URL or browser history.
 
 <PortfolioBrowserExample />
 
 ## Making room to read
 
-The articles use MDX and shared components for figures, galleries, contribution
-details and comparisons. Text and media share a column capped at 672 pixels,
-with smaller-screen gutters. An article does not depend on successfully operating
-its preview: prose, figures and direct links remain available independently.
+I write the articles in MDX and reuse components for figures, galleries,
+contribution details and comparisons. Text and images line up in a column
+capped at 672 pixels, with narrower gutters on small screens.
 
-That separation also gives failures a useful boundary. A blocked embedded site
-keeps a single open-directly icon available without hiding the explanation. It
-remains available even when the browser cannot report a useful cross-origin
-frame error; there is no reload control or options panel to work through.
+If the browser blocks an embedded site, the article, figures and links are
+still there. I keep one icon below the preview to open the project in a new
+tab. It stays available even if the browser can't tell the portfolio why the
+embedded site failed to load.
 
 ## Keeping movement and navigation accountable
 
-Keyboard focus stops the desktop rail, while reduced-motion preferences disable
-automatic movement. The focus view retains preview instances across selection
-changes; hidden and inert do not mean that all rendering or networking stops.
-I do not claim a performance gain from that lifecycle without measuring it.
+The desktop rail stops when a control in it receives keyboard focus. With
+reduced motion, the rail doesn't move on its own. I keep previews mounted when
+visitors switch projects. Hidden previews can't take input, but they can still
+render or make network requests. I'd need to compare that cost with loading
+the preview afresh before I could say which approach is faster.
 
-The keyboard regressions in
+The keyboard tests in
 [`tests/e2e/portfolio.spec.ts`](https://github.com/TheTexta/portfolio/blob/main/tests/e2e/portfolio.spec.ts)
-exercise focus restoration and history. Navigation and preview-failure scenarios
-have separate browser tests, with intercepted external services. Native pointer
-lock stays a headed-browser check; Linux CI supplies a virtual display rather
-than removing that capability assertion.
+check where focus goes when a preview closes and how Back and Forward restore
+an open project. Separate navigation and preview-failure tests intercept
+external requests. The native pointer-lock test runs with a Chromium window.
+Linux CI supplies a virtual display for it.
 
-These are implementation provisions and bounded local Chromium checks, not a
-complete screen-reader, Safari or physical-device assessment. The result is a
-consistent reading frame with several ways into the work. The next useful
-feedback is whether an unfamiliar reader can find a relevant contribution and
-follow it into evidence—not an invented engagement or recruitment statistic.
+Those local Chromium checks don't cover screen readers, Safari or physical
+devices. I'd like to see whether someone new to the site can find a project
+that matters to them, tell what I built and find the example or source that
+backs it up.
