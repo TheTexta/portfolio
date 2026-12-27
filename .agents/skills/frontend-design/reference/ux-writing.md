@@ -16,21 +16,7 @@
 - "Delete" not "Remove" (delete is permanent, remove implies recoverable)
 - "Delete 5 items" not "Delete selected" (show the count)
 
-## Error Messages: The Formula
-
-Every error message should answer: (1) What happened? (2) Why? (3) How to fix it? Example: "Email address isn't valid. Please include an @ symbol." not "Invalid input".
-
-### Error Message Templates
-
-| Situation | Template |
-|-----------|----------|
-| **Format error** | "[Field] needs to be [format]. Example: [example]" |
-| **Missing required** | "Please enter [what's missing]" |
-| **Permission denied** | "You don't have access to [thing]. [What to do instead]" |
-| **Network error** | "We couldn't reach [thing]. Check your connection and [action]." |
-| **Server error** | "Something went wrong on our end. We're looking into it. [Alternative action]" |
-
-### Don't Blame the User
+## Don't Blame the User
 
 Reframe errors: "Please enter a date in MM/DD/YYYY format" not "You entered an invalid date".
 

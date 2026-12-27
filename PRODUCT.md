@@ -35,6 +35,16 @@ Dexter's references include Grimes' "Visions", Claire Barrow,
 [Surf Gang](https://surfgang.nyc/releases/) and [TAW](https://taw.vision/).
 Use them to study composition and texture. Keep the surrounding text legible.
 
+## New visual directions
+
+Research public references for new directions. Skip research for routine fixes
+and approved patterns unless asked. For the index and articles, look at editorial
+portfolios and interactive case studies. For Photo Graph, check legibility,
+spatial navigation and how visitors return to a photograph.
+
+Link the examples you inspected. Explain what fits this site and what conflicts
+with it. If browsing fails, identify the references you already had.
+
 ## Evidence on Hand
 
 Dexter supplied the design rationale for Elliot's colour navigation and Allie's

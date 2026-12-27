@@ -119,8 +119,7 @@ The standalone route and both public previews opt in with `allow3D`. Three.js
 and `react-force-graph-3d` load on the client. Switching modes does not refetch
 the graph. Disabling 3D aborts texture requests/releases its WebGL context;
 the graph library disposes attached scene resources. Unsupported WebGL,
-initialization/import failure or context loss restores 2D. The standalone
-viewer also shows a retry explanation.
+initialization/import failure or context loss restores 2D.
 
 ## Rendering budgets and image delivery
 

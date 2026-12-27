@@ -8,26 +8,11 @@ args:
     required: false
 ---
 
-Identify opportunities to add moments of joy, personality, and unexpected polish that transform functional interfaces into delightful experiences.
+## Before you start
 
-## MANDATORY PREPARATION
-
-### Context Gathering (Do This First)
-
-You cannot do a great job without having necessary context, such as target audience (critical), desired use-cases (critical), brand personality (playful vs professional vs quirky vs elegant), and what's appropriate for the domain.
-
-Attempt to gather these from the current thread or codebase.
-
-1. If you don't find *exact* information and have to infer from existing design and functionality, you MUST STOP and STOP and call the AskUserQuestionTool to clarify. whether you got it right.
-2. Otherwise, if you can't fully infer or your level of confidence is medium or lower, you MUST STOP and call the AskUserQuestionTool to clarify. clarifying questions first to complete your context.
-
-Do NOT proceed until you have answers. Delight that's wrong for the context is worse than no delight at all.
-
-### Use frontend-design skill
-
-Use the frontend-design skill for design principles and anti-patterns. Do NOT proceed until it has executed and you know all DO's and DON'Ts.
-
----
+Use [frontend-design](../frontend-design/SKILL.md). Check the request and
+[site brief](../../../PRODUCT.md) for the audience, use cases and tone appropriate to the project.
+If any context or answer below is missing or inferred, ask and wait for confirmation.
 
 ## Assess Delight Opportunities
 
@@ -53,8 +38,6 @@ Identify where delight would enhance (not distract from) the experience:
    - **Playful personality**: Whimsical illustrations and copy (consumer apps)
    - **Helpful surprises**: Anticipating needs before users ask (productivity tools)
    - **Sensory richness**: Satisfying sounds, smooth animations (creative tools)
-
-If any of these are unclear from the codebase, STOP and call the AskUserQuestionTool to clarify.
 
 **CRITICAL**: Delight should enhance usability, never obscure it. If users notice the delight more than accomplishing their goal, you've gone too far.
 

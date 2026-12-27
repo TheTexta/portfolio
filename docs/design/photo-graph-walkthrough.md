@@ -1,33 +1,11 @@
 # Photo Graph engineering write-up
 
-The article at `/write-ups/photo-graph` explains how Dexter built the gallery.
-
 ## Editorial direction
 
-The owner-supplied origin is a wall of printed photographs in their bedroom.
-Similar colours worked well within groups; complementary colours worked well at
-the borders between differently coloured sections. The digital project grew from
-wanting to represent those relationships numerically and recreate the arrangement.
-Keep that physical motivation in the opening. Complementary-colour grouping is
-part of the inspiration, not a claim about the current similarity-based algorithm.
-The owner's replacement wall photograph (`IMG_0708.jpeg`) appears with that
-origin story, after the live graph. `bedroom-wall.webp` preserves the full 4:3
-composition through the shared responsive `Figure`; `wall-source.json` records
-the original and prepared checksums separately from generated benchmark assets.
-
-The article is organised around five consequential engineering decisions:
-
-1. Browsing by colour: the experience and authored work, with the actual graph first.
-2. Defining similarity: compact mean RGB → LAB descriptors, CIEDE2000 and tested alternatives.
-3. Graph construction: sparse nominations, cutoff/weight tradeoffs and the marginal Harbour link.
-4. Browsing implementation: precomputation, competing forces, image dimensions and responsive rendering.
-5. Archive operations: recoverable uploads, stable batch identity, revision checks and transactional registration.
-
-Keep the portfolio's shared editorial column, typography, themes and square-edged
-controls. Main prose explains choices, mechanisms or evidence. Do not narrate the
-article's assembly, define elementary vector arithmetic, or present extraction
-bookkeeping as the central engineering story. The former six-stage teaching
-sequence and looping layout miniature have been removed.
+Dexter grouped prints on his bedroom wall by similar colours and used
+complementary colours where groups met. The graph models similarity alone.
+Dexter supplied `IMG_0708.jpeg` as the replacement wall photograph.
+Keep the full composition. `wall-source.json` records both checksums.
 
 ## Frozen illustrations and the real graph
 
@@ -58,11 +36,9 @@ remain supporting evidence, not visible tutorial steps. Thumbnails are display-o
 Checksums cover originals, prepared assets and descriptors. The 4,950-pair audit
 matrix stays server-side, outside the client hydration payload.
 
-Performance is 112, Harbour is 27 and Amber interior is 65. In this extraction
-Harbour ranks third at CIEDE2000 15.466751538016895, with retained weight
-0.03332802887394404; the interior ranks 60th at 41.03793273065684. Default links
-from Performance go to 75, 24 and 27; the entire snapshot has 252 undirected links.
 Harbour illustrates a marginal relationship near cutoff 16.
+See the [worked example](../../public/projects/photo-graph/worked-example/fixture.json)
+for the full ranking and weights.
 
 Keep the August review separate: seven queries, sixteen judged candidates per
 query, 25/28 positive top-four judged slots for CIEDE2000 versus 24/28 for CIE76.

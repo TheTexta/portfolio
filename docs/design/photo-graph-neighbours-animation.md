@@ -35,12 +35,9 @@ The existing AnimationPlayer supplies the only clock. Six stages last 27 seconds
 Rank, Keep, Weight, Link, Cutoff and Graph. No library play loop or independent
 wall clock starts. Static holds skip redundant rendering.
 
-Performance (112) and Harbour (27) use the unchanged 4 November fixture. The
-production generator verifies default, k=2, exact-equality and tau=15.4 scenarios.
-At k=4/tau=16, Performance nominates three candidates. At k=2 it nominates two but
-has three undirected links. Harbour nominates Performance at rank two. At exact
-cutoff equality the nomination remains, but its zero weight prevents a graph edge.
-Below it, nomination also disappears. Final defaults restore 100 nodes/252 links.
+Harbour sits close enough to the cutoff to illustrate why a nomination can
+survive without a link. The [scenario checks](../../tests/unit/photo-graph-neighbours-animation.test.ts)
+cover the reverse nomination, equality, removal and return to defaults.
 
 Graph generation and typesetting happen once on the server. The client receives
 only the selected photos, fixed positions, final edges and small verified traces,
