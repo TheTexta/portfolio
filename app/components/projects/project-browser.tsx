@@ -386,10 +386,9 @@ function FocusCarousel({
   const { previous, next } = getAdjacentProjects(projectId);
   const current = getProject(projectId);
   const destination = current.experienceHref ?? current.liveHref;
-  const hostname =
-    destination && current.previewKind === "html"
-      ? new URL(destination).hostname
-      : null;
+  const hostname = destination?.startsWith("https://")
+    ? new URL(destination).hostname
+    : null;
   const shouldReduceMotion = useReducedMotion();
   const detailTransition = getStandardTransition(shouldReduceMotion);
 

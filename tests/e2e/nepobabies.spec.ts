@@ -48,7 +48,7 @@ test("the project preview opens a full document even without WebGL2", async ({
   await expect(
     frame.contentFrame().locator("#contentbackgroundimgoverlay"),
   ).toHaveAttribute("src", media);
-  const launch = focus.getByRole("link", { name: "Launch experience" });
+  const launch = focus.getByRole("link", { name: "Open", exact: true });
   await expect(launch).toHaveAttribute("href", project);
   if (isMobile) {
     await launch.tap();

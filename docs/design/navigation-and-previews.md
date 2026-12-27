@@ -156,9 +156,10 @@ too little room for one row, **Reset** moves above the links.
 site named below the button in the same tab. Use browser Back to return to
 the project, then **All projects** to close the preview.
 
-Grailed Plus and four separately hosted sites use HTML previews. In overview
+**Open** loads Nepobabies as a full document on `dextery.dev`.
+Grailed Plus, Nepobabies and three external sites use HTML previews. In overview
 mode, reported clicked links navigate the top-level page while wheel/touch
-scrolling stays inside the frame. Grailed Plus links can be read on the same
+scrolling stays inside the frame. Grailed Plus and Nepobabies links can be read on the same
 origin. External sites send URLs via a `dextery-preview-navigation` `postMessage`;
 the portfolio must validate both the sender's frame and origin. Unreported clicks
 fall back to the project's main site. bur1alrites video links open the selected
