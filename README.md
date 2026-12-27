@@ -104,6 +104,15 @@ access list when it uses legacy or shadow mode.
 
 ## Checks
 
+`npm run check` includes `check:features` for the [feature map](verification/features.json),
+CMS file hashes and browser imports. Update `verification/check.mjs` and
+`verification/imports.mjs` together from the infrastructure toolkit. Keep
+`verification/trace.mjs` identical to the infrastructure copy. Both checks
+read the trace ZIP and validate its events and referenced frames.
+For local keyboard, wheel and pinch evidence, run
+`node scripts/dex.mjs verify portfolio --feature photo-graph.inspect` in the sibling infrastructure checkout.
+Use a clean local fixture without `.env` files. Keep screenshots and traces private.
+
 ```bash
 npm run doctor
 npm run check
