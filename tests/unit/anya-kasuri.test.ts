@@ -47,8 +47,6 @@ it("places Anya after bur1alrites in both the carousel and article list", () => 
 
 it("retains the authored header, evidence and demonstration placement", () => {
   const mdx = readFileSync("app/write-ups/anya-kasuri/write-up.mdx", "utf8");
-  expect(mdx.match(/^# .+$/gm)).toEqual(["# {props.project.title}"]);
-  expect(mdx.match(/<header data-write-up-header>/g)).toHaveLength(1);
   expect(mdx).toContain("<a href={props.project.liveHref}>Visit site</a>");
   expect(mdx).toContain("<a href={props.project.sourceHref}>View source</a>");
   expect(

@@ -1,67 +1,17 @@
 # Project write-ups
 
-The [shared article shell](../../app/components/projects/project-write-up.tsx)
-places the contents beside the reading column. Each article ends with its
-own content. The portfolio header provides site navigation.
-
 ## Authoring
 
-Edit `app/write-ups/<project>/write-up.mdx`. Keep metadata and data loading
-in `app/(portfolio)/write-ups/<project>/page.tsx`. Use `props.project` for the
-title and links. Use one `#` title and `##` or `###` headings for the
-[generated contents](#desktop-contents-navigation). For example:
-
-```mdx
-<header data-write-up-header>
-
-# {props.project.title}
-
-<ProjectMeta>
-  <ProjectDetails project={props.project} />
-  <nav aria-label={`${props.project.title} project links`}>
-    <a href={props.project.liveHref}>Visit site</a>
-    <a href={props.project.sourceHref}>View source</a>
-  </nav>
-</ProjectMeta>
-
-<Lead>{props.project.summary}</Lead>
-
-</header>
-
-<ProjectPreview projectId="elliotmairet" />
-
-## A design decision
-
-Explain the decision, with **emphasis** and supporting evidence.
-
-<Figure
-  src="/projects/example/detail.webp"
-  alt="Describe what the image shows"
-  width={1440}
-  height={900}
-  caption="Explain what this figure demonstrates."
-/>
-```
-
-The example preview ID and image path are illustrative; use the new project's
-real catalogue ID/assets. `Lead` can contain an authored introduction instead of
-the shared summary. `MediaPlaceholder` accepts a `caption` for unfinished local
-work. `Gallery` displays a photograph grid and `Comparison` displays a query with
-labelled ranked-result rows. Both are server components with real local image
-dimensions and HTML captions/labels rather than baked-in contact-sheet text.
-
-`Figure` uses the shared responsive image/caption component. Supply real dimensions
-to reserve space; captions are props to avoid MDX inserting paragraph spacing.
-Only trusted repository-owned MDX is compiled at build time; there is no remote
-MDX execution or CMS.
+Start with [Elliot's article](../../app/write-ups/elliot-mairet/write-up.mdx)
+for a preview and captioned figures. Write the introduction for the article
+or reuse the catalogue summary. Use the project's own links and assets.
+Keep metadata and data loading in `app/(portfolio)/write-ups/<project>/page.tsx`.
+Only compile trusted, repository-owned MDX at build time. Never execute remote MDX.
 
 ### Contribution and evidence
 
-Open with the problem, the author's contribution and the delivered capability,
-not an inventory of technologies. Keep upstream work and client-owned content
-attributed. The existing project-link row can include a native link to a
-consequential evidence section; use the generated `section-...` anchor rather
-than adding another outline, panel or client-side navigation system.
+Credit upstream work and client-owned content. For a link to supporting evidence
+in the project links, use the section's generated anchor.
 
 Distinguish recorded output, explanatory motion, fictional regression tests,
 historical deployment acceptance and current release coverage. Name the relevant
@@ -71,33 +21,17 @@ Keep historical experiments and immutable recording assets intact when featuring
 a newer version. The current evidence boundaries are recorded in
 [application evidence](../application-evidence.md#write-up-evidence-boundaries).
 
-The 23 November editorial pass preserves the About paragraphs, write-up-only
-Discord/Bot or Not entries, article/experience URLs, heading anchors and shared
-frame. It does not introduce a mobile contents control, new project cards,
-another design system or additional user-study/performance results.
-
-For a new article, import its MDX into a `page.tsx` using `ProjectWriteUp` and
-pass `project` into the MDX component. The shell does not generate another title
-or introduction. Add the route to `project-routes.ts` and `writeUpHref` to
-`project-catalog.ts`; `showInBrowser: false` keeps write-up-only entries out of
-the visual browser while retaining About links, metadata and sitemap eligibility.
+For a new route, follow [Elliot's page](<../../app/(portfolio)/write-ups/elliot-mairet/page.tsx>).
+For an article without a visual project card, use `showInBrowser: false`.
 See [navigation and previews](navigation-and-previews.md) for return paths,
-embedded-browser behavior and the cross-site navigation contract.
+embeds and cross-site navigation.
 
 ### Mathematics
 
-`remark-math`/`rehype-katex` support `$\Delta E_{00}$` inline and `$$` on separate
-lines around display equations. Escape literal currency dollars as `\$`.
-Formula headings retain LaTeX source as plain text in the contents outline.
-The write-up layout imports local KaTeX CSS/fonts and allows display equations to
-scroll horizontally on narrow screens. Build-time rendering includes MathML;
-there is no client math runtime/CDN.
-
-The direct `katex` stylesheet dependency must match the renderer used by
-`rehype-katex`: `npm ls katex` should show one deduplicated version. The npm
-override aligns transitive plugins with the patched direct dependency; recheck
-compilation/rendering when changing it. Math syntax applies to authored MDX, not
-JavaScript expressions or `.tsx` strings inside inspectors.
+Write inline maths as `$\Delta E_{00}$` and put `$$` on separate lines around
+display equations. Escape literal currency dollars as `\$`. Inside JavaScript
+expressions or `.tsx` strings, use the inspector's renderer. Check compilation
+and rendering after dependency changes.
 
 ## Article layout
 
@@ -112,64 +46,20 @@ browser. Record the source of each published image beside the asset.
 
 ## Desktop contents navigation
 
-All eight articles have a LessWrong-style left contents rail at viewport widths
-of 1024px and above. Its width adapts to the existing margin, leaving the centred 672px
-reading column, figures and previews unchanged. Below that breakpoint the rail
-is hidden, including from keyboard and screen-reader navigation; there is no
-mobile disclosure or floating control.
+Dexter chose ForumMagnum's reading map to show how much of each section is
+visible. Keep it in the desktop margin so the reading column stays centred.
+The line represents the viewport. Several section markers can overlap it,
+even though only one link has `aria-current`. Keep labels available to
+keyboard and touch users.
 
-`lib/mdx/remark-write-up-contents.mjs` derives the outline from authored `##` and
-`###` headings at compile time, assigns stable `section-` anchors and exports
-`writeUpContents` for each route to pass into the shared shell. Duplicate generated
-slugs receive numeric suffixes. Embedded components' internal headings are not
-included. Links and anchors are server-rendered and work without JavaScript.
+Preserve [generated section links](../../lib/mdx/remark-write-up-contents.mjs)
+when editing headings. Only explicit navigation should change the URL or
+browser history. Keep native links usable without JavaScript and for new tabs.
+Respect reduced motion and let readers interrupt a scroll.
 
-The rail now follows ForumMagnum's full-height reading-map design rather than a
-conventional compact list. Section markers are spaced according to measured
-document lengths inside a separate post-content container. The title remains a
-fixed-height row; content rows use zero-basis scaled flex space, subject to their
-natural minimum label sizes. An unlabelled introductory spacer is inserted only
-when the first section starts more than 50px into the content, as in the source.
-The earlier `flex-basis: auto` adjustment is no longer used. Labels recede while reading
-and appear when the left margin is hovered or any contents link receives keyboard
-focus. Touch-capable desktop layouts without hover keep labels visible. A native
-title link returns to the article's beginning. Small square markers, Red Hat type
-and existing ink/muted tokens adapt the pattern to the portfolio's own identity.
-
-The moving line maps the visible document range to actual marker positions using
-piecewise interpolation; it is not a simple percentage-complete bar. Document-top
-and content-bottom bounds plus the measured heading/marker correspondences match
-the source's mapping, with a 10px minimum indicator. It expands across short,
-densely marked sections and contracts within long sections. Resize and
-font/content changes remeasure section lengths. Frame-batched scrolling updates
-CSS variables for the line without rendering React on every pixel. Current-section
-selection follows roughly the upper third of the viewport, as in the source.
-When the highlighted window intersects a marker's actual bounds, the 1px square
-dot itself morphs into a centred 11px horizontal tick, extending 5px either side.
-The rail, active segment, dots and ticks all have 1px thickness. The tick matches
-the active navigation line's ink colour; there
-is no separate overlaid line or residual square underneath. It returns to a dot
-on exit. Framer Motion animates the centred scale over 180ms; reduced motion applies
-the state instantly.
-The marker's fixed 1px canvas-coloured clearance remains above and below it in
-both states, keeping the rail and active segment separated from the dot/tick.
-This uses window/marker overlap, independently of `aria-current`, so several ticks
-can be expanded at once. The marker bounds and article/label layout do not change.
-An 8px internal inset leaves room for expanded ticks without shifting the track
-away from the shared 48px desktop page gutter.
-Only explicit anchor navigation changes the fragment and browser history.
-The rail's sticky top follows the actual site-header boundary, and its height is
-the remaining viewport below that boundary, instead of subtracting a fixed 144px
-allowance. The track uses a 32px top inset for more clearance below the header.
-Header, content, font and viewport changes are observed and remeasured. There is
-no fixed comment footer on the portfolio, so no comment-footer allowance is reserved.
-The list can scroll independently on short viewports and is omitted from print.
-Label fades respect reduced motion. Clicked sections use Framer Motion's numeric
-`animate` to move the document over 450ms with the portfolio's existing ease-out
-curve. `use-write-up-scroll.ts` preserves hashes/history and moves focus on arrival;
-reduced motion jumps instantly. Wheel/touch/keyboard input, another click, resize
-or history navigation cancels an in-flight animation. Ordinary anchor behaviour
-remains available without JavaScript and for modified/new-tab clicks.
+See the [reading map checks](../../tests/unit/write-up-reading-map.test.ts)
+for overlap and the [browser suite](../../tests/e2e/write-up-contents.spec.ts)
+for layout, focus and motion.
 
 ### Source reference
 
@@ -182,22 +72,6 @@ Reviewed ForumMagnum `master` at commit
 
 ForumMagnum is GPL-3.0 licensed. This is an independent implementation of the
 interaction pattern, not a copied component or a new ForumMagnum dependency.
-The existing compile-time MDX outlines and stable anchors remain unchanged.
-
-`remark-write-up-body.mjs` wraps the material after the authored
-`data-write-up-header` in the shared server-rendered `WriteUpBody`. This creates
-`#write-up-content`, excluding the title frame, metadata and lead from section
-scaling while retaining the existing prose, preview and media spacing. Keep MDX
-imports and exports at the top level.
-
-`tests/e2e/write-up-contents.spec.ts` covers every article, breakpoint boundaries,
-column alignment, native anchors/history, keyboard focus and no-JavaScript links.
-`tests/unit/write-up-contents.test.ts` covers outline generation and slug handling;
-`tests/unit/write-up-reading-map.test.ts` covers viewport-to-rail mapping, and
-`tests/unit/write-up-body.test.ts` covers the generated content boundary. Browser
-coverage also checks label reveal, fixed title/separate introduction rows,
-content-only scales, actual indicator-size changes across sections/viewport
-heights, live header sizing and content/header layout changes.
 
 Content-boundary/header-aware geometry verification on 2026-11-04: all 18 targeted
 MDX/reading-map unit tests and both offline algorithm validators passed. The

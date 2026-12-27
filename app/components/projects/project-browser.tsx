@@ -77,7 +77,7 @@ type RailProps = {
   trackRef: RefObject<HTMLDivElement | null>;
   touchInfoKey: string | null;
   onTouchInfoChange: (cardKey: string | null) => void;
-  onFocusProject: (projectId: ProjectId, cardKey: string) => void;
+  onFocusProject: ReturnType<typeof useProjectBrowserNavigation>["openFocus"];
 };
 
 function isTouchPresentation() {
@@ -90,7 +90,7 @@ type ProjectCardProps = {
   layout: "rail" | "stack";
   infoVisible: boolean;
   onTouchInfoChange: (cardKey: string | null) => void;
-  onFocusProject: (projectId: ProjectId, cardKey: string) => void;
+  onFocusProject: RailProps["onFocusProject"];
 };
 
 function ProjectCard({
@@ -124,13 +124,13 @@ function ProjectCard({
           data-project-trigger
           className="group absolute inset-0 z-10 size-full cursor-pointer text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
           aria-label={`Show ${project.title} in focus view`}
-          onClick={() => {
+          onClick={(event) => {
             if (isTouchPresentation() && !infoVisible) {
               onTouchInfoChange(cardKey);
               return;
             }
 
-            onFocusProject(project.id, cardKey);
+            onFocusProject(project.id, cardKey, event.detail > 0);
           }}
         >
           <Image
@@ -168,7 +168,7 @@ function ProjectCard({
 
             event.preventDefault();
             event.stopPropagation();
-            onFocusProject(project.id, cardKey);
+            onFocusProject(project.id, cardKey, event.detail > 0);
           }}
           onKeyDown={(event) => {
             if (event.key === "Enter" || event.key === " ") {

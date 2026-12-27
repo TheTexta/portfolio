@@ -34,15 +34,8 @@ The preview and uncompressed RGBA display sample hashes are retained too.
 
 The `mmcq64-vibrant-oklab-v1` model uses two quantisation phases toward up to 64
 candidates, then selects up to five supported, perceptually separated, genuine
-sampled colours. This original returns, in **production selection order**:
-
-| Swatch    | Full-sample population weight |
-| --------- | ----------------------------- |
-| `#cea01e` | 0.22635690789473684           |
-| `#845811` | 0.29509320175438597           |
-| `#381f0b` | 0.1503563596491228            |
-| `#7fa1cc` | 0.11355537280701754           |
-| `#ae7f0b` | 0.21463815789473684           |
+sampled colours. The [recording](../../public/projects/elliot-mairet/palette-extraction/mmcq-v1/recording.json)
+lists them in production selection order.
 
 Weights assign the full sample to the nearest selected swatch in OKLab; they are
 not exact-RGB frequencies or selection scores. The recorder also checks the
@@ -94,12 +87,9 @@ immediate stage selection.
 ## Historical output stays historical
 
 The unversioned `recording.json` and `photograph.webp` remain byte-identical.
-They describe the previous 96×64, `kmedoids-oklab-v1` extraction, not current MMCQ:
-
-- Historical JSON SHA-256:
-  `bf93b1ae8ab14ffe2ef8aa0577cf78744fb6a87b4a135f20d08b2239a5c6fe52`.
-- Historical preview SHA-256:
-  `8e5e752d41b0baa69424b5a48458cc863f3f96ea0d33a4ce30be8382dd45add1`.
+They describe the previous 96×64 `kmedoids-oklab-v1` extraction.
+The [fixture checks](../../tests/unit/elliot-palette-animation.test.ts)
+pin both historical files and the current recording.
 
 The current WebP happens to have identical bytes because the preview conversion
 is unchanged. The article links the historical recording explicitly and dates

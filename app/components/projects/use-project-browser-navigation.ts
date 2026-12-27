@@ -160,6 +160,7 @@ export function useProjectBrowserNavigation({
     projectId: ProjectId;
     key: string;
     gallery: boolean;
+    returnToCard: boolean;
   } | null>(null);
   const restoreRailRef = useRef(false);
   const restoreRailFocusRef = useRef(false);
@@ -371,11 +372,12 @@ export function useProjectBrowserNavigation({
     }
     if (!restoreRailFocusRef.current) return;
     restoreRailFocusRef.current = false;
-    const trigger = cardKey
-      ? galleryRef.current?.querySelector<HTMLElement>(
-          `[data-card-key="${cardKey}"] [data-project-trigger]`,
-        )
-      : null;
+    const trigger =
+      cardKey && origin.returnToCard
+        ? galleryRef.current?.querySelector<HTMLElement>(
+            `[data-card-key="${cardKey}"] [data-project-trigger]`,
+          )
+        : null;
     if (trigger && trigger.getClientRects().length > 0) {
       trigger.focus({ preventScroll: true });
     } else galleryRef.current?.focus({ preventScroll: true });
@@ -420,16 +422,20 @@ export function useProjectBrowserNavigation({
   );
 
   const openFocus = useCallback(
-    (projectId: ProjectId, cardKey: string) => {
+    (projectId: ProjectId, cardKey: string, openedByPointer = false) => {
       if (!embedded && readProjectHash() === projectId) return;
       railScrollYRef.current = window.scrollY;
       railScrollLeftRef.current =
         galleryRef.current?.querySelector(".project-rail")?.scrollLeft ?? 0;
+      const returnToCard = embedded || !openedByPointer;
       originRef.current = {
         projectId,
         key: cardKey,
         gallery: cardKey === projectId,
+        returnToCard,
       };
+      setTouchInfoKey(null);
+      if (!returnToCard) galleryRef.current?.focus({ preventScroll: true });
       setProjectHash(projectId);
     },
     [embedded, setProjectHash],
@@ -447,7 +453,6 @@ export function useProjectBrowserNavigation({
       if (!embedded) window.history.replaceState({}, "", getLocationUrl());
       updateWithTransition(
         () => {
-          setTouchInfoKey(null);
           if (
             embedded &&
             projectId &&

@@ -374,6 +374,56 @@ test.describe("desktop project rail scrolling", () => {
     expect(contribution).toBeLessThan(animationSpeed * 0.5 * 0.016);
   });
 
+  for (const exit of ["Escape", "Back", "Close", "Back during opening"]) {
+    test(`autoplay resumes after opening with the mouse and leaving via ${exit}`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await page.route("https://**/*", (route) => route.abort());
+      await page.route("**/api/photo-graph/graph", (route) =>
+        route.fulfill({ json: { nodes: [], links: [] } }),
+      );
+      await page.goto("/");
+      await waitForProjectRail(page);
+      const rail = page.locator(".project-rail");
+      await rail.hover();
+      const trigger = page.getByRole("button", {
+        name: "Show Elliot Mairet in focus view",
+      });
+      if (exit === "Back during opening") {
+        await page.evaluate(() => {
+          document.addEventListener("click", () => history.back(), {
+            once: true,
+          });
+        });
+      }
+      const box = (await trigger.boundingBox())!;
+      await page.mouse.click(box.x + box.width / 2, box.y + 30);
+      const root = page.locator("html");
+      if (exit !== "Back during opening") {
+        await expect(page).toHaveURL(/#project-elliotmairet$/);
+        await expect(page.locator(".project-focus-view")).toBeFocused();
+        await expect(root).not.toHaveAttribute("data-project-motion");
+        if (exit === "Escape") await page.keyboard.press("Escape");
+        else if (exit === "Back") await page.goBack();
+        else
+          await page
+            .getByRole("button", { name: "Close project focus" })
+            .click();
+      }
+      await expect(page).toHaveURL("/");
+      await page.mouse.move(5, 5);
+      await expect(rail).toBeInViewport();
+      await expect(root).not.toHaveAttribute("data-project-motion");
+      const position = await trackX(page);
+      await expect.poll(() => trackX(page)).not.toBe(position);
+      await expect(rail.locator(".project-mini-view:focus-within")).toHaveCount(
+        0,
+      );
+      await expectPopupsMatchInteraction(page);
+    });
+  }
+
   test("preserves keyboard pause and the live reduced-motion fallback", async ({
     page,
   }) => {
@@ -463,6 +513,16 @@ test("touch rail popups only open after a tap and dismiss outside the browser", 
   await card.locator("[data-project-trigger]").tap();
   await popup.tap();
   await expect(page.locator(".project-focus-view")).toBeVisible();
+  await expect(page.locator("html")).not.toHaveAttribute("data-project-motion");
+  await page.goBack();
+  await expect(page.locator(".project-rail")).toBeInViewport();
+  await expect(page.locator("html")).not.toHaveAttribute("data-project-motion");
+  await expect(popup).not.toHaveClass(/project-mini-view-info--visible/);
+  await expectPopupsMatchInteraction(page);
+  await expect(page.locator(".project-rail-track")).toHaveCSS(
+    "transform",
+    "none",
+  );
 });
 
 test("rail pauses below the fold and resumes on entry", async ({

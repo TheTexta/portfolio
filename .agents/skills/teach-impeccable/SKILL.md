@@ -1,27 +1,12 @@
 ---
 name: teach-impeccable
-description: One-time setup that gathers design context for your project and saves it to your AI config file. Run once to establish persistent design guidelines.
+description: Gather missing design context for the portfolio and update PRODUCT.md when the owner changes the brief.
 user-invokable: true
 ---
 
-Gather design context for this project, then persist it for all future sessions.
-
-## Step 1: Explore the Codebase
-
-Before asking questions, thoroughly scan the project to discover what you can:
-
-- **README and docs**: Project purpose, target audience, any stated goals
-- **Package.json / config files**: Tech stack, dependencies, existing design libraries
-- **Existing components**: Current design patterns, spacing, typography in use
-- **Brand assets**: Logos, favicons, color values already defined
-- **Design tokens / CSS variables**: Existing color palettes, font stacks, spacing scales
-- **Any style guides or brand documentation**
-
-Note what you've learned and what remains unclear.
-
-## Step 2: Ask UX-Focused Questions
-
-STOP and call the AskUserQuestionTool to clarify. Focus only on what you couldn't infer from the codebase:
+Read the [site brief](../../../PRODUCT.md) and inspect the affected components,
+tokens and assets. Ask Dexter only about unresolved questions. Wait for his
+answers before editing the brief.
 
 ### Users & Purpose
 - Who uses this? What's their context when using it?
@@ -42,28 +27,7 @@ STOP and call the AskUserQuestionTool to clarify. Focus only on what you couldn'
 - Specific accessibility requirements? (WCAG level, known user needs)
 - Considerations for reduced motion, color blindness, or other accommodations?
 
-Skip questions where the answer is already clear from the codebase exploration.
+### Record decisions
 
-## Step 3: Write Design Context
-
-Synthesize your findings and the user's answers into a `## Design Context` section:
-
-```markdown
-## Design Context
-
-### Users
-[Who they are, their context, the job to be done]
-
-### Brand Personality
-[Voice, tone, 3-word personality, emotional goals]
-
-### Aesthetic Direction
-[Visual tone, references, anti-references, theme]
-
-### Design Principles
-[3-5 principles derived from the conversation that should guide all design decisions]
-```
-
-Write this section to CLAUDE.md in the project root. If the file exists, append or update the Design Context section.
-
-Confirm completion and summarize the key design principles that will now guide all future work.
+Update the relevant sections of `PRODUCT.md` with confirmed decisions.
+Preserve the schema marker and evidence sources. Summarise what changed.

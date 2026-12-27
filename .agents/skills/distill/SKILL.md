@@ -8,26 +8,11 @@ args:
     required: false
 ---
 
-Remove unnecessary complexity from designs, revealing the essential elements and creating clarity through ruthless simplification.
+## Before you start
 
-## MANDATORY PREPARATION
-
-### Context Gathering (Do This First)
-
-You cannot do a great job without having necessary context, such as target audience (critical), desired use-cases (critical), and understanding what's truly essential vs nice-to-have for this product.
-
-Attempt to gather these from the current thread or codebase.
-
-1. If you don't find *exact* information and have to infer from existing design and functionality, you MUST STOP and STOP and call the AskUserQuestionTool to clarify. whether you got it right.
-2. Otherwise, if you can't fully infer or your level of confidence is medium or lower, you MUST STOP and call the AskUserQuestionTool to clarify. clarifying questions first to complete your context.
-
-Do NOT proceed until you have answers. Simplifying the wrong things destroys usability.
-
-### Use frontend-design skill
-
-Use the frontend-design skill for design principles and anti-patterns. Do NOT proceed until it has executed and you know all DO's and DON'Ts.
-
----
+Use [frontend-design](../frontend-design/SKILL.md). Check the request and
+[site brief](../../../PRODUCT.md) for the audience, use cases and which tasks are essential.
+If any context or answer below is missing or inferred, ask and wait for confirmation.
 
 ## Assess Current State
 
@@ -46,8 +31,6 @@ Analyze what makes the design feel complex or cluttered:
    - What's actually necessary vs nice-to-have?
    - What can be removed, hidden, or combined?
    - What's the 20% that delivers 80% of value?
-
-If any of these are unclear from the codebase, STOP and call the AskUserQuestionTool to clarify.
 
 **CRITICAL**: Simplicity is not about removing features - it's about removing obstacles between users and their goals. Every element should justify its existence.
 

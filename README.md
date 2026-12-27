@@ -126,51 +126,13 @@ does not inspect services or repair anything. `verify` runs `check`, tests and
 font substitutes and blocked Node networking, not a deployable production build.
 Normal CI retains its stronger build, Auth and browser checks.
 
-`Checks` runs independently on each non-deletion branch push and on opened, reopened,
-updated or ready-for-review pull requests. For missed pushes, dispatch `Checks`
-from the default branch with the original full 40-character commit SHA. Dates,
-validation and browser jobs check out that exact recovery revision and remove
-Git credentials before running project code. Only `dates` fetches full history.
-GitHub lists the recovery run against the dispatch branch. Recovery
-jobs use a `Recovery ` prefix so they cannot satisfy regular push or PR checks.
-Skipped branch-deletion jobs use `Deletion ` for the same reason.
+For a missed push, follow the [CI recovery instructions](docs/development.md#tests).
+The comparison selector fixture exists only in the disposable
+browser copy. The public article uses the colour animation.
 
-`Browser inventory` lists the desktop and mobile Playwright suites and freezes
-their native shard assignments for this run and attempt. Reviewed per-test
-medians in `.github/playwright-durations.json` help choose the number of
-shards without filtering tests or splitting serial groups. Each shard uses
-one worker. The matrix lists the longest estimated groups first. A skipped
-serial retry cannot erase an earlier failure or establish a successful run.
-If a failure blocks every attempt of a later serial test, the report keeps
-both the failure and the blocked test. Passing shards require declared skips.
-`Browser (desktop)` and `Browser (mobile)` verify complete, disjoint
-coverage against that plan using only Playwright and its core dependency
-from a separately pinned main lockfile. Use **Re-run all jobs** to create a new attempt;
-results from different attempts cannot be combined. The comparison selector
-fixture exists only in the disposable browser-test copy; the public article
-uses the colour animation.
-
-Every shard runs on GitHub-hosted Actions. Each shard uploads its native reports
-and a compact per-test history of outcomes and durations. The aggregate jobs
-verify each shard against the immutable plan and compare merged Playwright
-outcomes with the shard reports. An earlier unexpected attempt cannot count as
-a clean pass, and a skipped retry cannot satisfy a flaky outcome. A terminal
-test failure fails the shard and its project aggregate.
-
-Run `npm run lint` for ESLint alone, or `npm run lint:fix` to apply its
-automatic fixes. Warnings fail the check. TypeScript files get type-aware
-promise checks, and JSX gets ARIA validation.
-
-Use `npm run test:unit -- browser-upload` for a focused Vitest run or omit
-the filter for the whole unit suite. `npm run test:coverage` prints V8
-coverage and writes JSON to `coverage/`. `npm test` also runs the Photo
-Graph algorithm checks. Vitest rejects committed `.only` tests, as does
-Playwright in CI.
-
-`check` validates tracked paths, ESLint, TypeScript and Prettier. Unit/algorithm
-tests use local fixtures, not production services. For a local production server,
-run `npm run build`, then `npm start`. Browser-test setup and isolated Auth checks
-are in the [development guide](docs/development.md#tests).
+Run `npm run test:unit -- browser-upload` to focus on one suite.
+See the [development guide](docs/development.md#tests) for local builds,
+browser setup and isolated Auth checks.
 
 With Playwright Chromium installed, run `npm run test:performance` to check
 [production performance budgets](docs/development.md#production-performance-budgets)

@@ -2749,6 +2749,8 @@ test("context loss restores 2D with an accessible explanation and a retry", asyn
     .getByRole("status")
     .filter({ hasText: /3D is unavailable on this device/ });
   await expect(fallback).toBeVisible();
+  await expect(fallback).toContainText("Showing 2D");
+  await expect(fallback).toContainText("you can try 3D again");
   expect(await browser!.evaluate((element) => element.isConnected)).toBe(true);
   await expect(
     page.getByLabel("Select a photograph", { exact: true }),
@@ -2993,9 +2995,14 @@ test("a failed lazy chunk retains 2D and reports how to retry", async ({
   await openSettings(page);
   const browser = await selectBrowserPhotograph(page);
   await expect(toggle(page)).toBeEnabled();
-  await expect(page.getByText(/3D could not load/)).toBeVisible({
+  const fallback = page
+    .getByRole("status")
+    .filter({ hasText: /3D could not load/ });
+  await expect(fallback).toBeVisible({
     timeout: 30_000,
   });
+  await expect(fallback).toContainText("Showing 2D");
+  await expect(fallback).toContainText("enable 3D to try again");
   await expect(toggle(page)).not.toBeChecked();
   await expect(mode(page, "2d").locator("canvas").first()).toBeVisible();
   expect(await browser!.evaluate((element) => element.isConnected)).toBe(true);

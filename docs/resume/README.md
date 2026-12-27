@@ -1,15 +1,9 @@
 # Editing the public CV
 
-`resume.json` holds shared facts and project bullets; `variants.json` selects four
-projects and the opening sentence for each application lane. `template.tex` is
-the Jake Gutierrez layout, imported from the owner's editable LaTeX source with
-its MIT notice preserved. It keeps the existing US Letter page, Computer Modern
-type, 11 pt document size, and visibly underlined project links.
-
-`build_resume.py` escapes JSON content into that single template and compiles it
-with pdfLaTeX twice in a temporary directory. It rejects multiple pages and
-overfull boxes before atomically replacing the requested output. Shorten or select
-content instead of shrinking the type. ReportLab and Carlito are no longer used.
+Edit [shared facts and bullets](resume.json) or the [opening sentence and
+project order for each application](variants.json). Keep the MIT notice in
+Jake Gutierrez's [template](template.tex). If the content overflows, shorten
+it and keep the 11 pt type.
 
 ## Build
 
@@ -31,15 +25,8 @@ python3 docs/resume/build_resume.py --variant interactive
 The script also works from another directory when invoked by its absolute path.
 Use `--output /path/to/review.pdf` to review a build without replacing a public file.
 
-| Variant              | Public output                            | Projects in order                                                      |
-| -------------------- | ---------------------------------------- | ---------------------------------------------------------------------- |
-| `software` (default) | `public/Dexter_Young_CV.pdf`             | Grailed Plus, Discord Shoot Manager, Photo Node-Gallery, Elliot Mairet |
-| `ml`                 | `public/Dexter_Young_CV_ml.pdf`          | Bot or Not, Grailed Plus, Photo Node-Gallery, Discord Shoot Manager    |
-| `interactive`        | `public/Dexter_Young_CV_interactive.pdf` | bur1alrites, Photo Node-Gallery, Grailed Plus, Discord Shoot Manager   |
-
-The portfolio keeps its existing `/Dexter_Young_CV.pdf` download URL. Regenerate all
-three outputs when shared facts, bullets, links or layout change. The six-project
-library remains available for tailoring; each application receives four entries.
+Preserve the [public download URLs](../application-evidence.md).
+Regenerate all three outputs when shared facts, bullets, links or layout change.
 
 ## Checks
 

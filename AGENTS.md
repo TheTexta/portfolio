@@ -10,28 +10,19 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # Dexter Young's portfolio
 
-Before exploring a domain, follow the [glossary map](GLOSSARY-MAP.md) and
-[decision records](docs/agents/domain.md). For GitHub issues, use the
+For domain work, start with [terms and decisions](docs/agents/domain.md).
+For GitHub issues, use the
 [tracker rules](docs/agents/issue-tracker.md) and [triage labels](docs/agents/triage-labels.md).
 
 ## Design and content
 
-Read [PRODUCT.md](PRODUCT.md) before changing the public site. Reuse the
-editorial components and semantic tokens. Keep the surrounding interface
-quiet when a project needs its own visual treatment. Preserve keyboard and
-touch access, responsive layouts, embeds, analytics, authentication and
-fallbacks when restyling.
+Read [PRODUCT.md](PRODUCT.md) before changing the public site. Reuse editorial
+components and semantic tokens. Preserve keyboard and touch access, responsive
+layouts, embeds, analytics, authentication and fallbacks.
 
-For a new visual direction, research public examples before proposing options.
-For the index and write-ups, study editorial portfolios and interactive case
-studies. For Photo Graph, check legibility, spatial navigation and how visitors
-return to a photograph. Keep private material and unreleased client details out
-of searches. Skip research for routine fixes and approved patterns unless asked.
-
-Link the examples you inspected. Explain which decisions they inform and where
-they conflict with this site. If browsing fails, identify the references you
-already had. Compare options in writing, recommend one and wait for Dexter's
-choice. Prototype only the chosen direction.
+For a new direction, follow the [research brief](PRODUCT.md#new-visual-directions).
+Keep private and unreleased material out of searches. Compare options in writing,
+recommend one and wait for Dexter's choice. Prototype only that direction.
 
 Use the [catalogue](app/components/projects/project-catalog.ts) for shared project
 details. Keep public URLs stable. If a route must move, redirect existing links.
@@ -46,11 +37,11 @@ media Worker as production. Only use SSH for required backend work. Check
 Tailscale and reachability first, then use `ssh dextery@gmkserver.tail077753.ts.net`
 with any required approval.
 
-Inspect the configuration before editing. Prefer reproducible scripts in the
-owning repository. Get explicit approval for the target and operation before
-production changes, pushes, deployments or destructive work. Preserve unrelated
-services, networks, buckets and volumes. Keep secrets and private configuration
-out of Git. Only expose public values through `NEXT_PUBLIC_*`.
+Inspect configuration first. Prefer scripts in the owning repository.
+Get explicit approval for the target and operation before production changes,
+pushes, deployments or destructive work. Protect unrelated services, networks,
+buckets and volumes. Keep secrets and private configuration out of Git.
+Only expose public values through `NEXT_PUBLIC_*`.
 
 Authorize each admin operation on the server. Keep service keys and privileged
 operations out of browser bundles. Preserve authentication, database policies,
@@ -60,13 +51,11 @@ and [shared media permissions](docs/shared-media.md) before changing roles or up
 ## Photo Graph
 
 Read [command safety](docs/photo-graph-admin.md#inspection-and-command-safety)
-before running data or infrastructure commands. Start with `npm run photo-graph:doctor`
-when remote inspection is necessary. It samples delivery and cannot verify a
-backup. Inspect failures before considering writes. Confirm the project, database,
-storage target and overwrite risk. Never use production changes to diagnose a
-failure. This includes applying the schema, renaming storage, changing cache
-metadata, copying data, running migrations or backfills and activating models.
-The separate **Check R2 Access** probe writes to private staging and requires approval.
+before data or infrastructure commands. Start remote inspection with
+`npm run photo-graph:doctor`. Its delivery sample cannot verify a backup.
+Never diagnose failures with production writes. Inspect failures and confirm
+the project, database, storage target and overwrite risk before any write.
+**Check R2 Access** writes to private staging and requires approval.
 
 Keep the [schema](supabase/photo-graph-schema.sql), generation scripts, runtime
 and admin compatible. Regenerate datasets with the project scripts. Version
@@ -80,11 +69,10 @@ Use the shared Worker for R2 transforms and Storage for legacy transforms.
 Keep staging private and reject decoded `_pending` segments at any depth.
 
 Read the [migration record](docs/photo-graph-r2-migration.md) before rollback.
-The retired Supabase originals and incomplete static snapshot cannot restore the
-catalogue. A Supabase rollback requires copying every required R2 original back
-and verifying its bytes. The standalone cache in `deploy/supabase-image-cache/`
-is for recovery only. Never restore it, change credentials or alter managed
-Supabase services to satisfy an old diagnostic.
+Neither retired Supabase originals nor the static snapshot can restore the
+catalogue. Copy every required R2 original back and verify its bytes for a
+Supabase rollback. Reserve `deploy/supabase-image-cache/` for recovery.
+Never restore it, change credentials or alter managed services for an old diagnostic.
 
 ## Verification and releases
 

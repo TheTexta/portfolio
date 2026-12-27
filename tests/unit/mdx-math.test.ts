@@ -1,11 +1,16 @@
-import { readFile, readdir } from "node:fs/promises";
+import { globSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { compile, evaluate } from "@mdx-js/mdx";
+import { imageSize } from "image-size";
+import type { Nodes, Root } from "mdast";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import * as runtime from "react/jsx-runtime";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import { describe, expect, it } from "vitest";
+import { projectCatalog } from "@/app/components/projects/project-catalog";
 import remarkWriteUpContents from "@/lib/mdx/remark-write-up-contents.mjs";
 import remarkWriteUpBody from "@/lib/mdx/remark-write-up-body.mjs";
 
@@ -13,6 +18,100 @@ const options = {
   remarkPlugins: [remarkMath, remarkWriteUpContents, remarkWriteUpBody],
   rehypePlugins: [rehypeKatex],
 };
+
+it("loads the renderer's KaTeX stylesheet in the article layout", async () => {
+  const layout = new URL(
+    "../../app/(portfolio)/write-ups/layout.tsx",
+    import.meta.url,
+  );
+  const stylesheet = "katex/dist/katex.min.css";
+  expect(await readFile(layout, "utf8")).toMatch(
+    /^import ["']katex\/dist\/katex\.min\.css["']/m,
+  );
+  const require = createRequire(import.meta.url);
+  const renderer = createRequire(require.resolve("rehype-katex"));
+  expect(renderer.resolve(stylesheet)).toBe(
+    createRequire(layout).resolve(stylesheet),
+  );
+});
+
+function assertArticleSource() {
+  return async (tree: Root, file: { path: string }) => {
+    let header: Nodes | undefined;
+    let titles = 0;
+
+    async function visit(node: Nodes, parent?: Nodes) {
+      if (node.type === "heading") {
+        if (node.depth === 1) {
+          titles++;
+          expect(
+            parent === header,
+            `${file.path}: place the title in the article header`,
+          ).toBe(true);
+          expect(node.children, file.path).toMatchObject([
+            { type: "mdxTextExpression", value: "props.project.title" },
+          ]);
+        } else {
+          expect(
+            [2, 3],
+            `${file.path}: use ## or ### for the contents`,
+          ).toContain(node.depth);
+        }
+      }
+      if (
+        node.type === "mdxJsxFlowElement" ||
+        node.type === "mdxJsxTextElement"
+      ) {
+        expect(
+          node.name ?? "",
+          `${file.path}: use Markdown headings for the contents`,
+        ).not.toMatch(/^h[1-6]$/);
+        if (
+          node.name === "header" &&
+          node.attributes.some(
+            (attr) =>
+              attr.type === "mdxJsxAttribute" &&
+              attr.name === "data-write-up-header",
+          )
+        ) {
+          expect(
+            header,
+            `${file.path}: duplicate article header`,
+          ).toBeUndefined();
+          expect(parent?.type, file.path).toBe("root");
+          header = node;
+        }
+        if (node.name === "Figure") {
+          const props = new Map<string, string>();
+          for (const attr of node.attributes) {
+            if (attr.type !== "mdxJsxAttribute")
+              throw new Error(
+                `${file.path}: use explicit Figure attributes instead of a spread`,
+              );
+            if (attr.value != null)
+              props.set(
+                attr.name,
+                typeof attr.value === "string" ? attr.value : attr.value.value,
+              );
+          }
+          const src = props.get("src");
+          expect(src, file.path).toMatch(/^\/(?!\/)(?!.*\.\.\/).+/);
+          const { width, height } = imageSize(await readFile(`public${src}`));
+          expect(
+            [Number(props.get("width")), Number(props.get("height"))],
+            src,
+          ).toEqual([width, height]);
+        }
+      }
+      if ("children" in node)
+        for (const child of node.children) await visit(child, node);
+    }
+
+    await visit(tree);
+    expect(header, `${file.path}: missing article header`).toBeDefined();
+    expect(titles, file.path).toBe(1);
+  };
+}
 
 type HtmlNode = {
   type: string;
@@ -86,39 +185,31 @@ $$
     expect(markup).not.toContain("katex");
   });
 
-  it("compiles all current write-ups without KaTeX errors or changing their module declarations", async () => {
-    const directory = new URL("../../app/write-ups/", import.meta.url);
-    const entries = await readdir(directory, { withFileTypes: true });
-    const articles = await Promise.all(
-      entries
-        .filter((entry) => entry.isDirectory())
-        .map(async (entry) => {
-          const url = new URL(`${entry.name}/write-up.mdx`, directory);
-          try {
-            return { url, source: await readFile(url, "utf8") };
-          } catch (error) {
-            if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
-            throw error;
-          }
-        }),
+  const articles = globSync("app/write-ups/*/write-up.mdx").map((path) =>
+    path.replaceAll("\\", "/"),
+  );
+
+  it("matches every article to one catalogue write-up URL", () => {
+    const expected = projectCatalog.flatMap(({ writeUpHref }) =>
+      writeUpHref ? [`app${writeUpHref}/write-up.mdx`] : [],
     );
-    const compiled = await Promise.all(
-      articles
-        .filter((article) => article !== null)
-        .map(async ({ url, source }) => {
-          const result = await compile(
-            { value: source, path: url.pathname },
-            {
-              ...options,
-              rehypePlugins: [rehypeKatex, assertValidParagraphNesting],
-            },
-          );
-          expect(result.messages, url.pathname).toEqual([]);
-          expect(String(result), url.pathname).toContain("writeUpContents");
-          expect(String(result), url.pathname).not.toContain("katex-error");
-          return url;
-        }),
-    );
-    expect(compiled.length).toBeGreaterThanOrEqual(7);
+    expect(articles.toSorted()).toEqual(expected.toSorted());
   });
+
+  it.each(articles)(
+    "checks headings, figures and maths in %s",
+    async (path) => {
+      const result = await compile(
+        { value: await readFile(path, "utf8"), path },
+        {
+          ...options,
+          remarkPlugins: [assertArticleSource, ...options.remarkPlugins],
+          rehypePlugins: [rehypeKatex, assertValidParagraphNesting],
+        },
+      );
+      expect(result.messages).toEqual([]);
+      expect(String(result)).toContain("writeUpContents");
+      expect(String(result)).not.toContain("katex-error");
+    },
+  );
 });
