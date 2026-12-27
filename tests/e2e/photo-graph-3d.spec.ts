@@ -2329,9 +2329,7 @@ for (const density of [1, 2]) {
           return {
             screenWidth: state.heroScreenWidth,
             hero: textures.find(({ id }) => id === "1"),
-            backgroundWidths: textures
-              .filter(({ id }) => id !== "1")
-              .map(({ width }) => width),
+            backgrounds: textures.filter(({ id }) => id !== "1"),
             count: state.textures.size,
             peakBytes: state.peakBytes,
           };
@@ -2343,6 +2341,10 @@ for (const density of [1, 2]) {
       // At z=-2500 the final tiers are 64/128px. Fitting the rounded SVG
       // height to whole texture rows can cost one row's worth of width.
       const minThumbnail = 64 * density - Math.ceil(aspectRatio);
+      const minHeight = Math.round((64 * density) / aspectRatio) - 1;
+      const backgroundIds = Array.from({ length: 102 }, (_, i) =>
+        String(i + 2),
+      ).sort();
       await page
         .getByRole("button", { name: "Close graph controls", exact: true })
         .click();
@@ -2353,24 +2355,29 @@ for (const density of [1, 2]) {
         expect(screenWidth).toBeLessThan(1440 * 1.05);
         // The foreground can finish before the last 112px → 128px upgrades.
         const requiredWidth = Math.floor(screenWidth * density) - 1;
-        await expect(async () => {
-          const { hero, backgroundWidths: widths } = await sample();
+        const expectCloseUp = async () => {
+          const { hero, backgrounds, count, peakBytes } = await sample();
+          expect(count).toBe(103);
           expect(hero?.width).toBeGreaterThanOrEqual(requiredWidth);
-          expect(widths).toHaveLength(102);
-          expect(Math.min(...widths)).toBeGreaterThanOrEqual(minThumbnail);
-        }).toPass({ timeout: 15_000 });
-        const closeUp = await sample();
-        expect(closeUp.hero!.width).toBeGreaterThanOrEqual(requiredWidth);
-        expect(closeUp.hero!.width).toBeGreaterThan(initialWidth);
-        expect(closeUp.count).toBe(103);
-        expect(closeUp.peakBytes).toBeLessThanOrEqual(
-          PHOTO_GRAPH_TEXTURE_BUDGET,
-        );
-        if (density === 2) expect(closeUp.hero!.width).toBeGreaterThan(1280);
+          expect(hero?.height).toBeGreaterThanOrEqual(
+            Math.floor((screenWidth * density) / aspectRatio) - 1,
+          );
+          expect(hero?.width).toBeGreaterThan(initialWidth);
+          if (density === 2) expect(hero?.width).toBeGreaterThan(1280);
+          expect(backgrounds.map(({ id }) => id).sort()).toEqual(backgroundIds);
+          expect(
+            backgrounds.filter(
+              ({ width, height }) => width < minThumbnail || height < minHeight,
+            ),
+          ).toEqual([]);
+          expect(peakBytes).toBeLessThanOrEqual(PHOTO_GRAPH_TEXTURE_BUDGET);
+        };
+        await expect(expectCloseUp).toPass({ timeout: 15_000 });
         await page.waitForTimeout(600);
         const count = requests.length;
         await page.waitForTimeout(1600);
         expect(requests).toHaveLength(count);
+        await expectCloseUp();
         if (pass === 0) {
           await page
             .getByRole("button", { name: "Reset", exact: true })
