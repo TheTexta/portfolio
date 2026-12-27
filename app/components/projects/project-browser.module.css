@@ -32,17 +32,9 @@
   container-type: inline-size;
 }
 
-.root :global(.project-focus-meta) {
-  padding-inline-end: 8.5rem;
-}
-
 @media (min-width: 768px) and (hover: hover) and (pointer: fine) {
   .root :global(.project-focus-step) {
     display: none;
-  }
-
-  .root :global(.project-focus-meta) {
-    padding-inline-end: 3rem;
   }
 }
 
@@ -67,13 +59,28 @@
 }
 
 @container (min-width: 48rem) {
+  .root :global(.project-focus-controls) {
+    position: absolute;
+    gap: 0.5rem;
+  }
+
   .root :global(.project-focus-detail-layout) {
     grid-template-columns: minmax(0, 1fr) auto;
-    align-items: end;
+    align-items: start;
+    padding-top: 1rem;
   }
 
   .root :global(.project-focus-actions) {
+    align-self: end;
     justify-content: end;
+    min-width: 14rem;
+    padding-top: 2.5rem;
+  }
+
+  .root :global(.project-focus-actions) > span {
+    width: 0;
+    min-width: 100%;
+    text-align: right;
   }
 }
 

@@ -161,7 +161,7 @@ test("navigation cancels superseded transitions and keeps the latest hash and fo
     ),
   ).toBeGreaterThanOrEqual(2);
   await page
-    .getByRole("button", { name: "Close project focus", exact: true })
+    .getByRole("button", { name: "All projects", exact: true })
     .press("Enter");
   await expect(page).toHaveURL("/?navigation=test");
   await expect(page.locator("#projects")).toBeFocused();
@@ -515,7 +515,7 @@ test("Grailed Plus header and footer return to a reset homepage", async ({
     await page.goto("/#project-grailed-plus");
     await page
       .getByRole("region", { name: "Grailed Plus focus view" })
-      .getByRole("link", { name: "Launch experience", exact: true })
+      .getByRole("link", { name: "View product", exact: true })
       .click();
     await expect(page).toHaveURL(/\/grailed-plus$/);
     await page

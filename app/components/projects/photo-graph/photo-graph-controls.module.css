@@ -1,6 +1,19 @@
 .shell {
   --graph-hover-background: var(--color-ink);
   --graph-hover-foreground: var(--color-canvas);
+  container: photo-graph / inline-size;
+}
+
+.viewport {
+  --graph-navigation-offset: 0rem;
+  --graph-controls-height: calc(
+    var(--photo-graph-height) - var(--graph-navigation-offset) -
+      env(safe-area-inset-bottom)
+  );
+}
+
+.settingsPanel {
+  margin-top: var(--graph-navigation-offset);
 }
 
 .headerButton {
@@ -29,45 +42,51 @@
 }
 
 .browserContent {
-  max-height: min(
-    60svh,
-    24rem,
-    calc(var(--photo-graph-height) - 7rem - env(safe-area-inset-bottom))
-  );
+  max-height: min(60svh, 24rem, calc(var(--graph-controls-height) - 7rem));
 }
 
 .browserDock[data-mode-message="true"] .browserContent {
-  max-height: min(
-    60svh,
-    24rem,
-    calc(var(--photo-graph-height) - 12rem - env(safe-area-inset-bottom))
-  );
+  max-height: min(60svh, 24rem, calc(var(--graph-controls-height) - 12rem));
 }
 
-.shell[data-settings-open="true"][data-controls-columns="true"] .browserDock {
-  left: 19rem;
-  max-width: calc(100% - 19.5rem);
+@container photo-graph (width >= 40rem) {
+  .shell[data-settings-open="true"] .browserDock {
+    left: 19rem;
+    max-width: calc(100% - 19.5rem);
+  }
 }
 
-.shell[data-settings-open="true"][data-controls-columns="false"]
-  .settingsPanel {
-  max-height: calc(
-    var(--photo-graph-height) - 5rem - env(safe-area-inset-bottom)
-  );
+@container photo-graph (width < 40rem) {
+  .viewport[data-standalone-navigation="true"] {
+    --graph-navigation-offset: 3.25rem;
+  }
+
+  .shell[data-settings-open="true"] .settingsPanel {
+    max-height: calc(var(--graph-controls-height) - 5rem);
+  }
+
+  .shell[data-settings-open="true"][data-browser-open="true"] .settingsPanel {
+    max-height: calc((var(--graph-controls-height) - 2rem) / 2);
+  }
+
+  .shell[data-settings-open="true"][data-browser-open="true"] .browserContent {
+    max-height: calc((var(--graph-controls-height) - 2rem) / 2 - 3rem);
+  }
 }
 
-.shell[data-settings-open="true"][data-browser-open="true"][data-controls-columns="false"]
-  .settingsPanel {
-  max-height: calc(
-    (var(--photo-graph-height) - 2rem - env(safe-area-inset-bottom)) / 2
-  );
-}
+@container photo-graph (width < 18rem) {
+  .viewport[data-standalone-navigation="true"] {
+    --graph-navigation-offset: 6.5rem;
+  }
 
-.shell[data-settings-open="true"][data-browser-open="true"][data-controls-columns="false"]
-  .browserContent {
-  max-height: calc(
-    (var(--photo-graph-height) - 2rem - env(safe-area-inset-bottom)) / 2 - 3rem
-  );
+  .viewport[data-standalone-navigation="true"] > nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .viewport[data-standalone-navigation="true"] > nav > button {
+    grid-column: 1 / -1;
+  }
 }
 
 .shell output {

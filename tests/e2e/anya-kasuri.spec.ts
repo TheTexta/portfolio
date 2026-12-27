@@ -95,7 +95,7 @@ test("About synopsis and native preview respect the article return path", async 
     path,
   );
   await expect(
-    focus.getByRole("link", { name: "Launch experience" }),
+    focus.getByRole("link", { name: "Visit", exact: true }),
   ).toHaveAttribute("href", `${origin}/`);
 });
 

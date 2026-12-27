@@ -23,7 +23,6 @@ type PhotoGraphControlsProps = {
   menuOpen: boolean;
   controls: GraphControls;
   reserveNavigationSpace?: boolean;
-  reserveResetSpace?: boolean;
   showTheme?: boolean;
   show3D?: boolean;
   threeDEnabled?: boolean;
@@ -40,7 +39,6 @@ export default function PhotoGraphControls({
   menuOpen,
   controls,
   reserveNavigationSpace = false,
-  reserveResetSpace = false,
   showTheme = false,
   show3D = false,
   threeDEnabled = false,
@@ -56,9 +54,8 @@ export default function PhotoGraphControls({
 
   return (
     <div
-      className={`${styles.settingsPanel} w-[min(18rem,calc(100%-1rem))] border select-none data-[reserve-navigation=true]:w-[min(18rem,calc(100%-4.25rem))] data-[reserve-reset=true]:w-[min(18rem,calc(100%-9.25rem))] ${photoGraphControlsPositionClass} ${photoGraphPanelClass}`}
+      className={`${styles.settingsPanel} w-[min(18rem,calc(100%-1rem))] border select-none data-[reserve-navigation=true]:w-[min(18rem,calc(100%-4.25rem))] ${photoGraphControlsPositionClass} ${photoGraphPanelClass}`}
       data-reserve-navigation={reserveNavigationSpace || undefined}
-      data-reserve-reset={reserveResetSpace || undefined}
     >
       <div
         className={`flex w-full shrink-0 items-stretch justify-between ${photoGraphControlRowClass} ${menuOpen ? "border-b border-ink" : ""}`}
