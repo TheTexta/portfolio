@@ -2325,9 +2325,11 @@ for (const density of [1, 2]) {
               };
             }
           ).crowdedGraphTextures;
+          const textures = [...state.textures.values()];
           return {
             screenWidth: state.heroScreenWidth,
-            hero: [...state.textures.values()].find(({ id }) => id === "1"),
+            hero: textures.find(({ id }) => id === "1"),
+            backgrounds: textures.filter(({ id }) => id !== "1"),
             count: state.textures.size,
             peakBytes: state.peakBytes,
           };
@@ -2336,41 +2338,46 @@ for (const density of [1, 2]) {
         .poll(async () => (await sample()).count, { timeout: 20_000 })
         .toBe(103);
       const initialWidth = (await sample()).hero!.width;
+      // At z=-2500 the final tiers are 64/128px. Fitting the rounded SVG
+      // height to whole texture rows can cost one row's worth of width.
+      const minThumbnail = 64 * density - Math.ceil(aspectRatio);
+      const minHeight = Math.round((64 * density) / aspectRatio) - 1;
+      const backgroundIds = Array.from({ length: 102 }, (_, i) =>
+        String(i + 2),
+      ).sort();
       await page
         .getByRole("button", { name: "Close graph controls", exact: true })
         .click();
       for (let pass = 0; pass < 2; pass += 1) {
-        for (let step = 0; step < 80; step += 1) {
-          const before = (await sample()).screenWidth;
-          if (before >= 1440 * 0.8) break;
-          await canvas.dispatchEvent("wheel", {
-            deltaY: before < 1440 * 0.4 ? -100 : -10,
-            deltaMode: 0,
-            ctrlKey: false,
-          });
-          await expect
-            .poll(async () => (await sample()).screenWidth)
-            .toBeGreaterThan(before);
-        }
+        await zoomCrowdedGraph(canvas);
         const screenWidth = (await sample()).screenWidth;
         expect(screenWidth).toBeGreaterThanOrEqual(1440 * 0.8);
         expect(screenWidth).toBeLessThan(1440 * 1.05);
-        await expect
-          .poll(async () => (await sample()).hero?.width ?? 0, {
-            timeout: 15_000,
-          })
-          .toBeGreaterThanOrEqual(Math.floor(screenWidth * density) - 1);
-        const closeUp = await sample();
-        expect(closeUp.hero!.width).toBeGreaterThan(initialWidth);
-        expect(closeUp.count).toBe(103);
-        expect(closeUp.peakBytes).toBeLessThanOrEqual(
-          PHOTO_GRAPH_TEXTURE_BUDGET,
-        );
-        if (density === 2) expect(closeUp.hero!.width).toBeGreaterThan(1280);
+        // The foreground can finish before the last 112px → 128px upgrades.
+        const requiredWidth = Math.floor(screenWidth * density) - 1;
+        const expectCloseUp = async () => {
+          const { hero, backgrounds, count, peakBytes } = await sample();
+          expect(count).toBe(103);
+          expect(hero?.width).toBeGreaterThanOrEqual(requiredWidth);
+          expect(hero?.height).toBeGreaterThanOrEqual(
+            Math.floor((screenWidth * density) / aspectRatio) - 1,
+          );
+          expect(hero?.width).toBeGreaterThan(initialWidth);
+          if (density === 2) expect(hero?.width).toBeGreaterThan(1280);
+          expect(backgrounds.map(({ id }) => id).sort()).toEqual(backgroundIds);
+          expect(
+            backgrounds.filter(
+              ({ width, height }) => width < minThumbnail || height < minHeight,
+            ),
+          ).toEqual([]);
+          expect(peakBytes).toBeLessThanOrEqual(PHOTO_GRAPH_TEXTURE_BUDGET);
+        };
+        await expect(expectCloseUp).toPass({ timeout: 15_000 });
         await page.waitForTimeout(600);
         const count = requests.length;
         await page.waitForTimeout(1600);
         expect(requests).toHaveLength(count);
+        await expectCloseUp();
         if (pass === 0) {
           await page
             .getByRole("button", { name: "Reset", exact: true })
@@ -3279,3 +3286,36 @@ test("settled 3D scene repaints its background and connecting line after setting
   expect(requests).toHaveLength(initialRequests);
   expect(errors.get(page)).toEqual([]);
 });
+
+// Drive each wheel step from the rendered WebGL projection, without
+// a round trip to the test runner for every intermediate frame.
+async function zoomCrowdedGraph(canvas: Locator) {
+  const widths = await canvas.evaluate(async (element) => {
+    const state = Reflect.get(window, "crowdedGraphTextures") as {
+      heroScreenWidth: number;
+    };
+    const measured = [state.heroScreenWidth];
+    for (let step = 0; step < 80; step += 1) {
+      const before = state.heroScreenWidth;
+      if (before >= 1440 * 0.8) break;
+      element.dispatchEvent(
+        new WheelEvent("wheel", {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          deltaY: before < 1440 * 0.4 ? -100 : -10,
+        }),
+      );
+      const deadline = performance.now() + 5000;
+      while (state.heroScreenWidth <= before) {
+        if (performance.now() >= deadline)
+          throw Error(`No zoom after wheel step ${step + 1}`);
+        await new Promise<number>((resolve) => requestAnimationFrame(resolve));
+      }
+      measured.push(state.heroScreenWidth);
+    }
+    return measured;
+  });
+  for (let i = 1; i < widths.length; i++)
+    expect(widths[i]).toBeGreaterThan(widths[i - 1]);
+}
