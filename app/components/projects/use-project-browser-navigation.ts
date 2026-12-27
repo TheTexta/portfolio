@@ -68,7 +68,6 @@ function scrollWithPreview(gallery: HTMLElement, transition: ViewTransition) {
   }
   if (from === to) return;
 
-  // Keep the outgoing list aligned with the page while it folds up.
   root.style.setProperty("--project-scroll-shift", `${from - to}px`);
   const travel = getComputedStyle(root).getPropertyValue("--project-travel");
   let cancelled = false;
@@ -136,7 +135,6 @@ function readProjectHash(): ProjectId | null {
   return VALID_PROJECT_IDS.has(id) ? id : null;
 }
 
-/** Owns focus-view history, transition lifetime and return-to-gallery navigation. */
 export function useProjectBrowserNavigation({
   embedded,
   onFocusChange,
@@ -206,8 +204,6 @@ export function useProjectBrowserNavigation({
         if (gallery && before) {
           const after = gallery.getBoundingClientRect();
           const style = document.documentElement.style;
-          // Opening scrolls the live page. Closing already restored scroll
-          // during the commit, so include that distance in the return path.
           const shift =
             motion === "close"
               ? before.bottom - after.bottom
@@ -220,7 +216,6 @@ export function useProjectBrowserNavigation({
             );
         }
         if (heading && previousWidth) {
-          // Resize the gap between the rules, without stretching the type.
           const width = heading.getBoundingClientRect().width;
           heading.animate(
             [
@@ -245,7 +240,6 @@ export function useProjectBrowserNavigation({
           );
       });
       activeViewTransitionRef.current = transition;
-      // Superseded transitions reject ready/updateCallbackDone; cancellation is expected.
       void transition.ready.catch(() => undefined);
       void transition.updateCallbackDone.catch(() => undefined);
       void transition.finished
@@ -297,7 +291,6 @@ export function useProjectBrowserNavigation({
     };
   }, [cancelTransition, embedded, updateWithTransition]);
 
-  // Move focus on every selection, but scroll only when entering the preview.
   useLayoutEffect(() => {
     if (focusedProjectId) {
       const gallery = galleryRef.current;
@@ -428,9 +421,8 @@ export function useProjectBrowserNavigation({
 
   const openFocus = useCallback(
     (projectId: ProjectId, cardKey: string) => {
+      if (!embedded && readProjectHash() === projectId) return;
       railScrollYRef.current = window.scrollY;
-      // Native scroll (touch, reduced motion or keyboard focus) is separate
-      // from the looping rail transform and resets when the rail detaches.
       railScrollLeftRef.current =
         galleryRef.current?.querySelector(".project-rail")?.scrollLeft ?? 0;
       originRef.current = {
@@ -440,7 +432,7 @@ export function useProjectBrowserNavigation({
       };
       setProjectHash(projectId);
     },
-    [setProjectHash],
+    [embedded, setProjectHash],
   );
 
   const closeFocus = useCallback(

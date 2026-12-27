@@ -89,7 +89,6 @@ export function createColorTransformRenderer(
   let rotation = 0;
   let fromRotation = 0;
   let resetCycleStart = 0;
-  // One orbit per 96 seconds. The loop return advances rather than rewinds it.
   const rotationRate = (2 * Math.PI) / 96000;
   return (frame: AnimationFrame) => {
     const cycleStart = frame.cycle * (COLOR_TRANSFORM_DURATION + 450);
@@ -227,7 +226,6 @@ export function imageAveragingLevels(
   return levels;
 }
 
-/** Coordinates only: manim-web owns projection, camera, arrows and glyphs. */
 export function colorTransformCoordinates(
   model: ColorTransformExample,
   pose: ColorTransformPose,

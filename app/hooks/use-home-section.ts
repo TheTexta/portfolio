@@ -37,22 +37,29 @@ export function useHomeSection(homePath: string | null): HomeSectionId {
       frame ??= window.requestAnimationFrame(measure);
     };
 
-    // Focus views, fonts and responsive layouts can resize sections without scrolling.
+    const desktop = window.matchMedia("(min-width: 48rem)");
     const resizeObserver = new ResizeObserver(scheduleMeasure);
-    for (const { element } of sections)
-      resizeObserver.observe(element, { box: "border-box" });
-    if (header) resizeObserver.observe(header, { box: "border-box" });
-    window.addEventListener("scroll", scheduleMeasure, { passive: true });
-    window.addEventListener("resize", scheduleMeasure);
-    // The header survives article navigation; replace the previous home
-    // section before painting a restored scroll position.
-    measure();
-
-    return () => {
+    const stop = () => {
       if (frame !== null) window.cancelAnimationFrame(frame);
+      frame = null;
       resizeObserver.disconnect();
       window.removeEventListener("scroll", scheduleMeasure);
       window.removeEventListener("resize", scheduleMeasure);
+    };
+    const sync = () => {
+      if (!desktop.matches) return stop();
+      for (const { element } of sections)
+        resizeObserver.observe(element, { box: "border-box" });
+      if (header) resizeObserver.observe(header, { box: "border-box" });
+      window.addEventListener("scroll", scheduleMeasure, { passive: true });
+      window.addEventListener("resize", scheduleMeasure);
+      measure();
+    };
+    sync();
+    desktop.addEventListener("change", sync);
+    return () => {
+      desktop.removeEventListener("change", sync);
+      stop();
     };
   }, [homePath]);
 

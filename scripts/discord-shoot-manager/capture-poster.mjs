@@ -7,8 +7,6 @@ import sharp from "sharp";
 const root = fileURLToPath(new URL("../../", import.meta.url));
 await mkdir(join(root, ".tmp"), { recursive: true });
 const output = await mkdtemp(join(root, ".tmp", "shoot-poster-"));
-// Playwright owns an isolated app fixture, with synthetic Auth and no real .env
-// files. Only its dedicated poster test runs; no Discord service is contacted.
 const result = spawnSync(
   process.execPath,
   [

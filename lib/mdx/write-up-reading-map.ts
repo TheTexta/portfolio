@@ -11,8 +11,6 @@ export function overlapsReadingWindow(
   );
 }
 
-// The title is a separate fixed row. Only a substantial gap inside the content
-// becomes a flexible introduction spacer, matching the upstream layout model.
 export function getSectionScales(
   headings: number[],
   contentStart: number,
@@ -31,8 +29,6 @@ export function getSectionScales(
   };
 }
 
-// Match the visible document range to the actual marker positions, including
-// the space labels need when short sections cannot shrink any further.
 export function getReadingWindow(
   points: ReadingMapPoint[],
   viewportTop: number,

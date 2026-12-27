@@ -57,7 +57,6 @@ function sampledAt(value: unknown): string {
 }
 
 export function parseFleetReport(text: string): FleetReport {
-  // Bound both UTF-16 input and encoded bytes before JSON parsing.
   if (
     text.length > MAX_FLEET_REPORT_BYTES ||
     new TextEncoder().encode(text).byteLength > MAX_FLEET_REPORT_BYTES
@@ -155,7 +154,6 @@ export function fleetCheckPassed(check: Check) {
     check.id === "api.gateway.unauthenticated"
   )
     return check.ok && check.status === 401;
-  // A contradictory HTTP error never becomes healthy solely because ok is true.
   return (
     check.ok &&
     (check.status === null || (check.status >= 200 && check.status < 400))

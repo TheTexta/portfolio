@@ -3,6 +3,8 @@
 out/
 build/
 .tmp/
+/.github/modernize/.runtime/agent-hooks/guardModernizeDelegation.mjs
+/.impeccable/critique/*.md
 test-results/
 playwright-report/
 public/projects/photo-graph/

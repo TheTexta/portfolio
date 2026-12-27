@@ -7,9 +7,6 @@ import {
 } from "../../lib/photo-graph/benchmark-metrics";
 import judgments from "./color-benchmark-judgments-v1.json";
 
-// Offline reporting correction only: preserve the historical run, timings,
-// distances and rankings. This command never loads environment files or data
-// from production, and does not pretend to rerun the historical experiment.
 const outputPath = path.join(
   process.cwd(),
   "public/projects/photo-graph/color-model-benchmark-v1.json",

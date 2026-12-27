@@ -73,12 +73,10 @@ export default function GrainDemo() {
       const revealScale = revealPulse(pulseAge, pulseFrom, motion.matches);
       const hardness = pulseHardness(pulseAge, hardnessFrom, motion.matches);
       const delta = lastFrame ? Math.min((now - lastFrame) / 1000, 0.05) : 0;
-      // Keep the short wobble at display refresh; cap the longer loops to ~30fps.
       const fastPulse =
         pulsing &&
         !motion.matches &&
         pulseAge < PULSE_EXPAND_SECONDS + PULSE_WOBBLE_SECONDS;
-      // Do not let the slower return loop hold the final wobble frame too long.
       const leftFastPulse =
         pulseAge >= PULSE_EXPAND_SECONDS + PULSE_WOBBLE_SECONDS &&
         pulseAge - delta < PULSE_EXPAND_SECONDS + PULSE_WOBBLE_SECONDS;
@@ -142,7 +140,9 @@ export default function GrainDemo() {
     const invalidate = () => {
       if (!frame && active()) frame = requestAnimationFrame(draw);
     };
+    let playAttempt = 0;
     const stop = () => {
+      playAttempt++;
       cancelAnimationFrame(frame);
       frame = 0;
       lastFrame = 0;
@@ -161,19 +161,15 @@ export default function GrainDemo() {
     const syncPlayback = () => {
       if (!renderer) return;
       if (!active() || !wantsPlay) stop();
-      else
-        void clip.play().then(
-          () => {
-            // A late play promise cannot restart an offscreen/paused clip.
-            if (!active() || !wantsPlay) clip.pause();
-          },
-          () => {
-            if (!active() || !wantsPlay) return;
-            wantsPlay = false;
-            setPlaying(false);
-            invalidate();
-          },
-        );
+      else {
+        const attempt = ++playAttempt;
+        void clip.play().catch(() => {
+          if (attempt !== playAttempt || !active() || !wantsPlay) return;
+          wantsPlay = false;
+          setPlaying(false);
+          invalidate();
+        });
+      }
       invalidate();
     };
     controls.current = {
@@ -208,8 +204,8 @@ export default function GrainDemo() {
       }
     };
     const near = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
           void prepare();
           near.disconnect();
         }
@@ -217,8 +213,8 @@ export default function GrainDemo() {
       { rootMargin: "240px" },
     );
     const visibility = new IntersectionObserver(
-      ([entry]) => {
-        visible = entry.isIntersecting;
+      (entries) => {
+        visible = entries.at(-1)?.isIntersecting ?? false;
         syncPlayback();
       },
       { threshold: 0 },
@@ -266,8 +262,6 @@ export default function GrainDemo() {
       );
       pulseStarted = now;
       if (!event.detail) {
-        // Native Enter/Space activation expands at the centre without starting
-        // an idle path beneath a keyboard user's comparison.
         target = { x: 0.5, y: 0.5 };
         pointerActive = false;
         pointerUntil = now + PULSE_DURATION_SECONDS * 1000;

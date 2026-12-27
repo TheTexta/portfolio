@@ -113,7 +113,6 @@ const authServer = createServer(async (request, response) => {
     response.writeHead(204);
     return response.end();
   }
-  // Never provide Storage or database writes in this fixture.
   respond(404, { message: "Unsupported test endpoint" });
 });
 
@@ -170,9 +169,7 @@ async function startNext(authPort: number, allowedIds: string) {
         signal: AbortSignal.timeout(2000),
       });
       if (response.ok) return base;
-    } catch {
-      // The development server is still starting or compiling.
-    }
+    } catch {}
     await delay(500);
   }
   throw new Error(`Next.js did not become ready:\n${nextOutput}`);
@@ -227,7 +224,6 @@ async function validate() {
     const html = await page.text();
     assert.match(html, /admin-email/);
     assert.match(html, /noindex/);
-    // Next dev overrides Proxy's private/no-store header with no-cache.
     assert.match(page.headers.get("cache-control") ?? "", /no-cache|no-store/);
     assert.ok(!html.includes("Manage Photos"));
     for (const body of [
@@ -324,7 +320,6 @@ async function validate() {
       forgedUserCookie,
       operatorCookie,
     ]) {
-      // Cleanup validates the request origin and media type before auth.
       const cleanup = await cleanupPost({ ...json, origin: base, cookie });
       assert.equal(cleanup.status, 401, "Cleanup POST requires a graph admin");
       assert.deepEqual(await cleanup.json(), { error: "Unauthorized" });

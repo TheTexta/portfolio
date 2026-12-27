@@ -44,6 +44,10 @@ import type {
 } from "@/lib/photo-graph/admin-types";
 import { extractPhotoGraphColorFeatureV1 } from "@/lib/photo-graph/color-features";
 import {
+  compareNodeIds,
+  countGraphEdges,
+} from "@/lib/photo-graph/edge-generation";
+import {
   DEFAULT_PHOTO_GRAPH_RUNTIME_CONTROLS,
   PHOTO_GRAPH_RUNTIME_CONTROL_LIMITS,
 } from "@/lib/photo-graph/graph-controls";
@@ -85,8 +89,10 @@ type VerboseLogEntry = {
 
 type FetchGraphNodesOptions = {
   silent?: boolean;
-  syncGraphControls?: boolean;
-  syncPreviewParams?: boolean;
+  previousDefaults?: {
+    config: PhotoGraphEdgeGenerationConfig;
+    controls: PhotoGraphRuntimeControls;
+  };
 };
 
 const PREVIEW_UPDATE_DEBOUNCE_MS = 250;
@@ -103,17 +109,6 @@ function formatLogTimestamp(timestamp: number) {
 
 function formatModelDistance(value: number) {
   return value >= 2 ? value.toFixed(1) : value.toFixed(3);
-}
-
-function compareNodeIds(leftId: string, rightId: string) {
-  const leftNumber = Number(leftId);
-  const rightNumber = Number(rightId);
-
-  if (Number.isFinite(leftNumber) && Number.isFinite(rightNumber)) {
-    return leftNumber - rightNumber;
-  }
-
-  return leftId.localeCompare(rightId);
 }
 
 function areEdgeConfigsEqual(
@@ -145,28 +140,6 @@ function areGraphControlsEqual(
 
 function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
-}
-
-function countAdminGraphEdges(nodes: AdminPhotoGraphNode[]) {
-  let count = 0;
-
-  for (const node of nodes) {
-    for (const [targetId, correlation] of Object.entries(
-      node.correlations ?? {},
-    )) {
-      if (
-        !Number.isFinite(correlation) ||
-        correlation <= 0 ||
-        compareNodeIds(node.id, targetId) >= 0
-      ) {
-        continue;
-      }
-
-      count += 1;
-    }
-  }
-
-  return count;
 }
 
 async function parseJsonOrThrow<T>(response: Response): Promise<T> {
@@ -325,8 +298,6 @@ export default function PhotoGraphAdminClient({
   const previewRoot = useRef<HTMLDivElement>(null);
   const [previewDark, setPreviewDark] = useState<boolean>();
   useEffect(() => {
-    // Canvas drawing needs an explicit colour scheme; the public site theme
-    // and editor preference are independent, including in system mode.
     const root = previewRoot.current?.closest<HTMLElement>(".cms");
     if (!root) return;
     const system = window.matchMedia("(prefers-color-scheme: dark)");
@@ -392,7 +363,7 @@ export default function PhotoGraphAdminClient({
     useState<PhotoGraphEdgeGenerationConfig>(
       DEFAULT_SPARSE_EDGE_GENERATION_CONFIG,
     );
-  const [debouncedPreviewConfig, setDebouncedPreviewConfig] =
+  const [appliedConfig, setAppliedConfig] =
     useState<PhotoGraphEdgeGenerationConfig>(
       DEFAULT_SPARSE_EDGE_GENERATION_CONFIG,
     );
@@ -447,7 +418,7 @@ export default function PhotoGraphAdminClient({
   }, [graphNodes, manageQuery, photoFilter]);
 
   const persistedEdgeCount = useMemo(
-    () => countAdminGraphEdges(graphNodes),
+    () => countGraphEdges(graphNodes),
     [graphNodes],
   );
 
@@ -460,14 +431,14 @@ export default function PhotoGraphAdminClient({
     [previewGraphControls, savedGraphControls],
   );
 
-  const previewIsUpdating = useMemo(
-    () => !areEdgeConfigsEqual(previewConfig, debouncedPreviewConfig),
-    [debouncedPreviewConfig, previewConfig],
-  );
+  const previewIsUpdating = !areEdgeConfigsEqual(previewConfig, appliedConfig);
+  if (previewMatchesSavedDefaults && previewIsUpdating) {
+    setAppliedConfig(previewConfig);
+  }
 
   const previewGraphUrl = useMemo(
-    () => buildPreviewGraphUrl(debouncedPreviewConfig, previewRevision),
-    [debouncedPreviewConfig, previewRevision],
+    () => buildPreviewGraphUrl(appliedConfig, previewRevision),
+    [appliedConfig, previewRevision],
   );
   const persistenceUnavailable = !writesEnabled;
   const previewStatusLabel = useMemo(() => {
@@ -524,34 +495,40 @@ export default function PhotoGraphAdminClient({
   }, []);
 
   useEffect(() => {
+    if (!previewIsUpdating) return;
     const timeout = window.setTimeout(() => {
-      setDebouncedPreviewConfig(previewConfig);
+      setAppliedConfig(previewConfig);
     }, PREVIEW_UPDATE_DEBOUNCE_MS);
 
     return () => {
       window.clearTimeout(timeout);
     };
-  }, [previewConfig]);
+  }, [previewConfig, previewIsUpdating]);
 
+  const graphRequest = useRef<AbortController | null>(null);
   const fetchGraphNodes = useCallback(
     async ({
       silent = false,
-      syncGraphControls = false,
-      syncPreviewParams = false,
+      previousDefaults,
     }: FetchGraphNodesOptions = {}) => {
       if (!silent) {
         setStatusWithLog("Loading graph nodes for admin panel...");
       }
 
+      graphRequest.current?.abort();
+      const request = new AbortController();
+      graphRequest.current = request;
       setLoadingGraphNodes(true);
 
       try {
         const response = await fetch("/api/admin/photo-graph/graph", {
           method: "GET",
           cache: "no-store",
+          signal: request.signal,
         });
 
         const body = await parseJsonOrThrow<AdminPhotoGraphResponse>(response);
+        if (request.signal.aborted) return;
 
         if (!response.ok || !Array.isArray(body.nodes)) {
           throw new Error(body.error ?? "Failed to load graph metadata.");
@@ -564,17 +541,22 @@ export default function PhotoGraphAdminClient({
         setSavedEdgeGeneration(body.defaultEdgeGeneration);
         setSavedGraphControls(body.defaultGraphControls);
 
-        if (syncPreviewParams) {
-          setPreviewConfig(body.defaultEdgeGeneration);
-          setDebouncedPreviewConfig(body.defaultEdgeGeneration);
-        }
-        if (syncGraphControls) {
-          setPreviewGraphControls(body.defaultGraphControls);
+        if (previousDefaults) {
+          setPreviewConfig((current) =>
+            areEdgeConfigsEqual(current, previousDefaults.config)
+              ? body.defaultEdgeGeneration
+              : current,
+          );
+          setPreviewGraphControls((current) =>
+            areGraphControlsEqual(current, previousDefaults.controls)
+              ? body.defaultGraphControls
+              : current,
+          );
         }
 
         setPreviewRevision((current) => current + 1);
         appendVerboseLog(
-          `Admin panel refreshed (${body.nodes.length} node(s), ${countAdminGraphEdges(body.nodes)} persisted edge(s), source: ${body.source}).`,
+          `Admin panel refreshed (${body.nodes.length} node(s), ${countGraphEdges(body.nodes)} persisted edge(s), source: ${body.source}).`,
           "success",
         );
         if (!body.writesEnabled) {
@@ -584,6 +566,7 @@ export default function PhotoGraphAdminClient({
           );
         }
       } catch (error) {
+        if (request.signal.aborted) return;
         const message =
           error instanceof Error
             ? error.message
@@ -592,8 +575,11 @@ export default function PhotoGraphAdminClient({
         setWritesEnabled(false);
         appendVerboseLog(`Admin panel refresh failed: ${message}`, "error");
       } finally {
-        if (!silent) setStatusMessage(null);
-        setLoadingGraphNodes(false);
+        if (!request.signal.aborted) {
+          graphRequest.current = null;
+          if (!silent) setStatusMessage(null);
+          setLoadingGraphNodes(false);
+        }
       }
     },
     [appendVerboseLog, setStatusWithLog],
@@ -602,10 +588,21 @@ export default function PhotoGraphAdminClient({
   useEffect(() => {
     void fetchGraphNodes({
       silent: true,
-      syncGraphControls: true,
-      syncPreviewParams: true,
+      previousDefaults: {
+        config: DEFAULT_SPARSE_EDGE_GENERATION_CONFIG,
+        controls: DEFAULT_PHOTO_GRAPH_RUNTIME_CONTROLS,
+      },
     });
+    return () => graphRequest.current?.abort();
   }, [fetchGraphNodes]);
+
+  const refreshGraph = () =>
+    fetchGraphNodes({
+      previousDefaults: {
+        config: savedEdgeGeneration,
+        controls: savedGraphControls,
+      },
+    });
 
   const addFiles = useCallback(
     (incomingFiles: FileList | File[]) => {
@@ -720,7 +717,6 @@ export default function PhotoGraphAdminClient({
 
   const handleResetPreview = useCallback(() => {
     setPreviewConfig(savedEdgeGeneration);
-    setDebouncedPreviewConfig(savedEdgeGeneration);
     setStatusWithLog("Preview reset to the saved model defaults.", "info");
   }, [savedEdgeGeneration, setStatusWithLog]);
 
@@ -761,10 +757,7 @@ export default function PhotoGraphAdminClient({
       setPreviewConfig((current) =>
         current === previewConfig ? body.config : current,
       );
-      await fetchGraphNodes({
-        silent: true,
-        syncPreviewParams: false,
-      });
+      await fetchGraphNodes({ silent: true });
 
       setStatusWithLog(
         `Saved ${body.config.model} defaults (${body.edgeCount} persisted edges, ${body.config.neighborsPerNode} neighbors, max distance ${formatModelDistance(body.config.maxDistance)}).`,
@@ -941,6 +934,7 @@ export default function PhotoGraphAdminClient({
 
   const handleUpload = async () => {
     if (
+      loadingGraphNodes ||
       (!files.length && !pendingUpload) ||
       isProcessing ||
       persistenceUnavailable ||
@@ -1022,6 +1016,7 @@ export default function PhotoGraphAdminClient({
 
   const uploadDisabled =
     (!files.length && !pendingUpload) ||
+    loadingGraphNodes ||
     !recoveryReady ||
     isProcessing ||
     isSavingGraphDefaults ||
@@ -1037,7 +1032,6 @@ export default function PhotoGraphAdminClient({
     isCheckingR2 ||
     deletingNodeId !== null;
   const adminBusy = graphBusy || isManagingMedia;
-  // The Photos panel announces its own result while it is visible.
   const announcedInPhotos =
     activeSection === "photos" && statusMessage === r2DiagnosticMessage;
 
@@ -1162,7 +1156,7 @@ export default function PhotoGraphAdminClient({
               type="button"
               className="cms-link"
               disabled={adminBusy}
-              onClick={() => void runGraphAction(fetchGraphNodes)}
+              onClick={() => void runGraphAction(refreshGraph)}
             >
               {loadingGraphNodes ? "Refreshing..." : "Refresh graph"}
             </button>
@@ -1724,7 +1718,7 @@ export default function PhotoGraphAdminClient({
             </p>
             <div className="pg-actions">
               <Action
-                onClick={() => void runGraphAction(fetchGraphNodes)}
+                onClick={() => void runGraphAction(refreshGraph)}
                 disabled={adminBusy}
                 loading={loadingGraphNodes}
                 loadingLabel="Refreshing..."

@@ -1,7 +1,3 @@
-/** Deliberate local freeze: node --import tsx scripts/photo-graph/freeze-worked-example.ts
- * Reads only public originals; no environment loading, database or remote writes.
- * Reuses originals in ignored .tmp/photo-graph-worked-example/ on subsequent runs.
- */
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -213,7 +209,6 @@ async function run() {
   try {
     const page = await browser.newPage();
     // Intercepted same-origin bytes avoid image re-fetching and tainted canvases.
-    // No browser requests reach any remote host.
     let imageBytes: Buffer = Buffer.alloc(0);
     let imageContentType = "image/png";
     await page.route("**/*", async (route) => {

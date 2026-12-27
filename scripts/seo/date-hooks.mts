@@ -26,7 +26,6 @@ function stage(merge: boolean) {
     for (const note of row.notes) console.log(`${row.page}: ${note}`);
   if (git("show", `${tree}:${manifest}`) === json) return;
 
-  // Never sweep unstaged changes into a commit or overwrite a local edit.
   assert.equal(
     git("diff", "--name-only", "--", manifest),
     "",

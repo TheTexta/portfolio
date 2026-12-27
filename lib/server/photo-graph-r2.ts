@@ -413,7 +413,6 @@ export async function diagnosePhotoGraphR2Access(client?: S3Client) {
   let wrote = false;
 
   try {
-    // Existing, verified published canary. The private staging object is synthetic.
     const published = await s3.send(
       new HeadObjectCommand({
         Bucket: PHOTO_GRAPH_R2_PUBLISHED_BUCKET,
@@ -463,9 +462,7 @@ export async function diagnosePhotoGraphR2Access(client?: S3Client) {
       try {
         await removePhotoGraphR2StagedObject(key, s3);
         cleanupPending = false;
-      } catch {
-        // Keep the failure visible for an operator to inspect private staging.
-      }
+      } catch {}
     }
     return {
       ok: false as const,

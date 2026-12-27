@@ -35,9 +35,6 @@ export const PHOTO_GRAPH_ALPHA_DECAY =
 
 export const PHOTO_GRAPH_VISIBLE_SETTLE_TICKS =
   GRAPH_CONFIG.settleTicks - GRAPH_CONFIG.warmupTicks;
-export const PHOTO_GRAPH_CONNECTION_REVEAL_TICKS = Math.ceil(
-  PHOTO_GRAPH_VISIBLE_SETTLE_TICKS / 2,
-);
 
 export const photoGraphControlsPositionClass =
   "absolute top-2 left-2 z-[5] flex max-h-[calc(100%-1rem)] flex-col overflow-y-auto";
@@ -49,7 +46,6 @@ export const photoGraphControlRowClass =
   "min-h-8 max-md:min-h-11 [@media(hover:none)]:min-h-11 [@media(orientation:landscape)_and_(max-width:1023px)_and_(max-height:500px)]:min-h-11 [@media(pointer:coarse)]:min-h-11";
 export const photoGraphShellClass = "bg-canvas text-ink";
 export const photoGraphPanelClass = "border-ink bg-canvas text-ink";
-export const sliderClass = "range-sm h-2 border-none bg-surface accent-ink";
 export const PHOTO_GRAPH_INSPECT_PREVIEW_WIDTH =
   PHOTO_GRAPH_IMAGE_WIDTHS[PHOTO_GRAPH_IMAGE_WIDTHS.length - 1];
 export const PHOTO_GRAPH_INSPECT_PREVIEW_QUALITY = 75;

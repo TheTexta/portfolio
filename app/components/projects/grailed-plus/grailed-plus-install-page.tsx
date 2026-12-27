@@ -193,9 +193,7 @@ function queueTrackingRequest(payload: TrackingPayload) {
         return;
       }
     }
-  } catch {
-    // Tracking is best-effort and should never block the outbound click.
-  }
+  } catch {}
 
   void fetch(TRACKING_ENDPOINT, {
     method: "POST",
@@ -204,9 +202,7 @@ function queueTrackingRequest(payload: TrackingPayload) {
     },
     body,
     keepalive: true,
-  }).catch(() => {
-    // Ignore tracking failures and continue with the redirect.
-  });
+  }).catch(() => {});
 }
 
 export default function GrailedPlusInstallPage({
@@ -480,14 +476,6 @@ export default function GrailedPlusInstallPage({
 
           <div className="min-w-0 animate-[editorial-preview-enter_760ms_cubic-bezier(0.16,1,0.3,1)_260ms_both] lg:col-span-6 lg:col-start-7">
             <div className="flex flex-col gap-3">
-              {/*<div className="border-ink flex items-end justify-between gap-5 border-b pb-3">
-              <p className="text-xs font-semibold tracking-[0.18em] uppercase">
-                Live product
-              </p>
-              <p className="text-muted text-right text-xs">
-                Running the extension’s current UI source.
-              </p>
-            </div>*/}
               <div className="overflow-hidden border border-ink bg-transparent">
                 <GrailedPlusLiveDemo
                   eager

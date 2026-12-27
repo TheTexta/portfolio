@@ -71,10 +71,6 @@ for (const colorScheme of ["light", "dark"] as const) {
           path: info.outputPath(`loading-${colorScheme}-${reducedMotion}.png`),
         });
 
-        // Observe actual paint frames, rather than assuming an opacity class
-        // guarantees a fade or a canvas exists when loading finishes.
-        // Arm the observer before releasing the request: evaluate() alone can
-        // start after a reduced-motion overlay has already been removed.
         const reveal = await status.evaluateHandle((overlay) => ({
           result: new Promise<{ faded: boolean; canvasReady: boolean }>(
             (resolve, reject) => {

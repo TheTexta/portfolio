@@ -1,5 +1,3 @@
-// Match native screen density for ordinary Retina/mobile viewports without
-// allocating unbounded antialiased framebuffers on very large displays.
 export const PHOTO_GRAPH_RENDER_PIXEL_BUDGET = 16_000_000;
 
 export function photoGraphRenderPixelRatio(

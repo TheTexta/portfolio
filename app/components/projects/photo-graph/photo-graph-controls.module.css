@@ -7,7 +7,6 @@
   height: auto;
 }
 
-/* Preserve disclosure state and the keyboard opener underneath the dialog. */
 .inspecting {
   pointer-events: none;
 }
@@ -45,8 +44,6 @@
   );
 }
 
-/* Both interfaces stay operable: adjacent columns when they fit, otherwise
-   separate bounded scroll areas above and below one another. */
 .shell[data-settings-open="true"][data-controls-columns="true"] .browserDock {
   left: 19rem;
   max-width: calc(100% - 19.5rem);
@@ -95,7 +92,6 @@
   background: var(--color-ink);
 }
 
-/* The enclosing label supplies the square keyboard-focus outline. */
 .checkbox:focus-visible {
   outline: none;
 }

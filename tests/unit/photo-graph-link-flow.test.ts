@@ -7,7 +7,6 @@ import {
   sampleLink,
 } from "@/app/components/projects/photo-graph/link-flow";
 
-// Two branches, opposite edge order, a cross-link and a disconnected pair.
 const edges = ["ab", "bc", "cd", "ea", "fe", "gf", "be", "xy"].map(
   ([source, target]) => ({ source, target, value: 0.8, baseValue: 0.8 }),
 );

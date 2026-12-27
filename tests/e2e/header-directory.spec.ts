@@ -306,3 +306,49 @@ test.describe("without JavaScript", () => {
     expect(displays.every((display) => display === "inline")).toBe(true);
   });
 });
+
+test("widening the directory keeps the last visible section on a tie and tracks the next winner", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 600 });
+  await page.goto(PROJECT_ROUTES.home);
+  const directory = page.locator(directorySelector);
+  await page.locator("#about").evaluate((section) => section.scrollIntoView());
+  await expect(directory).toHaveText("/write-ups/");
+
+  await page.setViewportSize({ width: 767, height: 600 });
+  await expect(directory).toBeHidden();
+  await page.addStyleTag({
+    content: `
+      #landing-page, #contact { display: none }
+      #projects, #about {
+        position: fixed;
+        top: 100px;
+        height: 200px;
+        min-height: 0;
+        overflow: hidden;
+      }
+      #about { top: 300px }
+    `,
+  });
+  await page.setViewportSize({ width: 768, height: 600 });
+  await expect(directory).toBeVisible();
+  const visibleHeights = await page.evaluate(() => {
+    const header = document
+      .querySelector("main > header")!
+      .getBoundingClientRect();
+    return ["projects", "about"].map((id) => {
+      const bounds = document.getElementById(id)!.getBoundingClientRect();
+      return (
+        Math.min(innerHeight, bounds.bottom) -
+        Math.max(header.bottom, bounds.top)
+      );
+    });
+  });
+  expect(visibleHeights).toEqual([200, 200]);
+  await expect(directory).toHaveText("/write-ups/");
+  await page.locator("#about").evaluate((section) => {
+    section.style.height = "199px";
+  });
+  await expect(directory).toHaveText("/projects/");
+});

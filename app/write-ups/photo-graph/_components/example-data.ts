@@ -27,7 +27,6 @@ export function rankExampleCandidates(photos: ExamplePhoto[], queryId: string) {
     .map((row, index) => ({ ...row, rank: index + 1 }));
 }
 
-/** Production selection rules, operating on fresh nodes rather than the fixture. */
 export function buildExampleGraph(
   photos: ExamplePhoto[],
   config: PhotoGraphSparseEdgeGenerationConfig,

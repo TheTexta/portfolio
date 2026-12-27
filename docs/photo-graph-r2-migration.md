@@ -130,7 +130,8 @@ Unlike the read-only doctor, it attempts a private staging PUT/HEAD/DELETE and
 checks a published canary. This is a write-capable diagnostic requiring approval,
 not a public health check. It reports failed stage/status without credentials and
 never registers a graph node. Inspect staging if it reports `cleanupPending: true`.
-**Retry R2 Cleanup** retries queued, unreferenced R2 deletions.
+**Review R2 Cleanup** opens the [Media inspection workflow](photo-graph-admin.md#media-and-unused-originals).
+Permanent removal and reconciliation require separate approval to enable.
 
 The historical copier defaults to local manifest validation:
 
@@ -276,10 +277,9 @@ provide a privacy boundary by itself.
 For R2-backed node deletion, the additive schema queues the exact provider and
 canonical key in `photo_graph_media_cleanup_jobs` in the same Postgres
 transaction that deletes the node. Object deletion follows only after checking
-that no R2 node still references the key; failures remain queued and the admin
-UI displays a warning with a **Retry R2 Cleanup** action. Legacy Supabase node
-deletion remains on its existing path. The later 108-path source retirement was
-a separately approved operation, not a side effect of migration or node cleanup.
+that no R2 node still references the key. Failures remain queued for review.
+The Media setting does not change withdrawal through Photos or legacy Supabase
+deletion. The owner separately approved the later retirement of 108 source paths.
 
 ## Migration and cutover sequence (historical checklist)
 

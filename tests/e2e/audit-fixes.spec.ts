@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { projectCatalog } from "../../app/components/projects/project-catalog";
 
 test.beforeEach(async ({ context }) => {
@@ -175,7 +175,6 @@ test("portfolio design uses live shared components without changing the article 
 test("write-ups separate labelled details and project links with rules above the lead", async ({
   page,
 }) => {
-  // This case compiles every write-up on a cold dev server.
   test.setTimeout(120_000);
   for (const project of projectCatalog.filter(
     (project) => project.writeUpHref,
@@ -602,7 +601,7 @@ test("full graph keeps its icon-only return link and reveals keyboard browsing o
   await expect(returnLink).toBeFocused();
   await expect(returnLink).toHaveCSS("outline-style", "solid");
   await returnLink.press("Enter");
-  await expect(page).toHaveURL(/\/write-ups\/photo-graph$/);
+  await expectPhotoGraphArticle(page);
 });
 
 test("embedding refusal retains a direct-open recovery path", async ({
@@ -639,7 +638,6 @@ test("embedding refusal retains a direct-open recovery path", async ({
   await expect(
     controls.getByText("Elliot Mairet", { exact: true }),
   ).toBeVisible();
-  // The iframe extends past the clipped media to hide native scrollbars.
   const mediaBounds = (await preview
     .locator(":scope > div")
     .first()
@@ -692,6 +690,13 @@ test("graph controls stay at the top-left beside the return icon", async ({
     ).toBeVisible();
     expect((await panel.boundingBox())!.y).toBe(row.y);
     await returnLink.click();
-    await expect(page).toHaveURL(/\/write-ups\/photo-graph$/);
+    await expectPhotoGraphArticle(page);
   }
 });
+
+async function expectPhotoGraphArticle(page: Page) {
+  await page.waitForURL(/\/write-ups\/photo-graph$/);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Photo Node-Gallery" }),
+  ).toBeVisible();
+}

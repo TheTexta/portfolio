@@ -58,10 +58,6 @@ export function photoGraphTextureNeedsUpgrade(
   );
 }
 
-// Allocate to actual screen demand, not an equal square share per visible node.
-// Distant thumbnails must not hold a viewport-filling photograph at thumbnail
-// resolution. Only reduce the shared quality scale when total demand exceeds
-// the budget; rounded network tiers do not change the admitted GPU dimensions.
 export function allocatePhotoGraphTextures(
   demands: TextureDemand[],
   sideLimit = PHOTO_GRAPH_MAX_TEXTURE_SIDE,

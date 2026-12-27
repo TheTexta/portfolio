@@ -145,7 +145,6 @@ function changedNeighborSourceIds(
   );
 }
 
-/** Pure graph generation; static and missing-directed snapshots require full replacement. */
 export function planPhotoGraphUploadGraph(
   plan: ReturnType<typeof planPhotoGraphUploadNodes>,
   existingNeighbors: RankedPhotoGraphNeighbor[],

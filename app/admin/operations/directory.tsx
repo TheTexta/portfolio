@@ -21,7 +21,6 @@ function age(minutes: number) {
   return `${Math.floor(minutes / 1440)}d`;
 }
 
-// Evaluate the observation separately from whether it is still current.
 function condition(report: Report) {
   const { siteStatus, status, worker, cleanup, deploy } = report;
   const states = [status, worker, cleanup];

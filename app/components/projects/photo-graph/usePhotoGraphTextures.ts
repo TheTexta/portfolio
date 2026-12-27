@@ -45,6 +45,7 @@ type Props = {
   spritesRef: RefObject<Map<string, PhotoSprite>>;
   dimensions: { width: number; height: number };
   enabled: boolean;
+  invalidate: () => void;
 };
 
 export function usePhotoGraphTextures({
@@ -54,9 +55,11 @@ export function usePhotoGraphTextures({
   spritesRef,
   dimensions,
   enabled,
+  invalidate,
 }: Props) {
   const hoverRef = useRef<PhotoGraphNode | null>(null);
   const refresh = useRef<(() => void) | null>(null);
+  const schedule = useRef<(() => void) | null>(null);
   const inspection = useRef<{
     camera: PerspectiveCamera;
     id: string;
@@ -88,6 +91,7 @@ export function usePhotoGraphTextures({
     const center = new Vector3();
     const edge = new Vector3();
     const right = new Vector3();
+    const lastCamera = graph.camera().matrixWorld.clone();
 
     const trimTextures = (incomingBytes: number, keepId: string) => {
       let bytes = [...sprites.values()].reduce(
@@ -156,6 +160,7 @@ export function usePhotoGraphTextures({
         bytes,
       };
       inspection.current?.invalidate();
+      invalidate();
     };
 
     const load = async (node: PhotoGraphNode, width: number) => {
@@ -185,6 +190,7 @@ export function usePhotoGraphTextures({
             node.hasKnownAspectRatio = true;
             sizePhotoGraphNode(node);
             sprite.scale.set(node.w, node.h, 1);
+            schedule.current?.();
           }
           // Even the provider-aware original fallback must not upload an
           // unbounded archival image to the GPU.
@@ -199,11 +205,13 @@ export function usePhotoGraphTextures({
           );
           return;
         } catch {
-          if (abort.signal.aborted) return;
+          if (abort.signal.aborted || !allocations.has(node.id)) return;
         }
       }
-      if (preview) failedPreviews.add(node.id);
-      else failed.add(node.id);
+      if (preview) {
+        failedPreviews.add(node.id);
+        schedule.current?.();
+      } else failed.add(node.id);
     };
 
     const pump = () => {
@@ -233,6 +241,18 @@ export function usePhotoGraphTextures({
       const view = inspection.current;
       const camera = view?.camera ?? graph.camera();
       camera.updateMatrixWorld();
+      // Damping can continue below OrbitControls' change-event threshold.
+      // Recheck while the live camera still moves across texture tiers.
+      if (
+        !view &&
+        camera.matrixWorld.elements.some(
+          (value, i) => Math.abs(value - lastCamera.elements[i]) > 1e-9,
+        )
+      ) {
+        lastCamera.copy(camera.matrixWorld);
+        invalidate();
+        schedule.current?.();
+      }
       right.setFromMatrixColumn(camera.matrixWorld, 0);
       const pixelRatio = graph.renderer().getPixelRatio();
       const projected: {
@@ -261,8 +281,6 @@ export function usePhotoGraphTextures({
         visible.add(node.id);
         const sprite = sprites.get(node.id);
         if (!sprite) continue;
-        // The original is composited above the selected sprite. Reserve the
-        // larger texture allocations for its exposed neighbours.
         const desired =
           view?.id === node.id
             ? (sprite.userData.loadedWidth ?? GRAPH_CONFIG.initialImageMaxWidth)
@@ -322,9 +340,10 @@ export function usePhotoGraphTextures({
         );
       pump();
     };
-    const schedule = () => {
+    const scheduleUpdate = () => {
       timer ??= setTimeout(update, 150);
     };
+    schedule.current = scheduleUpdate;
     refresh.current = () => {
       clearTimeout(timer);
       update();
@@ -335,15 +354,14 @@ export function usePhotoGraphTextures({
       addEventListener: (type: "change", fn: () => void) => void;
       removeEventListener: (type: "change", fn: () => void) => void;
     };
-    controls.addEventListener("change", schedule);
-    const interval = setInterval(schedule, 500);
-    schedule();
+    controls.addEventListener("change", scheduleUpdate);
+    scheduleUpdate();
     return () => {
       refresh.current = null;
+      schedule.current = null;
       abort.abort();
       clearTimeout(timer);
-      clearInterval(interval);
-      controls.removeEventListener("change", schedule);
+      controls.removeEventListener("change", scheduleUpdate);
       // Attached maps belong to force-graph's scene destructor. Superseded maps
       // are disposed above; aborted requests cannot attach after unmount.
     };
@@ -354,6 +372,7 @@ export function usePhotoGraphTextures({
     dimensions.width,
     dimensions.height,
     enabled,
+    invalidate,
   ]);
-  return { inspection, refresh };
+  return { inspection, refresh, schedule };
 }

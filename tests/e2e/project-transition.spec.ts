@@ -123,7 +123,6 @@ test("the poster stays visible until the live preview loads and returns to its o
   await page.goto("/");
   await waitForProjectGallery(page);
   if (!mobile) {
-    // Recycle cards before opening so a DOM-order reset would be observable.
     await page.locator(".project-rail").evaluate((rail) => {
       rail.dispatchEvent(
         new WheelEvent("wheel", { deltaX: 810, bubbles: true }),
@@ -134,8 +133,6 @@ test("the poster stays visible until the live preview loads and returns to its o
     '[data-project-id="elliotmairet"] [data-project-trigger]:visible',
   );
   await trigger.focus();
-  // Exercise both directions: a poster low on the page and one above the
-  // final mobile preview. Capture actual frame positions, not just the end.
   await trigger.evaluate((cover, mobile) => {
     cover.scrollIntoView({ block: "start" });
     window.scrollBy(0, mobile ? -80 : -380);

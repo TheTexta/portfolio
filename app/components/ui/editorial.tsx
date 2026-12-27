@@ -133,21 +133,6 @@ export function EditorialRuleHeading({
   );
 }
 
-export function MediaFrame({
-  className,
-  ...props
-}: HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div
-      className={cn(
-        "relative min-w-0 overflow-hidden border border-ink bg-transparent",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
 export const EDITORIAL_GUTTER_CLASS = "w-full px-5 sm:px-8 lg:px-12";
 
 export const EDITORIAL_CONTAINER_CLASS = "mx-auto max-w-[96rem]";
@@ -182,21 +167,6 @@ export function EditorialContainer({
   );
 }
 
-export function EditorialSection({
-  className,
-  ...props
-}: HTMLAttributes<HTMLElement>) {
-  return (
-    <section
-      className={cn(
-        "mx-auto w-full max-w-[96rem] border-t border-ink px-5 py-14 sm:px-8 sm:py-18 lg:px-12 lg:py-24",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
 type BorderContainerProps = HTMLAttributes<HTMLDivElement> & {
   centerWidth?: string;
   interactiveCorners?: boolean;
@@ -221,18 +191,6 @@ export function BorderContainer({
     >
       {children}
     </AnimatedBorderContainer>
-  );
-}
-
-export function EditorialPanel({
-  className,
-  ...props
-}: HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div
-      className={cn("border border-ink bg-surface p-4 sm:p-5", className)}
-      {...props}
-    />
   );
 }
 
@@ -304,7 +262,6 @@ export function SiteHeader({
   sticky = true,
   ariaLabel = "Site navigation",
 }: SiteHeaderProps) {
-  // A document navigation resets home even when its route is already active.
   return (
     <EditorialHeaderBar
       sticky={sticky}
@@ -325,9 +282,3 @@ export function SiteHeader({
     </EditorialHeaderBar>
   );
 }
-
-export const EDITORIAL_INPUT_CLASS =
-  "border-ink min-h-11 w-full border bg-canvas px-3 py-2 text-sm text-ink outline-none placeholder:text-muted focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
-
-export const EDITORIAL_LABEL_CLASS =
-  "text-xs font-semibold tracking-[0.12em] uppercase";

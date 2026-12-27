@@ -1,4 +1,3 @@
-/* Photo Graph only; workspace chrome and shared primitives stay shared. */
 .pg-admin {
   --pg-gap: 24px;
 }

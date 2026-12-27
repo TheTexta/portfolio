@@ -66,8 +66,6 @@ test("decorative rules follow motion preference changes without reloading", asyn
     "transform",
     /^(none|matrix\(1, 0, 0, 1, 0, 0\))$/,
   );
-  // Contact remains below the viewport, so only the live preference—not an
-  // intersection or navigation—can reveal its decorative rules here.
   const rule = page
     .locator("#contact > div")
     .first()

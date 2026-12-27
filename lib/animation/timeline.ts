@@ -24,6 +24,16 @@ type Scheduler = {
   cancel: (id: number) => void;
 };
 
+export function animationStageTimes(stages: readonly AnimationStage[]) {
+  let durationMs = 0;
+  const points: number[] = [];
+  for (const stage of stages) {
+    points.push(durationMs);
+    durationMs += stage.durationMs;
+  }
+  return { points, durationMs };
+}
+
 /** One clock for both scene and controls. Active gates elapsed time, not intent
  * to play; a user pause survives visibility and preference changes. */
 export function createAnimationTimeline(
@@ -44,10 +54,7 @@ export function createAnimationTimeline(
       "Animation stages need unique IDs and positive finite durations.",
     );
   }
-  const durationMs = stages.reduce((sum, s) => sum + s.durationMs, 0);
-  const points = stages.map((_, index) =>
-    stages.slice(0, index).reduce((sum, s) => sum + s.durationMs, 0),
-  );
+  const { durationMs, points } = animationStageTimes(stages);
   let timeMs = 0;
   let cycle = 0;
   let active = false;
@@ -68,21 +75,16 @@ export function createAnimationTimeline(
   } | null = null;
 
   function getFrame(): AnimationFrame {
-    let start = 0;
     const stageTime = transition?.toTimeMs ?? timeMs;
-    const stage = stages.find((s, index) => {
-      if (stageTime < start + s.durationMs || index === stages.length - 1)
-        return true;
-      start += s.durationMs;
-      return false;
-    })!;
+    const index = points.findLastIndex((start) => start <= stageTime);
+    const stage = stages[index];
     return {
       timeMs,
       durationMs,
       stage,
       stageProgress: Math.min(
         1,
-        Math.max(0, (stageTime - start) / stage.durationMs),
+        Math.max(0, (stageTime - points[index]) / stage.durationMs),
       ),
       progress: timeMs / durationMs,
       playing: !paused && !reducedMotion,

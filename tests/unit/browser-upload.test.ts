@@ -28,6 +28,8 @@ function fixture() {
   const storage = {
     getItem: (key: string) => values.get(key) ?? null,
     setItem: (key: string, value: string) => {
+      expect(value).not.toContain(signed.signedUrl);
+      expect(value).not.toContain(signed.token);
       values.set(key, value);
     },
     removeItem: (key: string) => {
@@ -69,7 +71,9 @@ function fixture() {
     if (url.endsWith("upload-url")) return Response.json(signed);
     if (url.endsWith("upload-status"))
       return Response.json({ ok: true, missing: [] });
-    expect(readPhotoGraphUploadRecovery(storage)?.phase).not.toBe("uploading");
+    const saved = readPhotoGraphUploadRecovery(storage);
+    expect(saved).toMatchObject({ uploadId: body.uploadId });
+    expect(saved?.phase).not.toBe("uploading");
     return Response.json(result);
   });
   vi.stubGlobal("fetch", fetcher);

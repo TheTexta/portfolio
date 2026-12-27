@@ -382,12 +382,10 @@ test("rapid trackpad flicks each advance one version before the previous snap fi
     }, deltas);
   };
 
-  // One accelerating flick, followed by two more during its momentum tail.
   await flicks([0.07, 0.15, 0.09, 0.02, 0.08, 0.03, 0.01, 0.08, 0.04, 0.01]);
   await page.clock.runFor(180);
   await expect(date).toHaveAttribute("datetime", /^2026-09-17T23:55/);
 
-  // Equal bursts with brief gaps and an immediate change of direction.
   await flicks([-0.08]);
   await page.clock.runFor(65);
   await flicks([-0.08]);
@@ -396,4 +394,49 @@ test("rapid trackpad flicks each advance one version before the previous snap fi
   await page.clock.runFor(180);
   await expect(date).toHaveAttribute("datetime", /^2026-08-27T18:20/);
   await expect(figure.getByRole("img")).toHaveAttribute("src", /reel\.webp$/);
+});
+
+test("leaving during an automatic wipe stops it until the history returns", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/write-ups/bur1alrites");
+  const figure = page.getByRole("figure", { name: "Homepage evolution" });
+  const image = await pauseWithImageInView(figure);
+  await page.clock.pauseAt(
+    new Date((await page.evaluate(() => Date.now())) + 100),
+  );
+  const date = figure.locator("time");
+  const initial = await date.getAttribute("datetime");
+  const clip = () =>
+    image.evaluate((node) => node.parentElement!.style.clipPath);
+  const startingClip = await clip();
+  await figure
+    .getByRole("button", { name: "Play" })
+    .evaluate((button: HTMLButtonElement) => button.click());
+  await page.clock.runFor(2700);
+  expect(await clip()).not.toBe(startingClip);
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await expect(figure).not.toBeInViewport();
+  await page.clock.runFor(100);
+  const frozen = await clip();
+  await page.clock.runFor(2200);
+  expect(await clip()).toBe(frozen);
+  expect(await date.getAttribute("datetime")).toBe(initial);
+  await image.evaluate((node) =>
+    node.scrollIntoView({ block: "center", behavior: "instant" }),
+  );
+  await expect(image).toBeInViewport({ ratio: 0.5 });
+  await page.clock.runFor(2700);
+  expect(await clip()).not.toBe(frozen);
+  // Explicit Pause lets the visible wipe finish and prevents the next one.
+  await figure
+    .getByRole("button", { name: "Pause" })
+    .evaluate((button: HTMLButtonElement) => button.click());
+  await page.clock.runFor(1500);
+  const next = await date.getAttribute("datetime");
+  expect(next).not.toBe(initial);
+  await page.clock.runFor(4200);
+  expect(await date.getAttribute("datetime")).toBe(next);
 });

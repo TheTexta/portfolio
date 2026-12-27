@@ -94,7 +94,6 @@ export default function PhotoGraphBrowser({
       onKeyDown={(event) => {
         if (!["Escape", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
         if (event.target instanceof HTMLSelectElement) {
-          // Keep OS popup/selection defaults; do not activate host shortcuts.
           event.stopPropagation();
         } else if (open) {
           event.stopPropagation();

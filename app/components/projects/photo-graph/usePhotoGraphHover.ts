@@ -21,6 +21,7 @@ export function usePhotoGraphHover(
   graph: PhotoGraphData,
   reducedMotion: boolean,
   pickPhoto: (x: number, y: number) => PhotoGraphNode | null,
+  invalidate: () => void,
 ) {
   const [hit, setHit] = useState<PhotoGraphNode | null>(null);
   const [dragged, setDragged] = useState<PhotoGraphNode | null>(null);
@@ -57,7 +58,11 @@ export function usePhotoGraphHover(
       setHit(inside.current ? lastHit.current : null);
     },
     onPointerMove(event: PointerEvent) {
-      if (event.buttons || event.pointerType === "touch") return;
+      if (event.buttons) {
+        invalidate();
+        return;
+      }
+      if (event.pointerType === "touch") return;
       inside.current = true;
       // Native hit tests are throttled and can miss a move from a dropped
       // photograph straight to empty space (both native hits are null).
@@ -99,6 +104,7 @@ export function usePhotoGraphHover(
       return { timing, from, stops };
     });
     const update = (ms: number) => {
+      invalidate();
       if (!focus && ms === duration) {
         pull.current = null;
         factors.current = new WeakMap();
@@ -115,13 +121,12 @@ export function usePhotoGraphHover(
     }
     const animation = animate(0, duration, {
       duration: duration / 1000,
-      // Crossing a narrow gap between photos shouldn't start a global reset.
       delay: !focus && inside.current ? 0.06 : 0,
       ease: "linear",
       onUpdate: update,
     });
     return () => animation.stop();
-  }, [graph, hovered, reducedMotion, getLinkStops]);
+  }, [graph, hovered, reducedMotion, getLinkStops, invalidate]);
 
   return {
     hovered,

@@ -88,7 +88,6 @@ function PhotoGraphAdminImage({
         quality: 75,
       });
     } catch {
-      // Invalid R2 keys must not fall through to an external/legacy source.
       if (node.storageProvider === "r2") src = undefined;
     }
   }

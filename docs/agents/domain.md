@@ -1,15 +1,12 @@
 # Domain docs
 
-Before exploring, read `GLOSSARY-MAP.md` at the repo root and each
-relevant context's `GLOSSARY.md`. Read applicable architecture decision
-records (ADRs) in the root `docs/adr/` and each context's `docs/adr/`.
+Use the [glossary map](../../GLOSSARY-MAP.md) to find the relevant glossaries
+and architecture decision records. Read both shared and local decisions.
+Skip missing files.
 
-Skip missing files silently. Let `/domain-modeling` create glossaries
-and ADRs when a term or decision is resolved.
+Use glossary terms in tickets, proposals, hypotheses and tests. Qualify terms
+that differ across contexts. Flag missing terms for `/domain-modeling`.
+Record terms and decisions once the team resolves them.
 
-Use the relevant glossary's terms in tickets, proposals, hypotheses and
-tests. Qualify terms that differ across contexts. Flag genuine vocabulary
-gaps for `/domain-modeling`.
-
-If a proposal conflicts with an ADR, cite the record and explain why
-the decision should be revisited.
+If a proposal conflicts with a recorded decision, cite it and explain why
+the team should reconsider it.

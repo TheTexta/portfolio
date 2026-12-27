@@ -11,7 +11,6 @@ import {
 
 const arrow = renderFormula(String.raw`\longrightarrow`);
 
-/** Static LaTeX/MathML and frozen data; no runtime catalogue or sibling imports. */
 export function PaletteVectors() {
   return (
     <MathematicalDemo

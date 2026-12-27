@@ -151,9 +151,7 @@ async function waitForServer(port: number, timeout = 120_000) {
       });
       await response.body?.cancel();
       if (response.status === 200) return true;
-    } catch {
-      // Connections can fail or time out while the server starts.
-    }
+    } catch {}
   }, timeout);
 }
 

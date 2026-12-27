@@ -43,7 +43,6 @@ const unsigned = `${header}.${claims}`;
 const token = `${unsigned}.${createHmac("sha256", "test-only").update(unsigned).digest("base64url")}`;
 const member = "22222222-2222-4222-8222-222222222222";
 let granted = false;
-// No Storage or database writes are implemented. Every backend URL points here.
 const auth = createServer(async (request, response) => {
   const path = new URL(request.url ?? "/", "http://localhost").pathname;
   const send = (status: number, body: unknown) => {
@@ -169,7 +168,6 @@ async function runFixture(authPort: number) {
   if (fixtureConfig === config)
     throw new Error("Missing fixture Next config anchor");
   await writeFile(configPath, fixtureConfig);
-  // Exercise embedded/data-replacement states without shipping a public test route.
   const keyboardFixture = join(
     fixture,
     "app/test-fixtures/photo-graph-keyboard",
