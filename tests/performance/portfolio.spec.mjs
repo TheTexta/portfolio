@@ -40,6 +40,7 @@ async function monitor(page, baseURL) {
   let closingEarly = false;
   let requests = 0;
   await page.addInitScript(installProbes);
+  await page.addInitScript(() => performance.setResourceTimingBufferSize(1000));
   await page.context().route("**/*", (route) => {
     const request = route.request();
     const { origin, pathname } = new URL(request.url());
@@ -103,15 +104,27 @@ async function monitor(page, baseURL) {
     },
     async bytes() {
       expect(scripts.length).toBeGreaterThan(0);
-      let bytes = 0;
       for (const request of scripts) {
         const response = await request.response();
         expect(response?.ok(), request.url()).toBe(true);
-        const size = (await response.body()).length;
-        expect(size, request.url()).toBeGreaterThan(0);
-        bytes += size;
+        expect(await response.finished(), request.url()).toBeNull();
       }
-      return bytes;
+      // Chromium can discard large response bodies before the cumulative check.
+      const urls = scripts.map((request) => request.url());
+      const entries = await page.evaluate(
+        (urls) =>
+          performance
+            .getEntriesByType("resource")
+            .filter(({ name }) => urls.includes(name))
+            .map(({ name, decodedBodySize }) => ({
+              url: name,
+              size: decodedBodySize,
+            })),
+        urls,
+      );
+      expect(entries.map(({ url }) => url).sort()).toEqual(urls.sort());
+      for (const { url, size } of entries) expect(size, url).toBeGreaterThan(0);
+      return entries.reduce((total, { size }) => total + size, 0);
     },
   };
 }
