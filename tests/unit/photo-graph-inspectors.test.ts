@@ -116,9 +116,9 @@ describe("decision-led Photo Graph inspectors", () => {
     expect(copy).toContain(
       "Complementary colours helped neighbouring groups meet",
     );
-    expect(copy).toContain("models similar-colour connections");
+    expect(copy).toContain("The graph links photographs with similar colours.");
     expect(copy).toContain(
-      "the complementary relationships on the wall remain outside its comparison model",
+      "On the wall I also paired complementary colours, something the graph doesn't do.",
     );
     expect(article).toContain(
       'src="/projects/photo-graph/write-up/bedroom-wall.webp"',

@@ -107,7 +107,9 @@ describe("write-up source and contribution copy", () => {
     expect(copy).toContain("November 18 source update");
     expect(copy).toContain("literal date/time text and invite-only roles");
     expect(copy).toContain("new schedule text appears as entered");
-    expect(copy).toContain("not established production enablement");
+    expect(copy).toContain(
+      "I haven't verified that TVM deployed those changes.",
+    );
     expect(article).toContain(
       `${publishedSource}/test/shoot-reliability.test.js#L98`,
     );
@@ -139,7 +141,9 @@ describe("write-up source and contribution copy", () => {
       "Design and product development",
     );
     expect(copy).toContain("deterministic sample listings");
-    expect(copy).toContain("not measured inference latency");
+    expect(copy).toContain(
+      "It doesn't show how long the model took to score the photos.",
+    );
   });
 
   it("makes Grailed's private implementation and demo boundaries clear before the technical sections", async () => {
@@ -157,7 +161,7 @@ describe("write-up source and contribution copy", () => {
       "The maintained extension and gateway source is private",
     );
     expect(opening).toContain(
-      "not verified feature coverage of the current store package",
+      "This article describes that code. I haven't verified which features the current store package includes.",
     );
     expect(opening).toContain("interactive demos use sample listings");
     expect(opening).toContain("replays recorded worker scores");
@@ -167,15 +171,23 @@ describe("write-up source and contribution copy", () => {
     expect(opening).not.toContain("View source");
 
     const copy = article.replace(/\s+/g, " ");
-    expect(copy).toContain("Completed image candidates can likewise survive");
-    expect(copy).toContain("deadline-truncated results are not cached");
+    expect(copy).toContain(
+      "If text search times out, it can still return the image matches.",
+    );
+    expect(copy).toContain(
+      "marks the results as partial and skips the cache for that response",
+    );
     expect(copy).toContain(
       "does not make the complete comparison workflow local",
     );
     expect(copy).toContain("November 2, 2026 gateway rollout at `4845673`");
     expect(copy).toContain("November 22 local gateway follow-up");
-    expect(copy).toContain("offline verification, not deployment acceptance");
-    expect(copy).toContain("representative response-size evidence");
+    expect(copy).toContain(
+      "I tested this change offline. I haven't verified it in production.",
+    );
+    expect(copy).toContain(
+      "The limits are provisional. I still need to compare them with typical response sizes for each endpoint.",
+    );
     expect(copy).not.toContain("implementation reviewed in October 2026");
   });
 

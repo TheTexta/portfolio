@@ -11,7 +11,7 @@
 
 <Lead>
   {
-    "I built a Python pipeline that classifies English- and French-language social-media accounts as bots or humans from their profiles and posting histories. It compares text-based and behavioural models and selects a separate model and decision threshold for each language."
+    "I built a Python pipeline for McGill's Bot or Not challenge. It uses profiles and posting histories to identify bot accounts. I chose separate models and decision thresholds for English and French."
   }
 </Lead>
 
@@ -19,117 +19,116 @@
 
 ## The classification task and my contribution
 
-The McGill Bot or Not challenge asks participants to identify bot accounts from
-supplied social-media datasets without wrongly flagging human accounts. Each
-account has a profile and a timeline of timestamped posts; the target is the
-account, not whether an individual post sounds machine-generated. The output is a
-file of account IDs flagged as bots.
+McGill supplied social-media datasets and asked participants to identify bots
+without wrongly flagging people. The pipeline reads a profile and a timeline of
+timestamped posts, but the target is the account. It does not decide whether an
+individual post sounds machine-generated. The submission is a file of account IDs
+flagged as bots.
 
-This was a solo implementation. I built the feature extraction, model comparison,
-threshold selection, reporting and prediction commands. English and French have
-separate fitted models and thresholds. The bilingual command coordinates their
-runs and collects their artifacts; it does not train a multilingual model.
+This was a solo implementation. I wrote the code to extract features, compare
+models, choose thresholds, generate reports and make predictions. The bilingual
+command runs the English and French workflows in turn and collects their output.
+Each run fits its own model and chooses its own threshold.
 
 ## Combining account and text features
 
-I represented each account through both numerical summaries and its post text:
+I used the account's profile, posting behaviour and post text:
 
 - **Profile and activity:** post count, the supplied activity z-score, profile-field
   lengths, and flags for empty descriptions or locations.
 - **Posting behaviour:** duplicate-post ratio, average URL and mention counts,
-  variation in post lengths, intervals between posts, and posting-hour entropy—a
-  measure of how spread out the account's activity is across the day.
-- **Text:** posts joined into one document per account, then represented with
-  TF-IDF. Sequences that recur within an account but are less common across
-  training accounts receive more weight.
+  variation in post lengths, intervals between posts, and posting-hour entropy.
+  Entropy measures how spread out the account's activity is across the day.
+- **Text:** I joined the posts into one document per account. TF-IDF gives more
+  weight to sequences that recur in that document but are uncommon across training
+  accounts.
 
-The comparison asks whether numerical behaviour summaries are enough, or whether
-text patterns add a useful signal. Character sequences capture recurring fragments
-without requiring whole-word matches; word sequences preserve phrases. These are
-representation choices, not a claim that every feature improves performance.
+I wanted to see whether models using post text did better than models using
+behaviour alone. Character sequences capture recurring fragments without a
+whole-word match. Word sequences preserve phrases. Comparing the models doesn't
+tell me how much each feature helps on its own.
 
-The five model configurations make those alternatives explicit:
+I compared five configurations:
 
-- **Logistic regression** joins character 3–5-gram TF-IDF with scaled numerical
-  account features in one feature vector.
-- **Hybrid text** combines word 1–2-gram and character 3–5-gram TF-IDF, each
-  compressed with truncated SVD into a smaller dense vector, with an extended set
-  of scaled account features. A calibrated logistic regression uses that combined
-  vector. These are fitted TF-IDF/SVD representations, not pretrained
-  language-model embeddings.
-- **Histogram gradient boosting** uses the base numerical features to model
+- **Logistic regression** uses one vector that combines character 3–5-gram TF-IDF
+  with scaled numerical account features.
+- **Hybrid text** uses truncated SVD to compress word 1–2-gram and character
+  3–5-gram TF-IDF into separate, smaller dense vectors. A calibrated logistic
+  regression takes both vectors and an extended set of scaled account features.
+  The text vectors come from fitted TF-IDF and SVD, not pretrained language-model
+  embeddings.
+- **Histogram gradient boosting** takes the base numerical features and models
   nonlinear combinations of account behaviour.
-- **ExtraTrees** uses extended numerical features, including vocabulary diversity,
-  punctuation ratios, retweet share and burst-versus-gap timing statistics.
+- **ExtraTrees** takes extended numerical features such as vocabulary diversity,
+  punctuation ratios, retweet share and timing statistics for bursts and gaps.
 - **The ensemble** blends the calibrated bot probabilities from histogram gradient
-  boosting and ExtraTrees. Its component weights are selected using out-of-fold
-  predictions, allowing the comparison to test a blend of the two tree approaches.
+  boosting and ExtraTrees. I chose the blend weights using out-of-fold
+  predictions.
 
 The [saved April run](https://github.com/TheTexta/bot-or-not-mcgill/blob/5539649f4757570eab0c1bdc8d304597492d7aa4/runs/20260404T162558Z-both-official-first-optimize/summary.json)
 selected the tree ensemble for both languages.
 
 ## Selecting models and thresholds
 
-An official shard is one supplied, labelled dataset: account profiles and post
-timelines associated with a collection window and topics. The official-first
+Each official shard is a labelled dataset of account profiles and post timelines
+collected over a particular period and around particular topics. The official-first
 workflow uses English shards 1, 3 and 5, and French shards 2, 4 and 6. It validates
-on one whole shard at a time while fitting on the other two. This preserves
-collection boundaries during selection rather than mixing accounts from every
-collection into each fold. The aim is to favour models that work across
-collections, not just within one.
+on one whole shard at a time and fits on the other two. Keeping each collection
+together lets me compare how candidates perform on a collection they haven't seen
+during that fit.
 
-Selection follows the challenge's utility score, `2TP − 6FP − 2FN`, rather than
-maximising F1. A false accusation against a human costs three times the penalty
-for missing a bot. Each candidate's out-of-fold probabilities are used to choose a
-threshold; the candidate with the highest utility wins, with fewer false positives
-preferred in a tie. Thresholds are selected separately for English and French so
-each language's validation predictions determine its own operating point rather
-than assuming a shared probability scale or cutoff.
+I optimised the challenge's utility score, `2TP − 6FP − 2FN`, rather than
+maximising F1. The score penalises flagging a human three times as much as missing
+a bot. The workflow chooses a threshold from each candidate's out-of-fold
+probabilities. It picks the candidate with the highest utility and prefers fewer
+false positives in a tie. Thresholds are selected separately for English and
+French. Each cutoff comes from validation predictions for that language, so the
+workflow doesn't assume that the probability scales are the same.
 
 **These out-of-fold predictions are selection data, not an independent final
-test.** Model choice, ensemble weights and thresholds all use them. After selection,
-the estimator is refit on the combined official training data for its language.
-The workflow records configurations, selection reports, model bundles and
-prediction artifacts. These make the choices inspectable and support future
-reproduction; they do not establish that the historical numbers have been
-reproduced.
+test.** I used them to choose the models, blend weights and thresholds. After
+selection the workflow refits each model on all official training data for its
+language. It saves configurations, selection reports, model bundles and prediction
+files so I can inspect the choices or try to repeat the run. Those files alone
+don't show that the April scores have been reproduced.
 
 <Figure
   src="/projects/posters/bot-or-not.png"
-  alt="Official shards feed grouped validation, which selects a model and threshold. The model refits on official data; overlapping practice results remain separate from independent evaluation."
+  alt="The workflow holds out official shards in turn to select a model and threshold, then refits on the combined official data. The overlapping practice results are shown separately and cannot establish independent performance."
   width={1600}
   height={1000}
-  caption="The saved official-first workflow separates model selection from practice reporting. A separate practice filename does not guarantee independent content."
+  caption="I chose the models and thresholds on the official data. I later found many of the same timelines in the practice files."
 />
 
 ### Training-command differences
 
-The lower-level training command can reserve a stratified primary holdout before
-model and threshold selection. The saved official-first run instead uses whole
-official shards for selection and has no additional primary holdout
-(`selected_holdout` is null). The pinned
+The lower-level training command can set aside a stratified primary holdout before
+choosing a model or threshold. The saved official-first run used whole official
+shards for selection and reserved no extra holdout. Its `selected_holdout` field is
+null. The pinned
 [modeling tests](https://github.com/TheTexta/bot-or-not-mcgill/blob/5539649f4757570eab0c1bdc8d304597492d7aa4/tests/test_modeling.py)
-check that reserved holdout accounts stay out of selection-time fitting and that
-predefined official fold IDs are respected. Those tests verify split behaviour,
-not numerical reproduction of the saved scores.
+check that selection-time fits exclude any reserved holdout accounts and respect
+predefined official fold IDs. They don't check whether a rerun yields the saved
+scores.
 
 ## Finding overlap in practice data
 
 **The checked-in practice datasets contain extensive content overlap with official
-training inputs, so the saved practice scores cannot serve as evidence of
-generalisation to unseen content.** A different filename or account ID is not
-enough to establish independence.
+training inputs.** A new filename or account ID doesn't make a timeline
+independent. The saved practice scores can't show how well the models generalise
+to unseen content.
 
-The table pairs historical results from
-`20260404T162558Z-both-official-first-optimize` with an October 2026 audit of the
-checked-in inputs. The audit did not establish byte-for-byte identity with the
-historical run or reproduce its numerical scores.
+The table pairs saved scores from `20260404T162558Z-both-official-first-optimize`
+with overlap counts from an October 2026 audit of the checked-in inputs.
+The audit did not establish byte-for-byte identity with the files used in April
+or reproduce the saved scores.
 
 {<div className="my-4 overflow-x-auto">
 
   <table className="w-full border-collapse text-left text-sm leading-relaxed">
     <caption className="mb-3 text-left text-muted">
-      Saved practice results and checked-in input overlap—not an independent assessment.
+      Saved practice scores alongside exact timeline matches in the checked-in
+      files. These scores do not establish performance on unseen content.
     </caption>
     <thead>
       <tr className="border-b border-ink">
@@ -166,84 +165,82 @@ historical run or reproduce its numerical scores.
   </table>
 </div>}
 
-This finding changes what those results support. It does not measure how much
-overlap affected the scores, nor establish that every official validation fold was
-invalid. The original practice reports remain unchanged, with their scope
-explained here rather than retroactively relabelled as independent results.
+I didn't measure how much the overlap affected the scores. The practice comparison
+also doesn't show that every official validation fold was invalid. I kept the
+original practice reports and described their limits here.
 
 ### Overlap audit method
 
-The October 2026 audit inspected checked-in inputs at revision
-`5539649f4757570eab0c1bdc8d304597492d7aa4`. It compared SHA-256 fingerprints of
-sorted complete post-text lists, ignoring post order but preserving repeated
-occurrences. It did not normalise case or whitespace. A separate fingerprint
-compared canonical full profile/post payloads with account and post identifiers
-excluded, retaining timestamps and other fields.
+For the October 2026 audit, I checked the inputs at revision
+`5539649f4757570eab0c1bdc8d304597492d7aa4`. I compared SHA-256 fingerprints of each
+account's complete list of post texts. I sorted the lists but kept repeated posts
+and didn't normalise case or whitespace. For the second fingerprint, I put the
+full profile and posts in a canonical form and removed account and post IDs. I
+kept timestamps and other fields.
 
-The 252 English timeline matches were against official shards 1, 3 and 5; none
-were identical full records. The 164 French timeline matches were present against
-official shard 2 alone; 131 also matched the ID-stripped full payload. The
-historical reports name the same dataset IDs, but lack saved input checksums to
-establish historical-byte parity. These checks identify exact content reuse in
-the inspected files, not a reconstruction of the training run.
+I found 252 English timeline matches in the comparison with official shards 1,
+3 and 5, but none were identical full records. There were 164 French timeline
+matches against official shard 2 alone. Of those,
+131 also matched the ID-stripped full payload. The historical reports name the
+same dataset IDs but give no checksums for the files used in that run. The finding
+applies to the inspected files. It doesn't tell me which bytes the April run used.
 
 ### Later full-input audit
 
-**Local follow-up, reviewed November 23, 2026:** the later audit covers all six
-official shards and both practice files, including French shards 4 and 6 that
-were outside the earlier raw-content comparison. Against all same-language
-official inputs, it finds exact text-timeline matches for **252/275 English**
-and **164/171 French** practice accounts. Of the French matches, **131** also
-match the ID-stripped full profile/post payload, including timestamps and other
-non-ID fields; the English text matches are not identical full records.
+In the local follow-up reviewed November 23, 2026, I checked all six official
+shards and both practice files. That included French shards 4 and 6, which were
+outside the earlier raw-content comparison. I found exact text-timeline matches
+for **252/275 English** and **164/171 French** practice accounts against the
+official shards for their language. Of the French matches, **131** also matched
+on the full profile and post data, including timestamps and other non-ID fields.
+That comparison strips out IDs. The English text matches are not identical full
+records.
 
-The later audit records input and label checksums in a sanitized local report.
+The later audit records input and label checksums in a sanitised local report.
 Those hashes identify its current inputs, not the April training bytes.
-This follow-up has not reproduced the saved scores or established independent
-performance. Its audit and split-guard source remain local; the public
-commit-pinned reports and tests above document the earlier revision, not this
-follow-up.
+The follow-up has not reproduced the saved scores or measured performance on
+independent accounts. At the time of the November review, the audit and
+split-guard code was local. The public reports and tests linked above cover
+the earlier revision.
 
 ## Preventing overlap in future runs
 
-Consider an account copied into a practice file under a new ID but with an
-identical list of post texts. An ID-only check would accept it as a new example.
-The local follow-up implementation instead treats it as an exact alias, alongside
-accounts sharing an ID.
+Take an account copied into a practice file under a new ID but with an identical
+list of post texts. Checking IDs alone would miss the copy. The split guard
+treats those records as exact aliases. It also groups accounts that share an ID.
 
-**Exact aliases stay together during splitting, and incompatible predefined
-boundaries fail before fitting.** Generated outer holdout and out-of-fold splits
-keep alias groups intact. If an alias crosses fixed official-shard, train/practice
-or primary/auxiliary boundaries, the workflow stops rather than quietly moving or
-dropping records. Conflicting labels within an alias group also stop the run. The
-shipped overlapping official/practice pairing therefore cannot pass the current
-optimisation guard unchanged.
+Generated outer holdout and out-of-fold splits keep exact aliases together. If
+aliases cross a fixed official-shard, train/practice or primary/auxiliary boundary,
+the workflow stops before fitting. It doesn't move or drop records to make the
+split pass. It also stops if aliases have conflicting labels. The supplied
+official and practice files fail the current optimisation guard because they
+overlap.
 
-The follow-up audit records input and label checksums, overlap counts and label
-conflicts without publishing account records. These local safeguards postdate the
-pinned historical run and tests above; they do not turn its saved practice results
-into an independent assessment.
+The follow-up report lists input and label checksums, overlap counts and label
+conflicts without publishing account records. I added these safeguards after the
+pinned historical run and tests above. They don't make the old practice scores
+an independent assessment.
 
 ### Evaluating on independent accounts
 
-The remaining assessment needs to happen in this order:
+To measure performance on independent accounts, I still need to:
 
-1. **Freeze the inputs and grouping rules.** Record checksums, label provenance and
-   source/entity groups, with a declared near-duplicate policy. Exact matching
-   misses paraphrases, edited timelines and other near duplicates.
+1. **Freeze the inputs and grouping rules.** Record checksums, where the labels
+   came from, how accounts are grouped by source or entity, and the policy for
+   near duplicates. Exact matching misses paraphrases, edited timelines and other
+   near duplicates.
 2. **Reserve assessment data before selection.** Use independently labelled
-   accounts with appropriate separation from development data, keeping their
-   results out of model, ensemble-weight and threshold decisions.
-3. **Fit within the permitted training partitions.** Learn TF-IDF vocabularies,
-   SVD projections, scaling, calibration and models only from allowed training
-   accounts. Internal probability calibration currently uses ungrouped folds;
-   aliases can cross those internal folds, affecting the probabilities used for
-   threshold selection. The protected outer boundaries still apply, but making
-   calibration itself group-aware remains a separate modelling follow-up.
-4. **Assess the fixed system on the reserved accounts.** Record per-language
-   confusion counts, utility and F1 with the frozen model and threshold choices,
-   without using those results to promote another candidate.
+   accounts kept separate from development data. Keep the assessment results out
+   of model, ensemble-weight and threshold decisions.
+3. **Fit within the permitted training partitions.** Learn the TF-IDF
+   vocabularies, SVD projections, scaling, calibration and models only from the
+   allowed training accounts. Internal probability calibration still uses
+   ungrouped folds. Aliases can cross those folds, affecting the probabilities used
+   for threshold selection. The outer splits still keep aliases together. Grouping
+   the internal calibration folds is separate work.
+4. **Assess the fixed system on the reserved accounts.** Record confusion
+   counts, utility and F1 for each language using the frozen model and threshold.
+   Don't use the results to choose another candidate.
 
-That assessment has not been run. The result I can currently defend is a
-model-comparison pipeline with recorded decisions and increasingly careful
-data-splitting safeguards; independent predictive performance remains unresolved.
+That assessment has not been run. I still don't know how well either model
+would classify accounts it hasn't seen before.

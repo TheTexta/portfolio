@@ -15,7 +15,7 @@ import history from "@/public/projects/bur1alrites/homepage-history/sources.json
 
 <Lead>
   {
-    "A video-led portfolio for Allie's live lighting work, combining a reactive 3D environment, a projector room, and an automated media-processing pipeline."
+    "I built Allie a site for her live lighting work. You can bend the opening reel with your pointer and walk through a room lit by one of her clips. An automated media-processing pipeline prepares her uploads for playback."
   }
 </Lead>
 
@@ -25,26 +25,28 @@ import history from "@/public/projects/bur1alrites/homepage-history/sources.json
 
 ## Translating Allie's work into a website
 
-My friend Allie creates real-time, audio-reactive lighting for events. She wanted a
-site that responded like her shows: an environment visitors could affect, rather
-than a static collection of clips. Her work inspired a response driven by video
-brightness, pointer movement and clicks.
+My friend Allie creates real-time, audio-reactive lighting for events. She
+wanted visitors to change what happened on the page, as the audio changes the
+lighting at her shows. On the site, the footage itself drives the shapes on
+screen, and the visitor can change them by moving or clicking the pointer.
 
-Allie chose the typeface and supplied visual references. I designed and developed
-the interface, Three.js scenes and media pipeline around that starting point.
+Allie chose the typeface and supplied the visual references. I designed and
+built the interface, the Three.js scenes and the video upload and processing
+workflow.
 
 <Figure
   src="/projects/bur1alrites/write-up/hero.webp"
-  alt="The bur1alrites wordmark glowing over a grainy, black-and-white video background."
+  alt="White bur1alrites lettering glows at the centre of a grainy black-and-white reel."
   width={1440}
   height={1000}
-  caption="The opening reel behind Allie's chosen typeface."
+  caption="I set the wordmark in Allie's chosen typeface against the opening reel."
 />
 
-The homepage started with a concrete texture and the name in one corner. I moved
-the wordmark to the centre of the reel, then brought both into Three.js. The
-video versions below show the same frame. Swipe or drag to compare them, or
-click the left or right side to step through the designs.
+The first homepage put the name in the top left of a dark concrete panel. I
+moved the wordmark to the centre of the reel, then brought both into Three.js.
+The captures below show the same reel frame in each version that uses video.
+The dates are commit times. Swipe or drag to compare the designs, or click
+either side to step through them.
 
 <HomepageHistory
   basePath="/projects/bur1alrites/homepage-history"
@@ -53,24 +55,27 @@ click the left or right side to step through the designs.
 
 ## Building the reactive scene
 
-I used Three.js through React Three Fiber to give the background real depth. The
-video plays on a subdivided plane behind the wordmark. A [vertex shader](https://github.com/TheTexta/bur1alrites/blob/33591fd36f586567a7d7ac058bf8bac9047d73a5/src/app/room.tsx#L309-L363)
-converts the video's colour samples into linear-light luminance, then smooths
-neighbouring samples so fine detail does not turn into a jagged surface. That
-smoothed brightness pushes the mesh forward: highlights lift while dark areas
+I used Three.js through React Three Fiber to play the reel on a subdivided
+plane behind the wordmark. A [vertex shader](https://github.com/TheTexta/bur1alrites/blob/33591fd36f586567a7d7ac058bf8bac9047d73a5/src/app/room.tsx#L309-L363)
+converts video colour samples to linear-light luminance. It blends neighbouring
+samples to keep fine details from forming jagged peaks in the mesh. The
+smoothed brightness determines the depth: highlights lift while dark areas
 stay flat.
 
-Pointer input modifies that same relief. I raycast the pointer onto the video
-plane to locate the interaction within the image, then ease in a soft, local
-amplification around it. A click sends an expanding, fading ring out from that
-point. Both effects multiply the brightness-driven displacement rather than
-adding an unrelated distortion, so the footage still determines the surface's
-shape. The camera also drifts with the pointer, creating parallax between the
-background, floating wordmark and foreground objects.
+I raycast the pointer onto the video plane to find the corresponding point in
+the image. I ease in an extra lift around that point. A click sends out a ring
+that expands and fades. Both effects multiply the brightness-driven
+displacement, so they change how far the bright parts move. The camera shifts
+with the pointer too. The reel, the floating wordmark and the objects in
+front move past each other at different rates.
+
+I rendered the inspection below locally with neutral materials and no bloom.
+The camera looks across the opening scene so you can see where the lettering
+floats in front of the displaced mesh.
 
 <Figure
   src="/projects/bur1alrites/write-up/scene-inspection.webp"
-  alt="An off-angle inspection of the actual home scene: a wireframe video plane, floating wordmark, floor artwork, grid, and camera guides."
+  alt="An off-angle inspection of the actual home scene: a wireframe video plane behind the floating wordmark, with floor artwork, a grid and camera guides below."
   width={1600}
   height={1000}
   caption="The displaced video mesh with wireframe and camera guides."
@@ -78,99 +83,96 @@ background, floating wordmark and foreground objects.
 
 ## Presenting video spatially
 
-The desktop gallery introduces spatial depth before a visitor enters the projector
-room. Its preview planes sit in front of the background, so camera movement
-produces parallax between them. Inverted previews reveal their colour and play on
-hover or keyboard focus; choosing a clip opens that video in the room.
+In the desktop gallery, the clip previews sit on planes in front of the reel.
+They shift against it as the camera moves. The previews start as inverted
+stills. Hover over a clip or focus it with the keyboard to play it in colour.
+Select it to open that video in the projector room.
 
 <Figure
   src="/projects/bur1alrites/write-up/gallery.webp"
-  alt="Inverted video thumbnails arranged in columns over the reactive background."
+  alt="Columns of inverted video thumbnails over the black-and-white background reel."
   width={1440}
   height={1000}
-  caption="Inverted previews arranged in front of the background plane."
+  caption="The desktop gallery before hover, with inverted stills in front of the reel."
 />
 
-The room makes the footage a source of light within a space, echoing how Allie's
-lighting changes the environment around it. Unlike the reactive background, its
-screen stays flat. I downsample video frames to an 8 × 8 image and average their
-colour and luminance, then ease the room light towards those values. The floor
-reflects the screen, while boosted highlights and bloom let its glow extend beyond
-the image. On desktop, visitors can also click to look around and use WASD to move
-through the room.
+In the projector room, I use Allie's footage as the light source. Unlike the
+reactive background, its screen stays flat. I downsample video frames to an
+8 × 8 image and average their colour and luminance. I ease the room light
+towards that colour and brightness. The floor reflects the screen. I boosted
+the highlights and used bloom so bright patches glow past their edges. On
+desktop, click to look around and use WASD to move.
 
-The supplied footage was heavily compressed. I used animated grain to make the
-artifacts less conspicuous and give the projection a texture that suited the
-material. The noise changes over time inside the screen's material shader,
-working with the source rather than presenting it as a pristine digital screen.
+The supplied footage was heavily compressed. I added animated grain in the
+screen's material shader to make compression artefacts less visible. In the
+comparison below, the clear circle shows the same footage without the added
+grain. I increased the grain strength so you can see the difference at article
+size.
 
 <GrainDemo />
 
 <Figure
   src="/projects/bur1alrites/write-up/projector.webp"
-  alt="A video projected inside a dark 3D room, with grain, glowing highlights, and reflections."
+  alt="A grainy projection with glowing white patches reflected on the floor of a dark 3D room."
   width={1440}
   height={1000}
-  caption="The selected clip, its reflection and the glow around the projection."
+  caption="The dj blast + JARTIN performance clip in the projector room. You can see the screen reflected in the floor."
 />
 
-On mobile, visitors browse the same archive in a responsive grid. Tapping a clip
-plays or pauses it inline, revealing its colour; starting another stops the
-previous preview. Gallery taps keep visitors on the page rather than opening the
-projector room. The reactive opening scene remains available when WebGL and the
-visitor's motion preference allow it.
+On mobile, I use a grid that adjusts to the screen width. Tapping a clip
+plays or pauses it inline. You stay in the gallery, where clips play in
+colour one at a time. The opening scene still reacts when the browser
+supports WebGL and the visitor allows motion.
 
 ## Managing video and rendering costs
 
-Video decoding and the 3D scene compete for browser resources. A viewport pool
-preloads previews in and just outside the viewport at the lowest HLS rendition,
-with a short buffer. On desktop, the active preview is the hovered or
-keyboard-focused card: only that gallery video plays and uploads frames to its
-scene texture. Inactive previews stop buffering after their first frame is ready,
-and scrolling cards out of the preload area releases their streams and video
-resources. Opening the projector room also pauses the background video and freezes
-the covered scene's render loop.
+I limit how many clips the browser loads while it draws the 3D scene. The
+video pool preloads clips in or just outside the viewport at the lowest HLS
+rendition, with a short buffer. On desktop, the active preview is the hovered
+or keyboard-focused card. Only that video plays and uploads frames to its
+texture. Other previews stop buffering once their first frame is ready.
+When a card scrolls out of the preload area, the pool releases its stream and
+video player. Opening the projector room pauses the background video and stops
+the scene behind it from rendering.
 
-Rapid scrolling creates an ownership problem: a stream can finish attaching after
-its card has left and returned with a new player. The [viewport video pool](https://github.com/TheTexta/bur1alrites/blob/33591fd36f586567a7d7ac058bf8bac9047d73a5/src/lib/viewport-video-pool.ts)
-checks instance identity before accepting that completion and destroys stale
-controllers. Its [lifecycle regression test](https://github.com/TheTexta/bur1alrites/blob/33591fd36f586567a7d7ac058bf8bac9047d73a5/src/lib/viewport-video-pool.test.ts)
-recreates that sequence and checks that the old controller is destroyed while the
-replacement remains alive.
+If a card scrolls out of range and back, its old stream can finish attaching
+after the pool has created a replacement player. The [viewport video pool](https://github.com/TheTexta/bur1alrites/blob/33591fd36f586567a7d7ac058bf8bac9047d73a5/src/lib/viewport-video-pool.ts)
+checks whether the player is still current before accepting the stream. Its
+[lifecycle regression test](https://github.com/TheTexta/bur1alrites/blob/33591fd36f586567a7d7ac058bf8bac9047d73a5/src/lib/viewport-video-pool.test.ts)
+recreates that sequence and checks that the pool destroys the old controller
+and keeps the replacement.
 
 ### Playback lifecycle checks
 
-Recovery is bounded: an active preview gets at most two delayed automatic retries,
-with a stalled stream replaced if playback stops progressing. Leaving the preload
-area or hiding the page cancels pending work. Autoplay denial does not start a
-retry loop, and posters stay visible until playback presents a frame. The same
-pool handles inline mobile previews; tests also cover rapid leave and re-entry
-while a play promise is pending.
+An active preview gets at most two automatic retries, each after a delay. If
+playback stalls, the pool replaces the stream. It cancels pending work when
+the card leaves the preload area or the page is hidden. If the browser blocks
+autoplay, the pool doesn't retry. The poster stays visible until playback shows
+a frame. The pool also handles inline mobile previews. The tests cover a card
+leaving and re-entering the preload area while its play promise is pending.
 
 ### Adaptive scene quality
 
 A separate [quality controller](https://github.com/TheTexta/bur1alrites/blob/33591fd36f586567a7d7ac058bf8bac9047d73a5/src/app/scene-quality-controller.ts)
-responds to sustained frame times by reducing pixel ratio, reflection resolution
-and bloom work. It waits longer before upgrading than downgrading: a brief
-improvement should not immediately raise quality and trigger another slowdown.
-The lowest preset also stops video-colour sampling for the room light, retaining
-a dim baseline instead.
+reduces the pixel ratio, reflection resolution and bloom work when frames
+take too long to draw. It requires a longer run of fast frames to raise
+quality again, so a brief improvement doesn't trigger another slowdown. At
+the lowest preset, I keep the room light dim and skip sampling video colours.
 
 The linked source and tests are pinned to the October implementation. Mocked
-playback and [synthetic-frame tests](https://github.com/TheTexta/bur1alrites/blob/33591fd36f586567a7d7ac058bf8bac9047d73a5/src/app/scene-quality-controller.test.ts)
-check lifecycle and quality policies, not real-device codec support or GPU
-performance.
+playback tests check how the pool handles players, and
+[synthetic-frame tests](https://github.com/TheTexta/bur1alrites/blob/33591fd36f586567a7d7ac058bf8bac9047d73a5/src/app/scene-quality-controller.test.ts)
+check when quality changes. These tests don't measure GPU performance or check
+codec support on real devices.
 
 ## Publishing and maintaining the work
 
-Next.js keeps public pages and admin routes in one app. Allie can upload MOV or MP4
-masters through multipart transfers to R2. A separate FFmpeg worker prepares HLS
-playback renditions and posters while preserving the masters, so she does not
-have to prepare browser-ready versions by hand. Failed parts and finalization can
-be retried while the page stays open; upload sessions are not restored after a
-reload.
+I put the public site and the admin pages in one Next.js app. Allie can upload
+MOV or MP4 masters in parts to R2. A separate FFmpeg worker makes the HLS
+renditions and posters and leaves the masters intact. Allie can retry failed
+parts or a failed finalisation while the upload page stays open. Reloading
+the page loses the upload session.
 
-This was my first Three.js project. The central lesson was that the scene and its
-media players could not be designed separately: deciding which video owned a
-texture, when it could play and when to release it became as important as building
-the scene itself.
+This was my first Three.js project. Making the reel bend under the pointer
+was one part of it. Once several clips shared a scene, I had to decide which
+player supplied frames to each texture, when it could play and when to release it.

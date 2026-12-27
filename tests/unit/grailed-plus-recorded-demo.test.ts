@@ -45,5 +45,7 @@ it("places the recording alongside the write-up's confidence-group explanation",
     article.indexOf("## Returning results"),
   );
   expect(article).toContain("real MobileCLIP-S1 scores");
-  expect(article).toContain("not measured inference latency");
+  expect(article.replace(/\s+/g, " ")).toContain(
+    "It doesn't show how long the model took to score the photos.",
+  );
 });

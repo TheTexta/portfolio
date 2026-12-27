@@ -19,159 +19,130 @@ import RecordedComparison from "@/app/components/projects/grailed-plus/grailed-p
 
 <Lead>
   {
-    "I extended Grailed Plus with cross-market comparison and local image matching, using a packaged worker for inference and a separate Node.js gateway for eBay retrieval. Metadata results appear first and remain usable when refinement fails or times out."
+    "I extended Grailed Plus with cross-market comparison and local image matching. In the version I maintain, Depop and eBay matches appear alongside a Grailed listing while the extension scores the photos."
   }
 </Lead>
 
 </header>
 
-The maintained extension and gateway source is private. This article describes
-that implementation, not verified feature coverage of the current store package.
-The interactive demos use sample listings; the photo-only example replays
-recorded worker scores.
+Two sellers can give the same pair of jeans different titles. Two pairs can
+look almost identical in a photo and come from different brands. I use both
+the listing details and the photos to rank the results.
 
-Comparing resale listings means working with inconsistent information. The same
-item can appear under different titles, photographed against different backgrounds.
-Conversely, two items can look alike while differing in product type or brand.
-A useful comparison needs both the listing's description and its appearance.
+A packaged worker scores photos in the browser. A separate Node.js gateway
+retrieves eBay listings. The maintained extension and gateway source is private.
+This article describes that code. I haven't verified which features the
+current store package includes. The interactive demos use sample listings.
+The photo-only example replays recorded worker scores.
 
-Its price-history functionality originated in
-[RVRX/grailed-plus](https://github.com/RVRX/grailed-plus). My comparison work
-centres on finding plausible candidates, refining their order and keeping the
-results usable when a slower stage fails. The prices provide asking-price
-context, not sold values, appraisals or match probabilities.
+The extension's price-history functionality originated in
+[RVRX/grailed-plus](https://github.com/RVRX/grailed-plus). The comparison shows
+asking prices. They don't tell a shopper what an item sold for, what it's worth
+or how likely the listings are to match.
 
 ## Combining metadata and image similarity
 
-The first pass uses the active listing's title, product type, brand and available
-marketplace details to retrieve and rank candidates. Results are divided into
-confidence groups so stronger product evidence takes precedence over a merely
-similar photograph.
+The extension uses the active listing's title, product type, brand and available
+marketplace details to find and rank candidates. It sorts them into confidence
+groups so listings with stronger product evidence come first.
 
-The second pass uses **MobileCLIP-S1** to represent images as numerical vectors.
-Comparing these embeddings provides an additional signal about visual similarity.
-I apply that signal to a bounded shortlist rather than running image inference
-across every possible result.
+I run **MobileCLIP-S1** on a limited shortlist. The model turns each photo into a
+numerical vector, or embedding. The extension compares the embeddings to score
+visual similarity.
 
-Visual scores refine the order **within confidence groups**. They cannot move a
-candidate from a weaker group ahead of a stronger one. This preserves the
-metadata ranking's structure while allowing appearance to distinguish candidates
-with comparable product evidence.
+I use those scores to reorder candidates **within confidence groups**. A more
+similar photo can move a candidate up in its group. Weaker groups still appear
+below stronger ones.
 
 <RecordedComparison />
 
-These groups express the application's ranking rules. Whether they correspond
-well to the items a buyer considers comparable needs evaluation against human
-judgments.
+In this example, the two strong candidates swap places. The Overzeas jeans move
+to the top of the weak group and stay below both strong candidates. I'd need
+independent judgements to know whether these groups reflect what buyers consider
+comparable.
 
 ## Returning results before refinement finishes
 
-Image inference introduces another model to load and another stage that can
-take time or fail. I keep it outside the critical path for displaying the first
-results.
-
-Metadata matches render first. **ONNX Runtime runs image inference in an extension
-worker**, and the visible ranking updates as scores arrive. Refinement has a
-time budget; if it fails or runs out of time, the metadata results remain
+I show the metadata matches without waiting for the model to load. **ONNX Runtime
+runs image inference in an extension worker**, and the ranking updates as scores
+arrive. If refinement fails or uses up its time budget, the metadata results stay
 available.
-
-This makes the image stage an optional refinement of an existing result set.
-It also avoids making one slow or unavailable stage determine whether the
-comparison panel can show anything useful.
 
 ## Dividing work between the extension and gateway
 
-The extension reads the active Grailed listing, presents results and computes
-image embeddings locally. Marketplace retrieval still uses network requests.
-Depop retrieval runs from the browser; eBay requests pass through a separate
-Node.js gateway.
+The extension reads the active Grailed listing, shows the results and computes
+image embeddings on the device. It queries Depop from the browser and sends eBay
+requests through a separate Node.js gateway.
 
-The gateway keeps eBay API credentials out of the distributed extension and
-handles OAuth token reuse, category resolution, and text and image searches.
-Category resolution can fall back to unconstrained search; text and image
-search run as separate branches.
+I keep eBay API credentials in the gateway, out of the distributed extension.
+The gateway reuses OAuth tokens and can search without a category if it can't
+resolve one. It runs text and image searches separately.
 
-For example, if text search finishes while image search reaches the request
-deadline, the gateway can return the completed text candidates with a partial
-outcome. Completed image candidates can likewise survive a text timeout.
-Unfinished work is cancelled, and deadline-truncated results are not cached.
-The useful result does not depend on every branch completing successfully.
+If image search times out, the gateway can still return the text matches.
+If text search times out, it can still return the image matches. The gateway
+cancels unfinished work, marks the results as partial and skips the cache
+for that response.
 
-Local embedding inference and remote image search are separate operations.
-An eBay image query can send listing-image data through the gateway. Keeping
-inference on-device therefore does not make the complete comparison workflow
-local.
+An eBay image query can send listing-image data through the gateway. Computing
+embeddings on the device does not make the complete comparison workflow local.
 
-Because the gateway can fetch images, its network boundary needs its own
-controls. Image retrieval is restricted to approved marketplace hosts, rejects
-redirects and enforces a download-size limit. Gateway tests exercise those
-restrictions separately from the extension's ranking and interaction tests.
+The gateway only downloads images from approved marketplace hosts. It rejects
+redirects and caps the download size. Gateway tests cover those restrictions.
+The extension has separate ranking and interaction tests.
 
 ## Keeping results attached to the active listing
 
-A buyer can navigate to another listing while a comparison is still running.
-If listing A's image scores arrive after listing B has opened, they must not
-reorder B's results.
+If a buyer opens listing B before listing A's image scores arrive, those scores
+mustn't reorder B's results. I invalidate the old request and apply scores only
+to the active one.
 
-The comparison controller invalidates obsolete requests and applies refinements
-only to the active request. Its regression tests cover late results from an
-earlier listing, scores arriving before refinement completes, exhaustion of the
-time budget, and preservation of confidence groups during reordering.
-
-The streaming case matters because a final-state assertion alone could pass
-even if the interface waited for the entire refinement step. The test checks
-that scores affect visible results before the refinement promise resolves,
-protecting the progressive behaviour the interface depends on.
+The regression tests cover late results, timeouts and confidence groups. One
+test checks that arriving scores change the visible order before the refinement
+promise resolves. A check of the final order alone would miss an interface that
+waited for all the scores.
 
 ## Presenting price context
 
-The extension also brings price history and currency conversion into the
-listing page. Price history requires care because the available data establishes
-the order of historical prices without providing an exact timestamp for every
-change. The chart labels interpolated dates as estimates.
-
-That distinction affects how someone reads a price change. An estimated date
-should not appear to establish precisely when a seller changed the price.
+The extension shows price history and currency conversion on the listing page.
+The price history data tells me the order of changes. Where it lacks an exact
+timestamp, the chart labels the interpolated date as an estimate.
 
 ## Demonstrating the product and evaluating the ranking
 
 The [product page](/grailed-plus) reuses the extension's renderer, styles,
-currency helpers and theme engine. Its interactive examples use deterministic
-sample listings and simulated transitions, so visitors can inspect the
-interface without installing the extension. The examples do not retrieve live
-marketplace results.
+currency helpers and theme engine. I use deterministic sample listings and
+simulated transitions so visitors can try the interface without installing the
+extension. The examples don't query live marketplaces.
 
-The photo-only comparison above replays real MobileCLIP-S1 scores recorded with
-the production ONNX worker, using descriptive sample metadata and licensed
-photographs. It demonstrates the ranking change, not measured inference latency
-or evidence of improved relevance across a representative catalogue.
+The photo-only comparison replays real MobileCLIP-S1 scores from the production
+ONNX worker. It pairs descriptive sample metadata with licensed and public-domain
+photos. I set the playback speed so you can follow the changes in order.
+It doesn't show how long the model took to score the photos.
 
-The next evaluation should compare metadata-only ranking with image refinement
-on a representative set of listings and independently judged matches. It should
-also measure time to preliminary results and refinement behaviour across devices.
-That would establish whether the additional image stage produces better
-comparisons, and what it costs the browsing experience.
+I'd compare metadata-only ranking with image refinement on a representative set
+of listings with independent match judgements. I'd also measure the wait for
+first results and how refinement behaves across devices.
 
 ### Implementation scope
 
-The source, demonstrations and distributed packages have separate evidence:
+- **Maintained implementation.** Controlled regression tests cover the
+  comparison rules and failures in the worker and gateway. Live marketplace
+  compatibility and deployed access controls need separate checks.
+- **Recorded example.** The bundled recording replays worker scores with sample
+  metadata on a fixed animation timeline. The other interactive demos simulate
+  both results and transitions.
+- **Gateway rollout.** For the November 2, 2026 gateway rollout at `4845673`,
+  the checks covered health, denial of an invalid admin request and a controlled
+  eBay text search. They didn't cover remote-image acceptance or a full live
+  shopper workflow. Separate checks compared the hosted demo's revision and
+  file contents with the expected version.
+- **Store package.** The Chrome Web Store package needs its own version and
+  feature checks. Firefox build support alone doesn't establish a Firefox store
+  release.
 
-- **Maintained implementation:** the comparison rules, worker and gateway
-  failure cases described above have controlled regression tests. Those tests
-  do not verify live marketplace compatibility or deployed access controls.
-- **Recorded example:** the bundled photograph sequence uses real worker
-  scores with sample metadata. Its animation timing is authored, not measured
-  processing time. The other interactive demos simulate results and transitions.
-- **Dated rollout records:** the November 2, 2026 gateway rollout at `4845673`
-  checked health, invalid-admin denial and a controlled eBay text search. It did
-  not exercise remote-image acceptance or a complete live shopper workflow.
-  Hosted sample-demo revision and byte parity were checked separately.
-- **Store package:** a particular Chrome Web Store package still needs separate
-  version and feature verification. Firefox build support does not establish a
-  Firefox store release.
-
-A November 22 local gateway follow-up adds byte-bounded upstream response reads
-and controlled logging fields. It has offline verification, not deployment
-acceptance; its provisional endpoint limits still need representative
-response-size evidence. None of these implementation or demo checks establishes
-buyer adoption, time saved or improved ranking relevance.
+A November 22 local gateway follow-up caps the bytes read from upstream
+responses and limits the fields the gateway logs. I tested this change offline.
+I haven't verified it in production. The limits are provisional. I still need
+to compare them with typical response sizes for each endpoint. These checks
+don't tell me whether buyers use the extension, save time or get more
+relevant matches.

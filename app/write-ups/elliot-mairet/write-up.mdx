@@ -17,57 +17,60 @@ import {
 </ProjectMeta>
 
 <Lead>
-  {"A photography portfolio using palette extraction for novel navigation"}
+  {
+    "Pick a colour in one of Elliot's photographs and follow it through his archive."
+  }
 </Lead>
 
 </header>
-Elliot wanted a modern photography portfolio and I wanted to apply the
-principles from my photo-node gallery in a practical application with
-true mobile device parity.
+
+In Photo Graph I use a single colour to represent each photograph. For Elliot's
+portfolio I wanted someone looking at golden leaves against a blue sky to be
+able to follow either the gold or the blue, even on a phone.
 
 <ProjectPreview projectId="elliotmairet" />
 
 ## Composing the archive homepage
 
-The current homepage groups photographs into recurring colour neighbourhood using
-a deterministic [masonry planner](https://github.com/TheTexta/elliotmairet/blob/aef9eb2cc1cde3b9c79e738fd27ed34ddc03c74a/lib/photographs/plan-colour-masonry.ts)
-that balances palette relationships with uncropped image dimensions and patch
-area, rather than placing every warm photograph in one block. Mobile and desktop
-plans are rendered on the server, so hydration does not rearrange the archive.
-This is a generated composition, not a saved curatorial order: adding photographs
-can move existing ones.
+I wanted similar colours to recur across the homepage without putting every warm
+photograph in one block. The [masonry planner](https://github.com/TheTexta/elliotmairet/blob/aef9eb2cc1cde3b9c79e738fd27ed34ddc03c74a/lib/photographs/plan-colour-masonry.ts)
+groups photographs by palette and uses their uncropped dimensions to limit how
+much room a group takes up. The server renders both the mobile and desktop
+layouts, so the grid doesn't rearrange when the browser starts running JavaScript.
+The planner gives the same catalogue the same layout each time. Add a photograph
+and others can move.
 
 <ColourClustering />
 
-Pages and palette JSON are cached; admin changes invalidate the relevant cache
-tags. The browser reuses that palette data for colour matching while the homepage
-composition refreshes with catalogue updates. This separates layout and discovery
-from image analysis: selecting a colour does not rerun the extractor.
+The site caches its pages and palette JSON. An edit in the admin area invalidates
+the cache entries tagged for that content. The homepage gets a new layout when the
+catalogue changes. The browser uses the cached palettes for colour matching, so
+selecting a swatch doesn't rerun the extractor.
 
 ## Navigating by colour
 
 <PaletteExtraction />
 
-Each photograph starts with suggestions based on its overall palette. Selecting a
-swatch changes the suggestions to photographs with a nearby colour. This gives
-visitors another route through the archive without a separate search interface.
+Each photograph page starts with suggestions based on its whole palette. Select a
+swatch and you get photographs with a colour close to the one you picked. You can
+browse that way without leaving the photograph page for a separate search.
 
 During upload, the [current analyser](https://github.com/TheTexta/elliotmairet/blob/aef9eb2cc1cde3b9c79e738fd27ed34ddc03c74a/lib/palette/analyse-buffer.ts)
-auto-orients the original and samples it at a maximum 256px longest side.
-Modified median cut (MMCQ) produces up to 64 candidates; selection favours
-supported, vibrant and perceptually distinct colours in OKLab. It returns **up
-to five genuine sampled swatches**. Flat or near-monochrome photographs can have
-fewer: no replacement colours are invented.
+auto-orients the original and samples a copy with a longest side of at most
+256px. Modified median cut (MMCQ) produces up to 64 candidate colours. The
+analyser favours vivid colours that have enough pixels to support them and are
+far enough apart in OKLab. It returns **up to five genuine sampled swatches**.
+With a flat or nearly monochrome photograph, the row can have fewer swatches.
 
-The illustration uses that production sampler and analyser on the same golden-leaves
-original, [frozen locally on 23 November 2026](/projects/elliot-mairet/palette-extraction/mmcq-v1/recording.json).
-Its five swatches remain in the
-model's selection order. Population weights are calculated separately by assigning
-every sampled pixel to its nearest selected swatch; they do not determine that order.
+For the illustration, the production sampler and analyser ran on the same original
+photograph of golden leaves. The output was [frozen locally on 23 November 2026](/projects/elliot-mairet/palette-extraction/mmcq-v1/recording.json).
+The five swatches appear in the order the model picked them. To calculate their
+population weights, the analyser assigns every sampled pixel to its nearest
+selected swatch and counts how many each gets. Those counts don't set the order.
 
-The mathematical view follows those same colours into five weighted OKLab
-vectors. Unlike Photo Graph's single mean-colour descriptor, this retains several
-distinct colour regions without preserving their positions in the photograph.
+The next diagram shows the same five colours as weighted OKLab vectors. Photo
+Graph's mean-colour descriptor reduces a photograph to a single colour. Here I
+keep several distinct colours without recording where they appear in the image.
 
 <PaletteVectors />
 
@@ -76,62 +79,61 @@ distinct colour regions without preserving their positions in the photograph.
   alt="A photograph of golden leaves against a blue sky, displayed above five colour swatches."
   width={1440}
   height={1000}
-  caption="Earlier photograph view, from the 2 November 2026 article reference. The five historical swatches also serve as navigation controls."
+  caption="This earlier photograph view comes from the 2 November 2026 article reference. The five swatches let visitors browse by colour."
 />
 
-Matching runs in the browser from cached palette data, so changing the selected
-colour does not need another server request. These are approximate colour
-relationships: they do not identify the same subject or location, and extraction
-alone does not establish that visitors find the suggestions useful.
+Pick the ochre swatch and you'll see other photographs with warm browns and
+golds. The browser already has their palettes. It can find those colours
+without another request, even when the subjects and locations differ.
 
 <Figure
   src="/projects/elliot-mairet/write-up/colour-navigation-figma.png"
   alt="The ochre palette swatch selected above a grid of photographs with warm brown and gold tones."
   width={1440}
   height={1000}
-  caption="Earlier colour navigation, from the 2 November 2026 article reference: selecting a historical ochre swatch brings up related photographs."
+  caption="Selecting the ochre swatch brought up these related photographs in the earlier version. The image comes from the 2 November 2026 article reference."
 />
 
 ## Adding new work
 
-A private admin area handles uploads, photograph details, and site text. The server
-validates uploaded image content before publication, with colour analysis built
-into that workflow.
+Elliot can upload photographs, edit their details and change the site text in a
+private admin area. The server checks the contents of uploaded images and analyses
+their colours before publication.
 
-An image can be accepted even if its publication response never reaches the
-browser. Restarting the entire upload could then create a second photograph. I
-separated preparation, file transfer, and publication in the [upload controller](https://github.com/TheTexta/elliotmairet/blob/aef9eb2cc1cde3b9c79e738fd27ed34ddc03c74a/lib/photographs/upload.ts).
-After transfer, the controller retains the original paths and metadata so a retry
-resends the same publication request instead of uploading another object.
+The server can accept a photograph even if the browser never gets the
+confirmation. Starting the upload again could then create a duplicate. I
+separated preparation, file transfer and publication in the [upload controller](https://github.com/TheTexta/elliotmairet/blob/aef9eb2cc1cde3b9c79e738fd27ed34ddc03c74a/lib/photographs/upload.ts).
+After the file transfers, the controller keeps the original paths and metadata.
+On retry, it sends the same publication request without uploading another copy.
 
 The [retry regression tests](https://github.com/TheTexta/elliotmairet/blob/aef9eb2cc1cde3b9c79e738fd27ed34ddc03c74a/lib/photographs/upload.test.mjs)
-simulate a lost or malformed response and assert that the next request has exactly
-the original publication payload, even if form values have changed. A separate
-case checks that a failed transfer restarts preparation rather than publishing an
-incomplete object. These tests isolate the client controller with request adapters;
-they do not exercise the storage and database services together.
+simulate a lost or malformed response. They check that the controller retries with
+exactly the same publication payload, even when the form has changed. A separate
+test checks that a failed transfer restarts preparation without publishing an
+incomplete object. The tests use request adapters to check the client controller
+on its own. They don't run the storage and database services together.
 
-Supabase holds photograph metadata and admin authentication; Cloudflare R2 stores
-the originals. The server validates image content and publishes metadata and
-palette data through the authenticated workflow. Elliot can add work without a
-site deployment.
+Supabase holds photograph metadata and handles admin sign-in. Cloudflare R2
+stores the originals. The server publishes the metadata and palette data through
+that authenticated workflow. Elliot can add work without redeploying the site.
 
 ## Changing the palette model
 
-The earlier extractor used OKLab k-medoids; its [historical recording](/projects/elliot-mairet/palette-extraction/recording.json)
-remains unchanged. Replacing it meant changing stored palette data, not just
-deploying new code. At the **5 November 2026 palette-only checkpoint**, the
-[rollout record](https://github.com/TheTexta/elliotmairet/blob/aef9eb2cc1cde3b9c79e738fd27ed34ddc03c74a/docs/palette-extraction.md#production-catalogue-backfill--2026-11-05)
-documents 271 checksum-verified originals, unchanged photograph rows and original
-objects after the backfill, and preserved gallery ordering and column geometry at
-1440px and 390px. These checks describe that dated palette-only release, before
-the later colour-neighbourhood layout. Apply and exact rollback were rehearsed in
-isolated PostgreSQL, not by rolling production back.
+The earlier extractor used OKLab k-medoids. Its [historical recording](/projects/elliot-mairet/palette-extraction/recording.json)
+is unchanged. Replacing the extractor meant recalculating the saved palettes as
+well as deploying new code.
+
+The [rollout record](https://github.com/TheTexta/elliotmairet/blob/aef9eb2cc1cde3b9c79e738fd27ed34ddc03c74a/docs/palette-extraction.md#production-catalogue-backfill--2026-11-05)
+for the **5 November 2026 palette-only checkpoint** lists 271 originals verified
+against their checksums. The backfill left the photograph rows and original
+objects unchanged. The gallery kept the same order and column geometry at
+1440px and 390px. That was before the colour-neighbourhood layout. For the
+rehearsal, the change was applied and rolled back to the exact starting state in
+an isolated PostgreSQL database. Production wasn't rolled back.
 
 ## What remains to learn
 
-The delivered archive connects a broad index, individual photographs, and palette
-navigation to one publishing workflow. The remaining questions are where Elliot
-encounters friction while publishing and whether visitors find colour suggestions
-useful. The implementation, controller tests and controlled-change checks do not
-answer those questions; I have not measured them here.
+Once Elliot publishes a photograph, it has its own page in the archive and can
+show up in colour suggestions. The controller tests check upload retries, and the
+rollout checks cover one palette release. I haven't measured where publishing
+might slow Elliot down or whether visitors find the colour suggestions useful.

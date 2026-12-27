@@ -14,7 +14,7 @@ import ShootLifecycle from "@/app/components/projects/discord-shoot-manager/shoo
 
 <Lead>
   {
-    "A Discord bot for TVM, McGill’s student television service, connecting membership verification with private production workspaces. I extended an open-source verification bot with roster administration, shoot management and recovery from interrupted Discord operations."
+    "At TVM, McGill's student television station, we need to know who's on the roster and who's working on each shoot. I adapted an open-source Discord bot to verify members and give crews private production workspaces."
   }
 </Lead>
 
@@ -22,152 +22,119 @@ import ShootLifecycle from "@/app/components/projects/discord-shoot-manager/shoo
 
 ## Connecting membership with production
 
-TVM needs to connect its membership roster with Discord access and give production
-teams private spaces to organise shoots. These are related tasks, but they involve
-different information: who belongs to the organisation, which permissions they
-hold, and which productions they are participating in.
-
-I adapted [EmailVerify](https://github.com/lkaesberg/EmailVerify) as the verification
-foundation, then developed TVM’s roster-management and production workflows around
-it. **Discord Shoot Manager** uses Node.js, discord.js and SQLite.
-
-The project extends beyond granting a role after email verification. It manages
-how access changes over time, how a production workspace moves from setup to
-archive, and what happens when Discord completes only part of an operation.
+I kept [EmailVerify](https://github.com/lkaesberg/EmailVerify) for email
+verification and built TVM's roster and shoot management around it.
+Discord Shoot Manager uses Node.js, discord.js and SQLite. The roster determines
+who's eligible to verify. Joining a shoot is a separate step.
 
 ## Giving each shoot a lifecycle
 
-The production workflow has three main stages:
-
-1. **Set up.** An administrator enters a shoot name, location and optional call
-   time. The bot creates a private chat, pins the production details and publishes
-   an invitation in a shared channel.
-2. **Join.** Members can receive direct invitations or join by reacting to the
-   announcement. The bot checks their eligibility before granting access and
-   updates participation when they leave.
+1. **Set up.** An administrator enters a shoot name and location and can add a
+   call time. The bot creates a private chat, pins the details and posts an
+   invitation in a shared channel.
+2. **Join.** Members can get a direct invitation or react to the announcement.
+   The bot checks eligibility before granting access and updates participation
+   when members leave.
 3. **Archive.** Closing a shoot moves its chat into the archive. Ordinary
-   participants retain reading access without being able to continue posting,
-   preserving the discussion without leaving every production permanently active.
-   A shoot can also be reopened.
+   participants can still read the conversation but can't post. The shoot can be
+   reopened.
 
 <ShootLifecycle />
 
-The illustration shows the setup, reaction-join and archive workflow with
-synthetic members, not a recording of a deployed bot. Call-time formatting and
-invitation eligibility depend on the source and deployed version, distinguished
-in the [evidence below](#section-testing-the-boundaries).
+Call-time formatting and invitation eligibility depend on the version.
+The [evidence below](#section-testing-the-boundaries) dates the TVM rollout and
+the later source changes.
 
-These transitions need more than channel creation commands. They need persistent
-records of the shoot, its participants and its intended state, so the workflow can
-continue after a restart or interrupted request.
+I keep a record of each shoot, its participants and its intended state so the
+bot can resume after a restart or an interrupted request.
 
 ## Separating management from visibility
 
-Being allowed to manage the bot should not automatically mean being able to read
-every production conversation. The application treats administrative authority,
-ordinary participation and production-wide access separately. Administrators can
-manage shoots without receiving blanket visibility; a separately assigned
-production-access role provides that broader access when required.
+I let administrators manage shoots without giving them access to every
+production conversation. Participants get access to the shoots they've joined.
+A separate production-access role gives broader visibility when needed.
 
-Membership synchronisation follows a similar ownership boundary. The bot records
-which membership roles it manages and removes obsolete bot-owned grants when the
-roster changes. Independently assigned roles remain protected. That distinction
-prevents roster automation from treating every existing permission as something
-it owns.
+The bot tracks which membership roles it assigned. When the roster changes, it
+removes only its own grants that no longer apply.
+Independently assigned roles remain protected.
 
-Verification connects one roster email with one Discord account using expiring,
-attempt-limited codes. The member-facing acknowledgement is sent before eligibility
-lookup or mail delivery, so the reply does not reveal whether an address is on the
-roster. Delivery failures are reported privately to operators.
+Verification links one roster email to one Discord account. Each code expires
+and has an attempt limit. The bot acknowledges the request before it checks the
+roster or tries to send mail, so the reply doesn't reveal whether the address is
+listed. The bot reports delivery failures privately to operators.
 
 ## Reviewing changes before applying them
 
-A roster upload replaces the complete active membership list. An accidentally
-incomplete file could therefore remove eligibility from members who were simply
-omitted.
+A roster upload replaces the whole active list. If the file leaves someone out,
+that person can lose eligibility.
 
-Instead of applying an upload immediately, the bot shows a private preview of
-additions, omissions and tier changes. The same administrator must explicitly
-confirm the replacement in the original channel.
+The bot privately shows who would be added or omitted and whose membership tier
+would change. The administrator who uploaded the file has to confirm the
+replacement in the same channel.
 
-The preview is also tied to a roster version. If another replacement happens before
-confirmation, the old preview is rejected rather than overwriting newer
-information.
+I tie the preview to the roster version it compares against. If another
+replacement is accepted in the meantime, the bot rejects the old confirmation.
 
-Once accepted, the replacement commits in a SQLite transaction. Updating Discord
-roles happens afterward. This keeps the saved membership decision distinct from
-the external work needed to reflect it.
+The bot saves an accepted replacement in a SQLite transaction, then updates
+roles in Discord.
 
 ## Recovering without repeating the original action
 
-SQLite and Discord cannot participate in one shared transaction. The database can
-save a change while a Discord request fails, or Discord can complete an operation
-without its response reaching the bot.
+SQLite and Discord don't share a transaction. SQLite can save a change before
+a Discord request fails. Discord can also finish an operation without the bot
+receiving its response. I handle the saved change, outstanding Discord updates
+and confirmation delivery separately.
 
-I handle those outcomes separately: **what was saved, what still needs
-synchronising, and whether confirmation reached the administrator.**
+If the roster is saved but the confirmation message fails, the administrator
+can check the saved roster version with the status and audit commands.
+Reconciliation retries the outstanding role updates without applying the
+replacement again.
 
-For example, a roster replacement may already be accepted when its confirmation
-message fails. Repeating the replacement just to obtain a reply would be the wrong
-recovery action. Status and audit commands expose the accepted state, while
-reconciliation retries outstanding role updates.
-
-Shoot workspaces use the same underlying principle. Persistent state records the
-intended lifecycle transition, and recovery markers identify channels and messages
-created during interrupted operations. The bot can resume synchronisation without
-blindly creating another workspace.
-
-Not every missing resource should be recreated, however. A deleted shoot channel
-is reported as missing rather than silently replaced. The
+For shoots, I save the intended transition. Recovery markers let the bot find
+channels and messages it already created during an interrupted operation, so it
+can resume without creating another workspace. If a shoot channel has been
+deleted, the bot reports it missing. It doesn't recreate the channel on its own.
+See the
 [persistence and recovery guide](https://github.com/TheTexta/discord-shoot-manager/blob/6c0349605fc7e444019777eea56dbfb7e176c8d4/docs/architecture/persistence-and-recovery.md)
-describes these boundaries.
+for when the bot can resume.
 
 ## Testing the boundaries
 
-The tests use temporary SQLite databases and Discord and mail adapters, making
-failures reproducible without production member data.
+I use temporary SQLite databases and Discord and mail adapters to reproduce
+failures without production member data.
 
-The [lost-confirmation regression](https://github.com/TheTexta/discord-shoot-manager/blob/045de1ed714677147e6a8b74efe57f8619a70dee/test/roster-preview.test.js#L167)
-deliberately makes confirmation delivery fail after a roster replacement has been
-accepted. It checks that the accepted roster version remains saved, reconciliation is
-scheduled once, and the same confirmation cannot apply the replacement again.
+In the [lost-confirmation regression](https://github.com/TheTexta/discord-shoot-manager/blob/045de1ed714677147e6a8b74efe57f8619a70dee/test/roster-preview.test.js#L167),
+I make confirmation delivery fail after the bot accepts a roster replacement.
+The test checks that the roster version stays saved, the bot schedules
+reconciliation once and the same confirmation can't apply the replacement again.
 
-Other tests cover stale and concurrent confirmations, permission boundaries and
-interrupted shoot operations. The important assertions concern saved state and
-access, not merely whether a success message appeared. A
+I also test stale and concurrent confirmations, access rules and interrupted
+shoot operations. Those tests check what the bot saved and who has access. The
 [historical CI run](https://github.com/TheTexta/discord-shoot-manager/actions/runs/40571855904)
-passed the test and container jobs for the linked regression’s revision; it is not
-a live check of later deployments.
+passed the test and container jobs for the linked regression's revision. Later
+deployments need their own checks.
 
 The [TVM deployment record](https://github.com/TheTexta/discord-shoot-manager/blob/6c0349605fc7e444019777eea56dbfb7e176c8d4/docs/deployments/tvm.md)
-identifies runtime `e06dbf3` as deployed on November 2, 2026. The November 18
-source update adds literal date/time text and invite-only roles. Unchanged legacy
-timestamps retain Discord’s viewer-local display; new schedule text appears as
-entered, without timezone conversion. The later configuration, additive schedule
-migration and runtime rollout remain separate gates—not established production
-enablement.
+lists `e06dbf3` as deployed on November 2, 2026. The November 18 source update
+adds literal date/time text and invite-only roles. Discord still shows unchanged
+legacy timestamps in the viewer's local timezone, while new schedule text appears
+as entered, without timezone conversion. I haven't verified that TVM deployed
+those changes. That would mean checking the configuration, the database
+migration that adds the schedule fields and the running bot.
 
 A November 20 [member-lookup regression](https://github.com/TheTexta/discord-shoot-manager/blob/6c0349605fc7e444019777eea56dbfb7e176c8d4/test/shoot-reliability.test.js#L98)
-uses a synthetic 22-participant fixture. Reusing fresh lookups within each pass
-reduces member-fetch calls from 63 to 21 for an open shoot and from 85 to 22 for
-an archived shoot. Lookups are refreshed on the next pass rather than caching
-permissions indefinitely. These are fixture request counts, not measured
+uses a synthetic 22-participant fixture. By reusing fresh lookups within each
+pass, I cut member-fetch calls from 63 to 21 for an open shoot and from 85 to 22
+for an archived shoot. The bot looks up members again on the next pass so it can
+use current permissions. These are fixture request counts, not measured
 production latency or operator time saved.
 
-The application deliberately runs as one process with one SQLite database per
-Discord server. Its coordination does not support overlapping replicas. That
-keeps the deployment bounded, but makes single-instance operation an explicit
-constraint.
+I designed the application to run as one process with one SQLite database per
+Discord server. It does not support overlapping replicas.
 
 ## From a TVM workflow to a reusable application
 
-The result connects verified membership, deliberate roster changes and private
-shoot workspaces within Discord, with persistent state supporting recovery when
-external operations are interrupted.
-
-I subsequently separated organisation-specific configuration from the shared
-application. Roles, wording and timezone can vary between independently hosted
-installations, and shoot management can run without email verification.
-
-This preserves TVM’s workflow without requiring every organisation to inherit its
-membership setup, or introducing a centrally hosted, multi-server platform.
+I moved TVM's configuration out of the shared application. Each organisation can
+host its own installation and set its roles, wording and timezone. TVM can keep
+its roster workflow, and an organisation with a different membership setup can
+use shoot management without email verification.

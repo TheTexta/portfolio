@@ -53,7 +53,7 @@ test("Discord Shoot Manager explains the workflow before recovery and keeps its 
   await expect(article.locator("figure [data-shoot-scene]")).toHaveCount(1);
   await expect(article.locator("figure img")).toHaveCount(0);
   await expect(article.locator("figcaption")).toContainText(
-    "Illustrated workflow using synthetic members—not a recording",
+    "I used fictional members to illustrate a shoot. This is an animation, not a recording of the live bot.",
   );
   await expect(
     article.getByRole("link", { name: "lost-confirmation regression" }),
@@ -81,7 +81,9 @@ test("Discord Shoot Manager explains the workflow before recovery and keeps its 
   await expect(article).toContainText(
     "new schedule text appears as entered, without timezone conversion",
   );
-  await expect(article).toContainText("not established production enablement");
+  await expect(article).toContainText(
+    "I haven't verified that TVM deployed those changes.",
+  );
   await expect(article).toContainText(
     "fixture request counts, not measured production latency or operator time saved",
   );
