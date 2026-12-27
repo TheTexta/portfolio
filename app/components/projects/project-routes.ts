@@ -17,8 +17,6 @@ export const PROJECT_ROUTES = {
   grailedPlusChromeWebStore:
     "https://chromewebstore.google.com/detail/grailed-plus/bgblnhmkbofpgmibnogimfheipedkegd",
   nepobabies: "/projects/nepobabiesruntheunderground",
-  nepobabiesLive: "https://thetexta.github.io/nepobabiesruntheunderground/",
-  nepobabiesPreview: "https://thetexta.github.io/nepobabiesruntheunderground/",
   nepobabiesGithub: "https://github.com/TheTexta/nepobabiesruntheunderground",
   bur1alritesLive: "https://bur1alrites.vercel.app/",
   bur1alritesWriteUp: "/write-ups/bur1alrites",

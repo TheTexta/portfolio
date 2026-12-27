@@ -26,6 +26,15 @@ npm run dev
 ```
 
 Open [localhost:3000](http://localhost:3000/).
+
+### Nepobabies submodule
+
+`npm run dev` and `npm run build` stage the pinned [Nepobabies site](https://github.com/TheTexta/nepobabiesruntheunderground) under `/projects/nepobabiesruntheunderground`. The first run needs Git and network access. `npm run nepobabies:stage` prepares the same files before offline work. It fetches only the runtime inputs when `vendor/nepobabies` is empty. A full recursive clone works too, but also downloads the original media.
+
+After pulling a new pin, run `git submodule update --init -- vendor/nepobabies`. Edit the standalone repository first. The generated `public/projects/nepobabiesruntheunderground/` directory is replaced on each build. See [publishing Nepobabies](docs/development.md#publishing-nepobabies) before updating the pin.
+
+### Local routes
+
 The homepage renders directly at `/`, which is its canonical and sitemap URL.
 `/portfolio` remains a compatibility alias with the same root canonical, not a
 redirect: reversing the former permanent `/` → `/portfolio` redirect could loop

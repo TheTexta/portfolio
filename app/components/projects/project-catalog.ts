@@ -130,7 +130,7 @@ const projectCatalogDefinition = [
     summary:
       "An experimental interface combining custom typography, collage imagery, motion, and WebGL texture.",
     technologies: ["HTML", "CSS", "JavaScript", "WebGL"],
-    liveHref: PROJECT_ROUTES.nepobabiesLive,
+    liveHref: PROJECT_ROUTES.nepobabies,
     posterSrc: "/projects/posters/nepobabies.webp",
     posterWidth: 1440,
     posterHeight: 812,
@@ -144,8 +144,7 @@ const projectCatalogDefinition = [
     links: [
       {
         label: "Open live site",
-        href: PROJECT_ROUTES.nepobabiesLive,
-        external: true,
+        href: PROJECT_ROUTES.nepobabies,
       },
       {
         label: "GitHub",

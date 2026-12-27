@@ -386,10 +386,9 @@ function FocusCarousel({
   const { previous, next } = getAdjacentProjects(projectId);
   const current = getProject(projectId);
   const destination = current.experienceHref ?? current.liveHref;
-  const hostname =
-    destination && current.previewKind === "html"
-      ? new URL(destination).hostname
-      : null;
+  const hostname = destination?.startsWith("https://")
+    ? new URL(destination).hostname
+    : null;
   const shouldReduceMotion = useReducedMotion();
   const detailTransition = getStandardTransition(shouldReduceMotion);
 
@@ -538,6 +537,7 @@ function FocusCarousel({
               {destination ? (
                 <ActionLink
                   href={destination}
+                  reloadDocument={current.id === "nepobabiesruntheunderground"}
                   variant="primary"
                   className="w-full max-md:tracking-normal sm:w-auto"
                 >
@@ -584,11 +584,13 @@ function FocusPreviewContent({
   });
   const isMeasured = width > 0 && height > 0;
   const current = position === "current";
+  const showPreview =
+    current || ready || project.id !== "nepobabiesruntheunderground";
   const scale = width / SIDE_PREVIEW_VIEWPORT_WIDTH;
 
   return (
     <div ref={frameRef} className="relative size-full overflow-hidden">
-      {isMeasured ? (
+      {isMeasured && showPreview ? (
         <div
           className="absolute top-0 left-0 isolate origin-top-left"
           style={{

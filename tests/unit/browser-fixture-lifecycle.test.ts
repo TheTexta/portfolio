@@ -66,7 +66,10 @@ async function makeRoot(lineEnding?: "\n" | "\r\n") {
       "export default function Page() { return <p>Fixture ready</p> }",
     "next.config.ts":
       "const nextConfig: NextConfig = {};\nexport default nextConfig;",
-    "package.json": '{"private":true}',
+    "package.json": JSON.stringify({
+      private: true,
+      scripts: { "nepobabies:stage": "node --version" },
+    }),
     "package-lock.json": "{}",
     "tsconfig.json": "{}",
     "postcss.config.mjs": "export default {};",

@@ -10,8 +10,10 @@ Project imagery/dimensions come from the shared catalogue. Public pages include
 Open Graph/Twitter previews, JSON-LD and permission for large Google image
 previews. `/sitemap.xml` includes project posters on the portfolio and each
 project's own poster on its page. Page entries come only from `PUBLIC_PAGES`.
-External destinations, including Nepobabies' GitHub Pages site, remain ordinary
-links, not sitemap pages. Tests and the HTTP validator require every sitemap page
+The Nepobabies submodule has one canonical landing page at
+`/projects/nepobabiesruntheunderground`. Its Git pointer supplies the content
+revision for sitemap dates. The old component route and `index.html` redirect
+to that page. External destinations remain ordinary links. Tests and the HTTP validator require every sitemap page
 URL to belong to `https://dextery.dev`.
 
 Project cards expose permanent links alongside the interactive browser.

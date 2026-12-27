@@ -82,6 +82,8 @@ const eslintConfig = defineConfig([
     },
   },
   globalIgnores([
+    "vendor/nepobabies/**",
+    "public/projects/nepobabiesruntheunderground/**",
     ".next/**",
     "out/**",
     "build/**",

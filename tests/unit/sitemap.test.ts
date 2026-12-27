@@ -76,7 +76,7 @@ describe("canonical sitemap URLs", () => {
     }
   });
 
-  it("excludes aliases, redirect sources and the external Nepobabies destination", () => {
+  it("includes the Nepobabies landing page and excludes aliases and redirect sources", () => {
     const urls = sitemap().map((entry) => entry.url);
 
     expect(urls).toContain(absoluteUrl(PROJECT_ROUTES.home));
@@ -86,10 +86,9 @@ describe("canonical sitemap URLs", () => {
     ]) {
       expect(urls).not.toContain(absoluteUrl(path));
     }
-    expect(urls).not.toContain(PROJECT_ROUTES.nepobabiesLive);
-    expect(urls).not.toContain(
-      `${SITE_ORIGIN}${PROJECT_ROUTES.nepobabiesLive}`,
-    );
+    const project = absoluteUrl(PROJECT_ROUTES.nepobabies);
+    expect(urls).toContain(project);
+    expect(urls).not.toContain(`${project}/index.html`);
   });
 
   it("publishes the domain root as the homepage canonical and section links", () => {
@@ -121,8 +120,8 @@ describe("canonical sitemap URLs", () => {
   });
 
   it("resolves external links without concatenating two origins", () => {
-    expect(absoluteUrl(PROJECT_ROUTES.nepobabiesLive)).toBe(
-      PROJECT_ROUTES.nepobabiesLive,
+    expect(absoluteUrl(PROJECT_ROUTES.nepobabiesGithub)).toBe(
+      PROJECT_ROUTES.nepobabiesGithub,
     );
     expect(absoluteUrl(PROJECT_ROUTES.home)).toBe(
       `${SITE_ORIGIN}${PROJECT_ROUTES.home}`,

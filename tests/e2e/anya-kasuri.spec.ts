@@ -84,7 +84,36 @@ test("About synopsis and native preview respect the article return path", async 
   const preview = focus.locator(".project-focus-preview--current");
   const sides = focus.locator(".project-focus-preview--side");
   await expect(sides).toHaveCount(isMobile ? 0 : 2);
-  await expect(sides.locator("iframe")).toHaveCount(isMobile ? 0 : 2);
+  if (!isMobile) {
+    await expect(sides.locator("iframe")).toHaveAttribute(
+      "src",
+      "https://bur1alrites.vercel.app/",
+    );
+    const collage = focus.locator(
+      '.project-focus-preview--side[data-project-preview-id="nepobabiesruntheunderground"]',
+    );
+    await expect(collage.locator(".project-preview-poster")).toBeVisible();
+    await expect(collage.locator("iframe")).toHaveCount(0);
+    await page.route("**/projects/nepobabiesruntheunderground", (route) =>
+      route.fulfill({ contentType: "text/html", body: "<p>Collage</p>" }),
+    );
+    await collage
+      .getByRole("button", { name: "Center nepobabiesruntheunderground" })
+      .press("Enter");
+    await expect(page).toHaveURL("/#project-nepobabiesruntheunderground");
+    const frame = page.locator(".project-focus-preview--current iframe");
+    await expect(frame).toHaveAttribute(
+      "src",
+      "/projects/nepobabiesruntheunderground",
+    );
+    await expect(frame).toHaveAttribute(
+      "data-preview-navigation-ready",
+      "true",
+    );
+    await page.locator(".project-focus-view").press("ArrowLeft");
+    await expect(page).toHaveURL("/#project-anya-kasuri");
+    await expect(sides.locator("iframe")).toHaveCount(2);
+  }
   await expect(preview.locator("iframe")).toHaveAttribute("src", `${origin}/`);
   await expect(preview.locator(".project-preview-poster")).toHaveAttribute(
     "data-ready",

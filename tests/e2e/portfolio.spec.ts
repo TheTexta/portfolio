@@ -17,13 +17,7 @@ test.beforeEach(async ({ context }) => {
   );
   await context.route("https://**/*", (route) => {
     const url = new URL(route.request().url());
-    if (
-      [
-        "elliotmairet.com",
-        "bur1alrites.vercel.app",
-        "thetexta.github.io",
-      ].includes(url.hostname)
-    ) {
+    if (["elliotmairet.com", "bur1alrites.vercel.app"].includes(url.hostname)) {
       return route.fulfill({
         contentType: "text/html",
         body: `<button onclick='parent.postMessage({source:"dextery-preview-navigation",type:"open-link",href:"https://elliotmairet.com/photos/test"},"*")'>Open photograph</button><script>parent.postMessage({source:"dextery-preview-navigation",type:"ready"},"*")</script>`,

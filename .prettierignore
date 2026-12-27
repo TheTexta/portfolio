@@ -8,6 +8,8 @@ build/
 test-results/
 playwright-report/
 public/projects/photo-graph/
+public/projects/nepobabiesruntheunderground/
+vendor/nepobabies/
 public/projects/grailed-plus/recorded-demo/
 .vercel/
 coverage/

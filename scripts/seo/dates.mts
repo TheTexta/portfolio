@@ -10,17 +10,20 @@ import {
 import { parseArgs } from "node:util";
 import { PUBLIC_PAGES } from "@/lib/seo";
 import { scan } from "./date-history.mjs";
+import { checkout, exportSite, inputs, source } from "../nepobabies/source.mjs";
 
 const manifest = "lib/sitemap-dates.json";
 const state = "scripts/seo/published.json";
 
 function bundle(head: string, json: string) {
+  checkout();
   mkdirSync(".tmp", { recursive: true });
   const directory = mkdtempSync(".tmp/release-");
   const archive = `${directory}.tar`;
   try {
     execFileSync("git", ["archive", "-o", archive, head]);
     execFileSync("tar", ["-xf", archive, "-C", directory]);
+    exportSite(head, directory);
   } finally {
     rmSync(archive, { force: true });
   }
@@ -49,8 +52,17 @@ function bundle(head: string, json: string) {
     },
   );
   writeFileSync(`${directory}.upload.json`, dryRun);
+  const upload: { path: string }[] = JSON.parse(dryRun).files;
+  assert.deepEqual(
+    upload
+      .map(({ path }) => path)
+      .filter((path) => path.startsWith(`${source}/`))
+      .sort(),
+    inputs.map((file) => `${source}/${file}`).sort(),
+    "Upload must contain exactly the pinned Nepobabies inputs",
+  );
   assert(
-    JSON.stringify(JSON.parse(dryRun)).includes(`"${manifest}"`),
+    upload.some(({ path }) => path === manifest),
     `Upload missing ${manifest}`,
   );
   assert.equal(readFileSync(target, "utf8"), json);
