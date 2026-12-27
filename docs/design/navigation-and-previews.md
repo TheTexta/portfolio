@@ -91,8 +91,12 @@ metadata below the preview. The poster fades to the live preview once the
 opening finishes and the iframe loads, the narrow Grailed panel mounts, or
 Photo Graph leaves its loading state. On close the live view fades back to
 the poster as it returns to the list.
-Closing restores both the recycled rail position and native horizontal scroll
-before autoplay resumes. Crossing the gallery breakpoint while a preview is open
+Closing restores the rail position and native horizontal scroll. If you opened
+a card with the mouse, Escape and Back return focus to Projects so the rail
+can move again. If you opened it with the keyboard, focus returns to the card
+and autoplay stays paused while you navigate the rail. On touch screens, opening
+a preview dismisses the card caption so Back returns to a closed card.
+Crossing the gallery breakpoint while a preview is open
 returns focus to the matching cover in the new layout on close. With no visible
 destination the preview collapses in place.
 Reduced motion skips travel, folding and fades. `tests/e2e/project-transition.spec.ts`
