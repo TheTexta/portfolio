@@ -250,12 +250,14 @@ test("Photo Graph preserves the benchmark context and separate experience", asyn
   await expect(article).toContainText(
     "Unjudged photographs were excluded from the score rather than counted as incorrect",
   );
-  await expect(
-    article.getByRole("link", { name: "Launch experience" }),
-  ).toHaveAttribute("href", "/projects/photo-graph/experience");
-  await article.getByRole("link", { name: "Launch experience" }).click();
+  const open = article.getByRole("link", { name: "Open", exact: true });
+  await expect(open).toHaveAttribute(
+    "href",
+    "/projects/photo-graph/experience",
+  );
+  await open.click();
   await expect(page).toHaveURL(/\/projects\/photo-graph\/experience$/);
-  await page.getByRole("link", { name: "Return to project write up" }).click();
+  await page.getByRole("link", { name: "Write-up", exact: true }).click();
   await expect(page).toHaveURL(/\/write-ups\/photo-graph$/);
   await expect(article.getByRole("heading", { level: 1 })).toHaveText(
     "Photo Node-Gallery",

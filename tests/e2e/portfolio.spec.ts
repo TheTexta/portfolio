@@ -508,8 +508,9 @@ test("mobile project details reveal their stack and summary without opening a li
   }
 });
 
-test("launch experience is primary and owns the outgoing arrow", async ({
+test("Open leads to the full gallery and Projects returns to the project list", async ({
   page,
+  isMobile,
 }) => {
   await page.goto("/#project-photo-graph");
   const focusView = page.getByRole("region", {
@@ -520,7 +521,8 @@ test("launch experience is primary and owns the outgoing arrow", async ({
     exact: true,
   });
   const experience = focusView.getByRole("link", {
-    name: "Launch experience",
+    name: "Open",
+    exact: true,
   });
 
   await expect(writeUp).toHaveClass(/\bbg-transparent\b/);
@@ -537,6 +539,43 @@ test("launch experience is primary and owns the outgoing arrow", async ({
     "href",
     "/projects/photo-graph/experience",
   );
+  if (isMobile) await experience.tap();
+  else await experience.press("Enter");
+  await expect(page).toHaveURL("/projects/photo-graph/experience");
+  const projects = page.getByRole("link", { name: "Projects", exact: true });
+  if (isMobile) await projects.tap();
+  else await projects.press("Enter");
+  await expect(page).toHaveURL("/#projects");
+  await waitForProjectGallery(page);
+  await expect(page.locator("#projects")).toBeInViewport();
+  await expect(focusView).toHaveCount(0);
+});
+
+test("Visit opens the live site in place and Back restores the project", async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto("/#project-elliotmairet");
+  const focus = page.getByRole("region", { name: "Elliot Mairet focus view" });
+  const visit = focus.getByRole("link", { name: "Visit", exact: true });
+  await expect(
+    focus.getByText("elliotmairet.com", { exact: true }),
+  ).toBeVisible();
+  if (isMobile) await visit.tap();
+  else await visit.press("Enter");
+  await expect(page).toHaveURL("https://elliotmairet.com/");
+  await page.goBack();
+  await expect(page).toHaveURL("/#project-elliotmairet");
+  await expect(focus).toBeInViewport();
+  const close = focus.getByRole("button", {
+    name: "All projects",
+    exact: true,
+  });
+  await expect(close).toHaveText("All projects");
+  if (isMobile) await close.tap();
+  else await close.press("Enter");
+  await expect(focus).toHaveCount(0);
+  await expect(page.locator("#projects")).toBeInViewport();
 });
 
 test("Elliot's source precedes its write-up and the overview preview is scaled to 85%", async ({
@@ -545,11 +584,10 @@ test("Elliot's source precedes its write-up and the overview preview is scaled t
   await page.goto("/#project-elliotmairet");
   const focus = page.getByRole("region", { name: "Elliot Mairet focus view" });
   const source = focus.getByRole("link", { name: "View source", exact: true });
-  const actions = source.locator("..");
-  await expect(actions.getByRole("link")).toHaveText([
+  await expect(focus.getByRole("link")).toHaveText([
     "View source",
     "write up",
-    "Launch experience",
+    "Visit",
   ]);
   const iframe = page.locator(
     '.project-focus-preview--current iframe[title="Elliot Mairet preview"]',
@@ -1104,9 +1142,7 @@ test("the mobile focus view restores the expanded caption and its originating po
     exact: true,
   });
   await trigger.click();
-  await page
-    .getByRole("button", { name: "Close project focus" })
-    .press("Enter");
+  await page.getByRole("button", { name: "All projects" }).press("Enter");
   await expect(trigger).toBeFocused();
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
 });

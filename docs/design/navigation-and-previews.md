@@ -85,9 +85,9 @@ The Projects heading stays mounted: its label changes to the catalogue title
 and its rules extend to the viewport edges. Closing restores the section label
 and gutters. The list, side previews and details unfold from their top edge
 and collapse upward. The sections below move by the change in gallery height.
-The preview sits directly below the heading. The close button
-and, when side previews are hidden, previous/next buttons sit beside the
-metadata below the preview. The poster fades to the live preview once the
+The preview sits directly below the heading. **All projects** closes the
+preview. When side previews are hidden, the previous and next buttons appear
+beside **All projects**. The poster fades to the live preview once the
 opening finishes and the iframe loads, the narrow Grailed panel mounts, or
 Photo Graph leaves its loading state. On close the live view fades back to
 the poster as it returns to the list.
@@ -147,8 +147,14 @@ and hydration, then enables typing for subsequent changes.
 ## Preview navigation contract
 
 Photo Graph stays interactive inside its overview: drag/zoom/select without
-leaving the page. **Launch experience** opens the full gallery. It is exempt from
-other overview previews' click-to-open behavior.
+leaving the page. Choose **Open** for the full gallery. There, **Projects** returns
+to `/#projects` and **Write-up** opens `/write-ups/photo-graph`. The links and
+**Reset** sit above the settings on narrow screens. If enlarged text leaves
+too little room for one row, **Reset** moves above the links.
+
+**View product** opens the Grailed Plus product page. **Visit** opens the
+site named below the button in the same tab. Use browser Back to return to
+the project, then **All projects** to close the preview.
 
 Grailed Plus and four separately hosted sites use HTML previews. In overview
 mode, reported clicked links navigate the top-level page while wheel/touch

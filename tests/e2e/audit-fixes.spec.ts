@@ -550,7 +550,7 @@ for (const failure of ["failed HEAD", "delayed frame load"] as const) {
   });
 }
 
-test("full graph keeps its icon-only return link and reveals keyboard browsing on focus", async ({
+test("full graph labels both exits and reveals keyboard browsing on focus", async ({
   page,
   context,
 }) => {
@@ -588,19 +588,18 @@ test("full graph keeps its icon-only return link and reveals keyboard browsing o
   await expect(browse).toBeFocused();
   await expect(browse).toHaveCSS("outline-style", "solid");
   expect((await browse.boundingBox())!.width).toBeGreaterThan(100);
-  const returnLink = page.getByRole("link", {
-    name: "Return to project write up",
-    exact: true,
-  });
-  await expect(returnLink).toBeVisible();
-  await expect(returnLink).toHaveText("");
-  await expect(returnLink.locator("svg")).toBeVisible();
-  const bounds = (await returnLink.boundingBox())!;
-  expect(bounds.width).toBe(bounds.height);
-  await returnLink.focus();
-  await expect(returnLink).toBeFocused();
-  await expect(returnLink).toHaveCSS("outline-style", "solid");
-  await returnLink.press("Enter");
+  const projects = page.getByRole("link", { name: "Projects", exact: true });
+  const writeUp = page.getByRole("link", { name: "Write-up", exact: true });
+  await expect(projects).toHaveText("Projects");
+  await expect(projects).toHaveAttribute("href", "/#projects");
+  await expect(writeUp).toHaveText("Write-up");
+  await expect(writeUp).toHaveAttribute("href", "/write-ups/photo-graph");
+  await projects.focus();
+  await expect(projects).toHaveCSS("outline-style", "solid");
+  await page.keyboard.press("Tab");
+  await expect(writeUp).toBeFocused();
+  await expect(writeUp).toHaveCSS("outline-style", "solid");
+  await writeUp.press("Enter");
   await expectPhotoGraphArticle(page);
 });
 
@@ -650,7 +649,7 @@ test("embedding refusal retains a direct-open recovery path", async ({
   await expect(preview.getByRole("button")).toHaveCount(0);
 });
 
-test("graph controls stay at the top-left beside the return icon", async ({
+test("graph settings leave both return links accessible at narrow and wide sizes", async ({
   page,
 }) => {
   for (const [width, height] of [
@@ -661,35 +660,40 @@ test("graph controls stay at the top-left beside the return icon", async ({
   ]) {
     await page.setViewportSize({ width, height });
     await page.goto("/projects/photo-graph/experience");
-    const returnLink = page.getByRole("link", {
-      name: "Return to project write up",
-      exact: true,
-    });
+    const nav = page.getByRole("navigation", { name: "Photo graph controls" });
+    const projects = nav.getByRole("link", { name: "Projects", exact: true });
+    const writeUp = nav.getByRole("link", { name: "Write-up", exact: true });
     const controls = page.getByRole("button", {
       name: "Open graph controls",
       exact: true,
     });
-    await expect(returnLink).toBeVisible();
+    await expect(projects).toBeInViewport({ ratio: 1 });
+    await expect(writeUp).toBeInViewport({ ratio: 1 });
     await expect(controls).toBeVisible();
-    const nav = (await returnLink.boundingBox())!;
+    const links = (await nav.boundingBox())!;
     const panel = page
       .getByRole("checkbox", { name: "Show connecting lines", exact: true })
       .locator("../..");
     const row = (await panel.boundingBox())!;
-    expect(nav.x).toBeGreaterThanOrEqual(0);
-    expect(nav.x + nav.width).toBeLessThanOrEqual(width);
+    expect(links.x).toBeGreaterThanOrEqual(0);
+    expect(links.x + links.width).toBeLessThanOrEqual(width);
     expect(row.x).toBeGreaterThanOrEqual(8);
     expect(row.x).toBeLessThanOrEqual(9);
-    expect(row.y).toBeGreaterThanOrEqual(8);
-    expect(row.y).toBeLessThanOrEqual(9);
-    expect(Math.abs(row.y - nav.y)).toBeLessThanOrEqual(1);
-    expect(row.x + row.width + 8).toBeLessThanOrEqual(nav.x);
+    if (width <= 390) {
+      expect(links.y + links.height + 8).toBeLessThanOrEqual(row.y);
+    } else {
+      expect(row.y).toBeGreaterThanOrEqual(8);
+      expect(row.y).toBeLessThanOrEqual(9);
+      expect(Math.abs(row.y - links.y)).toBeLessThanOrEqual(1);
+      expect(row.x + row.width + 8).toBeLessThanOrEqual(links.x);
+    }
     await controls.click();
     await expect(
       page.getByRole("button", { name: "Close graph controls", exact: true }),
     ).toBeVisible();
     expect((await panel.boundingBox())!.y).toBe(row.y);
-    await returnLink.click();
+    await projects.click({ trial: true });
+    await writeUp.click();
     await expectPhotoGraphArticle(page);
   }
 });
@@ -700,3 +704,19 @@ async function expectPhotoGraphArticle(page: Page) {
     page.getByRole("heading", { level: 1, name: "Photo Node-Gallery" }),
   ).toBeVisible();
 }
+
+test("larger text keeps graph navigation and the last setting in reach", async ({
+  page,
+}) => {
+  await page.goto("/projects/photo-graph/experience");
+  await page.addStyleTag({ content: "html { font-size: 20px; }" });
+  const nav = page.getByRole("navigation", { name: "Photo graph controls" });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await expect(nav).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 667, height: 375 });
+  await page.getByRole("button", { name: "Open graph controls" }).click();
+  const last = page.getByRole("slider").last();
+  await last.focus();
+  await expect(last).toBeInViewport({ ratio: 1 });
+  await expect(nav).toBeInViewport({ ratio: 1 });
+});

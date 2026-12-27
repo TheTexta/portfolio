@@ -5,8 +5,8 @@
 At `/projects/photo-graph/experience`, **3D** is on by default. Turn it off
 in graph controls for 2D. Homepage and article previews also default to 3D
 with a 2D fallback. The admin preview uses 2D. The mode
-choice lasts only while the experience is mounted. The standalone route retains
-compact controls and an icon-only return link. Its focus-revealed photograph browser
+choice lasts only while the experience is mounted. The full gallery shows
+**Projects** and **Write-up** with **Reset**. Its focus-revealed photograph browser
 works in both modes and survives renderer loading/fallback without resetting
 selection. Shared keyboard browsing is described in
 [navigation and previews](navigation-and-previews.md#loading-controls-and-scrolling).
