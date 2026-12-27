@@ -94,7 +94,6 @@ test("bur1alrites' write-up preview preserves native desktop room controls and m
     await frame.getByRole("button", { name: "Close room" }).focus();
     await page.keyboard.press("Enter");
     await expect(frame.getByRole("dialog")).not.toBeVisible();
-    // The media-query subscription must also handle resizing an existing preview.
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(iframe).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)");
     await expect

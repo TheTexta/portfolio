@@ -110,9 +110,7 @@ export async function POST(request: NextRequest) {
       await supabase.storage
         .from(getPhotoGraphStorageBucket())
         .remove([deletedNode.storagePath]);
-    } catch {
-      // Ignore storage deletion failures so metadata deletion still succeeds.
-    }
+    } catch {}
   }
 
   return NextResponse.json({

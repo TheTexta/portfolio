@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "features": [
+    {
+      "id": "photo-graph.inspect",
+      "name": "Inspect a photograph in the graph",
+      "journey": "Open and close a photograph with the keyboard and verify focus returns in both renderers with reduced motion. With standard motion, exercise desktop wheel inspection and mobile pinch, reversal and a fresh tap in both renderers.",
+      "scripts": ["test:inspect"],
+      "files": [
+        "verification/photo-graph.mjs",
+        "playwright.config.ts",
+        "tests/e2e/photo-graph-keyboard-layout.spec.ts",
+        "tests/e2e/photo-graph-3d.spec.ts"
+      ],
+      "covers": ["public", "media"]
+    },
+    {
+      "id": "photo-graph.upload-recovery",
+      "name": "Resume a Photo Graph upload",
+      "journey": "Reload after a failed registration, reselect only matching original bytes when needed, and retry the same batch without repeating confirmed uploads.",
+      "scripts": ["test:e2e"],
+      "files": ["tests/e2e/upload-recovery.spec.ts"],
+      "covers": ["cms", "media"]
+    },
+    {
+      "id": "photo-graph.media-review",
+      "name": "Review Photo Graph media before cleanup",
+      "journey": "Distinguish in-use uploads from protected or unused files, review one file's identity, and verify that unconfirmed deletion requires refreshed inspection.",
+      "scripts": ["test:e2e"],
+      "files": ["tests/e2e/photo-graph-media.spec.ts"],
+      "covers": ["cms", "media"]
+    },
+    {
+      "id": "photo-graph.admin",
+      "name": "Manage Photo Graph settings",
+      "journey": "Sign in to the test admin, inspect photograph summaries and retain edited defaults when a save fails so it can be retried.",
+      "scripts": ["test:e2e"],
+      "files": ["tests/e2e/photo-graph-admin-summary.spec.ts"],
+      "covers": ["cms"]
+    },
+    {
+      "id": "operations.shared-media",
+      "name": "Manage and play shared media",
+      "journey": "Switch between libraries, resume an interrupted transfer and play a published write-up embed.",
+      "scripts": ["test:e2e"],
+      "files": ["tests/e2e/shared-media.spec.ts"],
+      "covers": ["cms", "media"]
+    },
+    {
+      "id": "operations.access",
+      "name": "Review a project access grant",
+      "journey": "Check that signed-out access is denied, cancel a reviewed grant without writing, then confirm one grant in the local Auth fixture.",
+      "scripts": ["test:e2e"],
+      "files": ["tests/e2e/operations.spec.ts"],
+      "covers": ["cms"]
+    },
+    {
+      "id": "portfolio.navigation",
+      "name": "Navigate projects and write-ups",
+      "journey": "Open a project write-up, return to its project, and verify that direct section links, browser history and focus still resolve correctly.",
+      "scripts": ["test:e2e"],
+      "files": ["tests/e2e/navigation.spec.ts"],
+      "covers": ["public"]
+    }
+  ]
+}

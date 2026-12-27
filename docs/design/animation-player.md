@@ -18,30 +18,14 @@ It does not contain Grailed Plus, image ranking, iframe origins or scene details
 </AnimationPlayer>
 ```
 
-- Keep `STAGES` stable (a module constant or memoized array). Each stage has a
-  unique `id`, a human-readable `label`, and a positive `durationMs`.
-- `onFrame` receives `timeMs`, `durationMs`, overall `progress`, current `stage`,
-  `stageProgress`, `cycle`, `playing`, `seeking`, `reducedMotion` and `transition`.
-  Normal playback renders the requested time, including when it moves backwards.
-  During navigation/reset, `transition` contains `{ id, kind, toTimeMs, progress }`;
-  `kind` is `seek` or `reset` and `progress` is already eased from 0 to 1.
-  Cache the currently rendered pose when its ID changes, then interpolate from
-  that pose to `toTimeMs`. This preserves continuity even when a selection
-  interrupts another transition, or the timeline contains long static holds.
-  `stage` and `stageProgress` identify the destination during transitions;
-  `timeMs` and the rail interpolate continuously. Do not start independent timers.
-  Update SVG attributes, canvas, paused CSS animation times, or a validated iframe
-  renderer imperatively.
-- `children` is the scene, not a 60fps render prop. The player updates its
-  progress/range elements through refs and changes React state only for playback
-  intent/preferences. It adds no animation dependency.
-- `ready` defaults to true. With asynchronous assets, render once ready and gate
-  any scene-specific bridge until its receiver is connected.
-
-`lib/animation/timeline.ts` owns the clock. Its small interface provides frame
-inspection, activity and motion-preference gates, pause/resume, smooth seek and
-disposal. Tests inject a deterministic frame scheduler, exercising the same
-interface as the React shell rather than inspecting internal implementation.
+- Keep `STAGES` stable with a module constant or memoized array.
+- Use the [shared timeline](../../lib/animation/timeline.ts) as the only clock.
+  Render the requested time even when playback moves backwards.
+- When the transition ID changes, capture the current pose. Interpolate to
+  `toTimeMs` with the supplied progress. This keeps an interrupted seek or
+  reset continuous, even during a long hold.
+- Update the scene directly in `onFrame`. Keep frame updates out of React state.
+- Wait for assets and the receiver before sending frames to an iframe.
 
 ## Behaviour and accessibility
 
@@ -72,24 +56,15 @@ shows completion. No per-frame live-region announcements are made.
 
 ## Grailed Plus adapter
 
-The hosted scene is authored in the Grailed Plus repository's `src/ui.css` and
-`demo/recorded-comparison.ts`. It is synced into the portfolio with
-`npm run grailed-plus:sync-demo`, including the stage specification JSON.
-`GrailedPlusLiveDemo` forwards the shared clock as protocol-v1 `frame` messages
-with `timeMs` and `transition`; the iframe validates origin, parent window,
-finite timestamps and transition fields before rendering. Malformed transition
-messages are ignored. The scene owns no clock while managed this way. Its small
-standalone/legacy-host fallback loops with the same 450 ms return only while visible.
+`GrailedPlusLiveDemo` sends protocol version 1 `frame` messages with `timeMs`
+and `transition`. Validate the origin, parent window, finite timestamps and
+transition fields before rendering. Ignore malformed messages. The visible
+demo runs a fallback clock when it stands alone or when a legacy host sends
+`play` before the first `frame`. Once the host supplies frames, it owns timing.
 
-The same source photograph remains fixed. Analysis scans the photographs for
-2.7s; recorded confidence-preserving refinement interpolates their positions
-over 1.2s; completion draws a check and holds for 3s. The photographs stay fully
-visible and stationary throughout completion; the metadata order resets only
-during the smooth return. The three selectable starts are 0, 2700 and 3900 ms;
-the complete autoplay cycle is 6900 ms plus the 450 ms return. Selecting completion
-reveals its finished check, which remains visible as autoplay continues through
-that stage. All photographic identities and recorded scores remain unchanged.
-The check means refinement completed, not verified matching accuracy.
+The check mark means the recording finished reordering the photographs.
+It says nothing about match accuracy. See the [recording guide](grailed-plus-recorded-demo.md)
+for asset ownership and updates.
 
 ## Elliot Mairet adapter
 

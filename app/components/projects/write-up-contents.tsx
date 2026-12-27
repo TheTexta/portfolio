@@ -92,8 +92,6 @@ export default function WriteUpContents({
         layoutChanged = false;
       }
 
-      // Like the source's reading map, follow the section roughly a third of
-      // the way down the viewport rather than the very first visible pixel.
       const readingLine = window.scrollY + Math.max(96, window.innerHeight / 3);
       let current = "write-up-article";
       headings.forEach((heading, index) => {

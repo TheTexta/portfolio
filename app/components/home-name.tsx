@@ -38,8 +38,6 @@ function XInk({ fill }: InkProps) {
 }
 
 function TInk({ fill }: InkProps) {
-  // Turn up from the foot, slowing through the junction while the two
-  // lower corners of the bar fan out into its square terminals.
   const stem = useTransform(fill, [0, 0.55, 0.8, 1], [0, 0.68, 0.81, 1]);
   const bar = useTransform(
     fill,
@@ -163,8 +161,6 @@ const letters = [
   },
 ];
 
-// Supersample only the static stroke. The SVG remains the source of the
-// contours, the entrance animation, and the live scroll-driven ink.
 function paintOutline(canvas: HTMLCanvasElement, svg: SVGSVGElement) {
   const box = canvas.getBoundingClientRect();
   const output = canvas.getContext("2d");
@@ -205,7 +201,6 @@ export default function HomeName() {
   const { darkMode } = useTheme();
   const reducedMotion = useReducedMotion();
   const { scrollY } = useScroll();
-  // Finish while the whole wordmark is still below the sticky header.
   const fill = useTransform(scrollY, [0, 224], [0, 1]);
 
   useEffect(() => {

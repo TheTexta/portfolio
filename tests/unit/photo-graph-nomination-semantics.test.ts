@@ -5,7 +5,6 @@ import type {
   PhotoGraphSparseEdgeGenerationConfig,
 } from "@/lib/photo-graph/types";
 
-// Synthetic boundary cases are tests only, never displayed as photograph data.
 const node = (id: string, lightness: number): GraphNode => ({
   id,
   scale: 1,

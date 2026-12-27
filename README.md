@@ -104,6 +104,15 @@ access list when it uses legacy or shadow mode.
 
 ## Checks
 
+`npm run check` includes `check:features` for the [feature map](verification/features.json),
+CMS file hashes and browser imports. Update `verification/check.mjs` and
+`verification/imports.mjs` together from the infrastructure toolkit. Keep
+`verification/trace.mjs` identical to the infrastructure copy. Both checks
+read the trace ZIP and validate its events and referenced frames.
+For local keyboard, wheel and pinch evidence, run
+`node scripts/dex.mjs verify portfolio --feature photo-graph.inspect` in the sibling infrastructure checkout.
+Use a clean local fixture without `.env` files. Keep screenshots and traces private.
+
 ```bash
 npm run doctor
 npm run check
@@ -163,6 +172,10 @@ tests use local fixtures, not production services. For a local production server
 run `npm run build`, then `npm start`. Browser-test setup and isolated Auth checks
 are in the [development guide](docs/development.md#tests).
 
+With Playwright Chromium installed, run `npm run test:performance` to check
+[production performance budgets](docs/development.md#production-performance-budgets)
+in a disposable local build. CI checks the production build in `validate`.
+
 **Once per development clone**, review `.githooks/` and run
 `git config --local core.hooksPath .githooks` if you don't already have hooks.
 Normal commits then stage sitemap dates automatically, and pushes check the
@@ -185,7 +198,9 @@ still uses `npm run release:prepare` before approval.
   Shared motion respects reduced-motion preferences.
 - Photo Graph separates versioned colour/graph processing from its renderers.
   The standalone viewer, homepage and write-up previews start in 3D with a 2D
-  fallback. Retained previews pause offscreen. Both renderers pull link opacity
+  fallback. Retained previews pause offscreen. When the graph settles, both
+  renderers skip drawing until the scene changes. The graph libraries still
+  process pointer input and camera motion. Both renderers pull link opacity
   inward towards the hovered or dragged photograph. Hover or touch loads a larger preview.
   Click, tap, wheel or pinch to inspect a photograph within the graph pane
   using a temporary camera. In 3D it lines the photograph up with the centre of the cluster.

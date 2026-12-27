@@ -8,7 +8,6 @@ import sharp from "sharp";
 import ts from "typescript";
 import { format } from "prettier";
 
-// Explicit offline fixture preparation. No environment, database or HTTP access.
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const owner = path.resolve(root, process.argv[2] ?? "../elliotmairet");
 const check = process.argv.includes("--check");
@@ -108,7 +107,6 @@ assert.deepEqual(
   })),
   existing.palette.map(({ hex, oklab, weight }) => ({ hex, oklab, weight })),
 );
-// Locate the highlighted candidate in the verified analysis raster, not its WebP.
 const focusRgb = palette[0].rgb;
 let focusOffset = -1;
 for (let offset = 0; offset < data.length; offset += info.channels) {

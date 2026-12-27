@@ -15,7 +15,6 @@ import {
   type RectangleCollisionNode,
 } from "@/lib/photo-graph/rectangle-collision";
 
-// Deliberately synthetic test descriptors, not a replacement production fixture.
 function photo(id: string): ExamplePhoto {
   return {
     id,

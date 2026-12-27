@@ -274,7 +274,6 @@ test("failed refresh preserves read-only readings and authorization denial clear
     verified.getByRole("button", { name: "Review permanent deletion" }),
   ).toBeEnabled();
   await verified.getByRole("button", { name: "Close" }).click();
-  // A denial must clear even a stale, read-only snapshot.
   status = 503;
   await button.click();
   await expect(media.getByRole("alert")).toContainText("read-only");

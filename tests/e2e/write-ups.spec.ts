@@ -116,6 +116,10 @@ for (const { path, title, figures } of writeUps) {
     });
     await expect(preview).toBeVisible();
     await expect(preview).toHaveCSS("margin-top", "40px");
+    await expect(preview.locator(":scope > :first-child")).toHaveCSS(
+      "border-radius",
+      "0px",
+    );
     // A minimum height and aspect ratio can push the frame beyond the article in WebKit.
     const previewWidths = await preview.evaluate((region) => ({
       column: region.getBoundingClientRect().width,

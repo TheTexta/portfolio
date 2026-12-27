@@ -51,7 +51,6 @@ export default function PrintDemo() {
       if (now !== undefined) {
         if (previous !== null) time = advance(time, state.mode, now - previous);
         previous = now;
-        // Bridge gaps between mouse events without leaving a stationary glint.
         if (pointer && now - pointer.movedAt > 100) pointer = null;
       }
       try {

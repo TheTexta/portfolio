@@ -64,7 +64,6 @@ export function AnimatedHorizontalRule({
 }
 
 export function AnimatedFooterTicks() {
-  // Observe the full tick area even while the lines are scaled to zero.
   const ticksRef = useRef<HTMLDivElement>(null);
   const isInView = useInView(ticksRef);
   const shouldReduceMotion = useReducedMotion();
@@ -86,7 +85,6 @@ export function AnimatedFooterTicks() {
         }
       >
         <span className="h-6 w-full border-x border-ink" />
-        {/* Keep the content, title and article guides at least 4px off the gutters. */}
         <span className="hidden h-8 w-228.25 border-x border-ink @min-[57.5625rem]:block" />
         <span className="hidden h-12 w-200 border-x border-ink @min-[50.5rem]:block" />
         <span className="hidden h-8 w-2xl border-x border-ink @min-[42.5rem]:block" />

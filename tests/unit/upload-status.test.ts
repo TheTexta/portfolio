@@ -138,7 +138,6 @@ it("bounds concurrent status checks and preserves input order", async () => {
   const response = POST(request({ items }));
   await vi.waitFor(() => expect(mocks.r2Head).toHaveBeenCalledTimes(5));
 
-  // Free one slot out of order; the next item need not wait for its whole group.
   pending.get(items[4].storagePath)!(null);
   await vi.waitFor(() => expect(mocks.r2Head).toHaveBeenCalledTimes(6));
   expect(mocks.r2Head).not.toHaveBeenCalledWith(items[6].storagePath);

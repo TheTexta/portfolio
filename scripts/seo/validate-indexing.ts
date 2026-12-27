@@ -46,7 +46,6 @@ const REDIRECTS = [
   ["/projects/grailed-plus/experience", PROJECT_ROUTES.grailedPlusExperience],
 ] as const;
 
-// Evaluate the emitted robots policy, including agent-specific groups and Allow overrides.
 function canCrawl(body: string, path: string, agent: string) {
   const groups: Array<{
     agents: string[];

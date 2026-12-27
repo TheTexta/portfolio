@@ -5,7 +5,6 @@
   padding-block: 0.25em;
 }
 
-/* Keep the beginning of an oversized, centred equation reachable by scrolling. */
 #write-up-article .katex-display > .katex {
   width: max-content;
   min-width: 100%;

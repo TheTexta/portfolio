@@ -1,7 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
-// Make the off-screen and entering notifications arrive in the same delivery
-// using real browser entries. Only intercept the specified renderer's observer.
 export async function batchSceneEntrance(page: Page, selector: string) {
   await page.addInitScript((selector) => {
     const NativeObserver = window.IntersectionObserver;
@@ -40,8 +38,6 @@ export async function revealScene(figure: Locator) {
   await expect(scene).toBeInViewport();
 }
 
-// Cross the real autoplay threshold even for a player near the article top.
-// Scroll towards the side with more space, just far enough to leave the view.
 export async function leavePlayer(player: Locator) {
   await player.evaluate((node) => {
     const box = node.getBoundingClientRect();

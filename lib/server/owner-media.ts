@@ -182,8 +182,6 @@ export async function ownerMediaUsage(
   return usage;
 }
 
-// The legacy import is a snapshot. Keep native IDs server-side and reject
-// duplicate keys, incomplete pages and changes in the reported total.
 async function countOverlap(
   project: MediaProject,
   page: unknown,

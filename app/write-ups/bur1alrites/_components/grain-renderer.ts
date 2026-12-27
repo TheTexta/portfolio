@@ -58,6 +58,7 @@ export function createGrainRenderer(canvas: HTMLCanvasElement) {
     shaders.forEach((shader) => gl.deleteShader(shader));
     gl.deleteTexture(texture);
     gl.deleteBuffer(buffer);
+    gl.useProgram(null);
     gl.deleteProgram(program);
   };
   try {

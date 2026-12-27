@@ -2,7 +2,6 @@
   position: relative;
 }
 
-/* The homepage keeps its signature. Articles end with their final paragraph. */
 .page:has(> article[data-project]) + footer {
   display: none;
 }
@@ -33,7 +32,6 @@
   }
 }
 
-/* Keep the masthead reachable in browsers without scroll timelines too. */
 @media screen and (width < 48rem) {
   .page > header {
     top: 0;

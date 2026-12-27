@@ -129,7 +129,6 @@ export async function POST(request: NextRequest) {
             try {
               statuses[index] = await checkItem(items[index]);
             } catch {
-              // Stop scheduling, but settle every started check before returning.
               failed = true;
             }
           }

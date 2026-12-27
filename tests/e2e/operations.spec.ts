@@ -352,8 +352,6 @@ test("owner reviews a project grant, cancels without writing and confirms once",
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(changes).toEqual([]);
-  // Switching sections revalidates access and locks the form. Wait for that
-  // specific read before typing, not the previous section's enabled state.
   const accessReport = page.waitForResponse(
     (response) =>
       response.url().endsWith("/api/admin/operations") &&

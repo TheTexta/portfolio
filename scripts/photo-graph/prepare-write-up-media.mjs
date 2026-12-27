@@ -3,8 +3,6 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 
-// Local asset preparation only. Reads published images over HTTPS; never uses
-// credentials, contacts the database, or writes to remote storage.
 const root = new URL("../../", import.meta.url);
 const reportPath = "public/projects/photo-graph/color-model-benchmark-v1.json";
 const report = JSON.parse(await readFile(new URL(reportPath, root), "utf8"));

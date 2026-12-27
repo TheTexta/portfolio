@@ -221,7 +221,6 @@ test("embedded navigation leaves document history alone and restores its origina
   ).toEqual(before);
 });
 
-// The legacy #about link should still land readers on the article list.
 function sectionTarget(page: Page, id: string) {
   return page.locator(
     id === "about" && page.viewportSize()!.width < 768
@@ -423,7 +422,12 @@ for (const project of writeUps) {
   test(`${project.title} write-up returns to its project, the index, and home`, async ({
     page,
     isMobile,
+    request,
   }) => {
+    // Compile the destination on the dev server before timing keyboard navigation.
+    if (!project.writeUpHref) throw new Error("Missing write-up route");
+    const article = await request.get(project.writeUpHref, { maxRedirects: 0 });
+    expect(article.status()).toBe(200);
     const openWriteUp = async () => {
       const focusView = page.getByRole("region", {
         name: `${project.title} focus view`,
@@ -618,8 +622,6 @@ test("a cached Grailed Plus page re-enables install links when restored", async 
     "transform",
     /^(none|matrix\(1, 0, 0, 1, 0, 0\))$/,
   );
-  // Routing disables real bfcache. Reproduce restoration, retrying, and late
-  // Ads callbacks locally; no real store or tracking request is sent.
   const attempts = await page.evaluate((href) => {
     const callbacks: Array<() => void> = [];
     window.gtag = (...args: unknown[]) => {

@@ -175,7 +175,6 @@ export default function NeighboursAnimation({
       attributes: true,
       attributeFilter: ["class", "style"],
     });
-    // Wait until the article reaches this figure before allocating another GPU scene.
     const visibility = new IntersectionObserver((entries) => {
       if (!entries.some((entry) => entry.isIntersecting)) return;
       visibility.disconnect();

@@ -1,4 +1,3 @@
-// Dynamically imported by the client adapter: no WebGL/MathJax in server render.
 import {
   FadeIn,
   Line,

@@ -71,6 +71,11 @@ jobs:
       - run: npm test
       - run: npm run admin:validate-auth
       - run: npm run build
+      - if: &performance-supported github.event_name != 'workflow_dispatch' || hashFiles('tests/performance/playwright.config.mjs') != ''
+        run: npx playwright install --with-deps chromium
+      - name: Check production performance budgets
+        if: *performance-supported
+        run: npx playwright test --config tests/performance/playwright.config.mjs
 
   browser_inventory:
     name: ${{ github.event.deleted && 'Deletion Browser inventory' || github.event_name == 'workflow_dispatch' && 'Recovery Browser inventory' || 'Browser inventory' }}

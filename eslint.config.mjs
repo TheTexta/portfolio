@@ -19,7 +19,6 @@ const eslintConfig = defineConfig([
       "@typescript-eslint/no-floating-promises": "error",
       "@typescript-eslint/no-misused-promises": [
         "error",
-        // React and Node event handlers accept async callbacks.
         { checksVoidReturn: { attributes: false, arguments: false } },
       ],
     },
@@ -82,14 +81,13 @@ const eslintConfig = defineConfig([
       ],
     },
   },
-  // Override default ignores of eslint-config-next.
   globalIgnores([
-    // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",
     "build/**",
     "coverage/**",
     ".agents/docs/**",
+    ".github/modernize/.runtime/agent-hooks/guardModernizeDelegation.mjs",
     ".tmp/**",
     "public/projects/grailed-plus/recorded-demo/**",
     "next-env.d.ts",

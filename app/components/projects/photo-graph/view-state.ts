@@ -60,7 +60,6 @@ export function createRendererData(
 }
 
 export function seedPhotoGraphDepth(id: string) {
-  // Stable across toggles and independent of the database or feature models.
   let hash = 2166136261;
   for (const character of id) {
     hash = Math.imul(hash ^ character.charCodeAt(0), 16777619) >>> 0;

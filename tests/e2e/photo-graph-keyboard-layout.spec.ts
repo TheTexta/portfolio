@@ -172,7 +172,6 @@ for (const mode of ["2d", "3d"] as const) {
     await openPhoto(page).click();
     await expect(inspector(page)).toBeVisible();
     await page.setViewportSize({ width: 844, height: 320 });
-    // Short landscape phones retain the shared bottom bar.
     const viewer = inspector(page);
     await expect(viewer.locator("canvas")).toHaveCount(1);
     await expect
@@ -182,7 +181,6 @@ for (const mode of ["2d", "3d"] as const) {
     const download = (await viewer.locator("a").boundingBox())!;
     expect(close.y).toBe(download.y);
     expect(close.height).toBeGreaterThanOrEqual(44);
-    // The photograph follows the viewport resize after the CSS bar reflows.
     await expect
       .poll(async () => {
         const photo = (await viewer.locator("img").boundingBox())!;

@@ -30,6 +30,7 @@ import type {
   PhotoGraphNode,
 } from "./types";
 import { usePhotoGraphForces } from "./usePhotoGraphForces";
+import { observeProjectVisibility } from "../observe-project-visibility";
 import { usePhotoGraphHover } from "./usePhotoGraphHover";
 import { usePhotoGraphZoomInspect } from "./usePhotoGraphZoomInspect";
 import { usePhotoGraphImages } from "./usePhotoGraphImages";
@@ -71,8 +72,6 @@ function fitGraphToWeightedCenter(
   height: number,
   durationOverride?: number,
 ) {
-  // Keep the desktop camera scale on narrow screens. Mobile should reveal a
-  // pannable slice of the gallery instead of shrinking every photo to fit.
   const fitWidth = Math.max(width, GRAPH_CONFIG.fitToCanvasMinWidth);
   const padding = Math.round(
     Math.min(fitWidth, height) * GRAPH_CONFIG.fitToCanvasPaddingRatio,
@@ -191,6 +190,16 @@ export default function PhotoGraph2DRenderer({
   const inspectionSize = useRef<DOMRect | null>(null);
   const resetRef = useRef(resetViewKey);
   const connectionRevealProgress = useMotionValue(0);
+  const [redrawing, setRedrawing] = useState(true);
+  const dirty = useRef(false);
+  const invalidate = useCallback(() => {
+    dirty.current = true;
+    setRedrawing(true);
+  }, []);
+  useEffect(
+    () => connectionRevealProgress.on("change", invalidate),
+    [connectionRevealProgress, invalidate],
+  );
 
   const [graphMounted, setGraphMounted] = useState(false);
   const [interacted, setInteracted] = useState(false);
@@ -313,11 +322,11 @@ export default function PhotoGraph2DRenderer({
     const graph = fgRef.current;
     const root = rootRef.current;
     if (!graphMounted || !graph || !root) return;
-    let intersecting = false;
-    const syncActivity = () => {
-      const active = intersecting && !document.hidden && !inspecting;
+    const syncActivity = (visible: boolean) => {
+      const active = visible && !inspecting;
       renderActiveRef.current = active;
       if (active) {
+        invalidate();
         resumeConnectionIntro();
         graph.resumeAnimation();
       } else {
@@ -325,26 +334,26 @@ export default function PhotoGraph2DRenderer({
         graph.pauseAnimation();
       }
     };
-    const observer = new IntersectionObserver(([entry]) => {
-      intersecting = entry.isIntersecting && entry.intersectionRatio > 0;
-      syncActivity();
-    });
-    observer.observe(root);
-    document.addEventListener("visibilitychange", syncActivity);
+    const stopObserving = observeProjectVisibility(root, syncActivity);
     // The dynamic graph bootstraps readiness in its first frame. Suspend after
     // that frame, not inside its callback (the library schedules its next RAF
     // after invoking callbacks).
-    syncActivity();
+    syncActivity(false);
     return () => {
       // ResizeObserver may deliver the final resize after the dialog closes.
       if (inspecting) inspectionSize.current = root.getBoundingClientRect();
       renderActiveRef.current = false;
-      observer.disconnect();
-      document.removeEventListener("visibilitychange", syncActivity);
+      stopObserving();
       suspendConnectionIntro();
       graph.pauseAnimation();
     };
-  }, [graphMounted, inspecting, resumeConnectionIntro, suspendConnectionIntro]);
+  }, [
+    graphMounted,
+    inspecting,
+    resumeConnectionIntro,
+    suspendConnectionIntro,
+    invalidate,
+  ]);
 
   useEffect(() => {
     reducedMotionRef.current = reducedMotion;
@@ -445,6 +454,7 @@ export default function PhotoGraph2DRenderer({
 
   const handleNodeMutation = useCallback(
     (resortNodes = false) => {
+      invalidate();
       if (!resortNodes) {
         return;
       }
@@ -452,7 +462,7 @@ export default function PhotoGraph2DRenderer({
       sortPhotoGraphNodesForRender(preparedGraphData.nodes);
       reinitializeCollisionForce(preparedGraphData.nodes);
     },
-    [preparedGraphData.nodes, reinitializeCollisionForce],
+    [preparedGraphData.nodes, reinitializeCollisionForce, invalidate],
   );
 
   const pickPhoto = (point: { x: number; y: number }) =>
@@ -501,10 +511,15 @@ export default function PhotoGraph2DRenderer({
     onNodeDrag,
     onNodeDragEnd,
     pointerHandlers,
-  } = usePhotoGraphHover(preparedGraphData, reducedMotion, (x, y) => {
-    const point = fgRef.current?.screen2GraphCoords(x, y);
-    return point && !inspecting ? pickPhoto(point) : null;
-  });
+  } = usePhotoGraphHover(
+    preparedGraphData,
+    reducedMotion,
+    (x, y) => {
+      const point = fgRef.current?.screen2GraphCoords(x, y);
+      return point && !inspecting ? pickPhoto(point) : null;
+    },
+    invalidate,
+  );
   const {
     inspection,
     handleZoom,
@@ -576,7 +591,6 @@ export default function PhotoGraph2DRenderer({
             scale,
           };
         },
-        // Both the paused graph and the inspection camera use pane-local pixels.
         paint(frame, canvas) {
           inspection.current = { id, x, y, frame, invalidate };
           const { width, height, scale } = frame;
@@ -616,6 +630,10 @@ export default function PhotoGraph2DRenderer({
   );
 
   const handleRenderFramePost = useCallback(() => {
+    // Hand painting back to the simulation after a frame without external
+    // changes. Image batches and hover waves share a single redraw window.
+    if (dirty.current) dirty.current = false;
+    else if (redrawing) setRedrawing(false);
     if (
       preparedGraphData !== graphData ||
       !preparedGraphData.nodes.length ||
@@ -624,15 +642,13 @@ export default function PhotoGraph2DRenderer({
       return;
     reportedReadyDataRef.current = sourceData;
     onReady(sourceData);
-  }, [graphData, preparedGraphData, sourceData, onReady]);
+  }, [graphData, preparedGraphData, sourceData, onReady, redrawing]);
 
   const handleRenderFramePre = useCallback(() => {
     handleGraphReady();
     if (!renderActiveRef.current) return;
 
-    if (!fitToCanvas || fitToCanvasAppliedRef.current || !fgRef.current) {
-      // The intro can still run in embedded canvases that keep their own camera.
-    } else {
+    if (fitToCanvas && !fitToCanvasAppliedRef.current && fgRef.current) {
       const positionedNodes = preparedGraphData.nodes.filter(
         (node) => Number.isFinite(node.x) && Number.isFinite(node.y),
       );
@@ -752,8 +768,7 @@ export default function PhotoGraph2DRenderer({
               : PHOTO_GRAPH_VISIBLE_SETTLE_TICKS
         }
         cooldownTime={Infinity}
-        // Photo nodes repaint asynchronously as images load in.
-        autoPauseRedraw={false}
+        autoPauseRedraw={!redrawing}
         onRenderFramePre={handleRenderFramePre}
         onRenderFramePost={handleRenderFramePost}
         nodeCanvasObjectMode={() => "replace"}

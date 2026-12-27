@@ -5,7 +5,6 @@ import { motion } from "framer-motion";
 import { useReducedMotion } from "@/app/hooks/use-reduced-motion";
 
 function getCharacterDelays(key: string, count: number): number[] {
-  // Seed the jitter from the content so rerenders and hydration stay stable.
   let seed = 0;
   for (const character of key) {
     seed = (Math.imul(seed, 31) + character.charCodeAt(0)) | 0;

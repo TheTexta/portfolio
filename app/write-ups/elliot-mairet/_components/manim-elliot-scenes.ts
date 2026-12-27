@@ -1,4 +1,3 @@
-// Loaded only when an example approaches the viewport. The shared player owns time.
 import {
   Line,
   MathTex,
@@ -234,8 +233,6 @@ async function createVectorScene(
         const selection = phaseProgress(pose, 3);
         const assign = phaseProgress(pose, 4);
         host.style.opacity = String(space);
-        // The photograph/candidate strip owns Sample. Do not submit an entirely
-        // invisible WebGL scene or collapse every native arrow to a zero-length path.
         if (space === 0) return;
         graph.setCameraState({
           phi: (Math.PI * 65) / 180,

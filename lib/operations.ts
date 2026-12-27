@@ -61,7 +61,6 @@ function identifier(value: unknown) {
   return value.toLowerCase();
 }
 
-// A collector cannot place raw logs, arbitrary URLs or customer names in the UI.
 function readReport(input: unknown) {
   const data = record(input) ? input : {};
   const site = count(data.siteStatus);

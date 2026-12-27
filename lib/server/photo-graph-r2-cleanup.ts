@@ -84,7 +84,6 @@ export async function inspectPhotoGraphR2CleanupJobs() {
   ]);
   const fallbackPaths = new Set(fallback.map((node) => node.storagePath));
   const assets: PhotoGraphCleanupAsset[] = [];
-  // Bound service reads, and never interpret an inspection failure as unused.
   for (let index = 0; index < Math.min(jobs.length, 100); index += 5) {
     assets.push(
       ...(await Promise.all(
@@ -119,7 +118,6 @@ export async function inspectPhotoGraphR2CleanupJobs() {
   return { assets, hasMore: jobs.length > 100 };
 }
 
-/** A job retains the immutable provider/key even after its graph node is gone. */
 export async function processPhotoGraphR2CleanupJob(
   id: number,
   expectedPath?: string,

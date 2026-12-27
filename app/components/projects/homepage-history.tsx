@@ -38,8 +38,6 @@ const timestamp = new Intl.DateTimeFormat("en-GB", {
   minute: "2-digit",
 });
 
-// At rest either neighbour is available. Mid-wipe, stay within the two
-// frames already being compared, even when dragging through a loop boundary.
 function adjacent(start: number, direction: number) {
   return direction > 0 ? Math.floor(start) + 1 : Math.ceil(start) - 1;
 }
@@ -63,8 +61,6 @@ function Capture({
   active: boolean;
   onResult: (result: "loaded" | "failed") => void;
 }) {
-  // One unit is a full wipe. Clip the two adjacent frames at the same edge
-  // without moving the artwork, including across the last-to-first boundary.
   const clipPath = useTransform(position, (value) => {
     const half = slides.length / 2;
     const offset = wrap(-half, half, index - value);
@@ -130,33 +126,35 @@ export default function HomepageHistory({
   const playing = ready && !reduced && !paused && !drag && !wheeling;
   useMotionValueEvent(current, "change", setIndex);
 
-  const advance = useEffectEvent(() => {
-    if (document.hidden || position.isAnimating()) return;
-    settlingTo.current = null;
-    animate(position, Math.round(position.get()) + 1, {
-      duration: AUTO_WIPE_SECONDS,
-      ease: [0.8, 0, 0.2, 1],
-    });
-  });
-
   useEffect(() => {
-    if (!visible || !playing) return;
-    // Give the displayed version a full reading interval after each wipe,
-    // including a click or a swipe that interrupted autoplay.
     let timer: number;
+    function advance() {
+      if (document.hidden || position.isAnimating()) return;
+      settlingTo.current = null;
+      animate(position, Math.round(position.get()) + 1, {
+        duration: AUTO_WIPE_SECONDS,
+        ease: [0.8, 0, 0.2, 1],
+      });
+    }
     function schedule() {
       window.clearTimeout(timer);
-      if (!document.hidden) timer = window.setTimeout(advance, 2000);
+      if (!visible || document.hidden || reduced) {
+        if (settlingTo.current === null && position.isAnimating())
+          position.jump(Math.round(position.get()));
+      } else if (playing) {
+        timer = window.setTimeout(advance, 2000);
+      }
     }
     schedule();
+    if (!visible || reduced || (!playing && !position.isAnimating())) return;
     const unsubscribe = position.on("animationComplete", schedule);
     document.addEventListener("visibilitychange", schedule);
     return () => {
-      window.clearTimeout(timer);
       unsubscribe();
+      window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", schedule);
     };
-  }, [playing, visible, position]);
+  }, [playing, visible, reduced, position]);
 
   function settle(target: number) {
     settlingTo.current = target;
@@ -182,8 +180,6 @@ export default function HomepageHistory({
     return position.get();
   }
 
-  // Discrete commands step from the displayed version, or the destination
-  // already chosen by the previous command if it hasn't finished yet.
   function step(direction: number) {
     if (!ready) return;
     const start = takeOver();

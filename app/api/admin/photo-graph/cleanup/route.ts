@@ -73,7 +73,6 @@ export async function POST(request: Request) {
     );
   }
   try {
-    // Never trust the earlier inspection or a client-supplied usage label.
     const result = await processReviewedPhotoGraphR2CleanupJob(
       input.id,
       input.storagePath,

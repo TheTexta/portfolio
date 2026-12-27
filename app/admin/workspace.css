@@ -54,7 +54,6 @@
     --warning-rgb: 255 212 132;
   }
 }
-/* Keep the portfolio's animated underline instead of drawing a second one. */
 .cms.dy-admin
   .cms-masthead
   :is(a, button):is(:hover, [aria-current="page"], [aria-pressed="true"]) {

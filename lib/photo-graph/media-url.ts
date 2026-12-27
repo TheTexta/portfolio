@@ -1,4 +1,5 @@
 import { assertPhotoGraphR2ImageBasePath } from "@/lib/photo-graph/config";
+import { isPhotoGraphR2PublishedKey } from "@/lib/photo-graph/r2-paths";
 import {
   buildSupabaseStoragePublicUrl,
   buildSupabaseStorageRenderUrl,
@@ -18,7 +19,6 @@ export type PhotoGraphMediaTransform = {
   resize?: "cover";
 };
 
-const R2_KEY = /^photography-images\/[0-9]+\.(?:png|jpg|webp)$/;
 const R2_ORIGINAL_ORIGIN = "https://media.dextery.dev/photo-graph/";
 const R2_IMAGE_ORIGIN = "https://images.dextery.dev/photo-graph/";
 
@@ -33,7 +33,6 @@ export function photoGraphStorageProvider(
   throw new Error("Unsupported Photo Graph storage provider.");
 }
 
-/** Resolve originals and transformed images through one provider-aware seam. */
 export function photoGraphMediaUrl(
   reference: PhotoGraphMediaReference,
   transform?: PhotoGraphMediaTransform,
@@ -53,10 +52,8 @@ export function photoGraphMediaUrl(
       : buildSupabaseStoragePublicUrl(storagePath);
   }
 
-  // This path must agree with the published-only Worker route and canonical
-  // node-ID key policy; a private staging or legacy pending path fails closed.
   assertPhotoGraphR2ImageBasePath();
-  if (!R2_KEY.test(storagePath)) {
+  if (!isPhotoGraphR2PublishedKey(storagePath)) {
     throw new Error("Invalid published Photo Graph R2 image key.");
   }
 

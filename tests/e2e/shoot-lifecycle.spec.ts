@@ -203,7 +203,6 @@ test("sharing poster is captured from the archived scene", async ({
     await context.route("https://**/*", (route) => route.abort());
     const page = await context.newPage();
     await page.goto("/write-ups/tvm-discord-bot");
-    // Wait for the client renderer before changing React-owned DOM geometry.
     await expect(page.locator("[data-shoot-lifecycle]")).toHaveAttribute(
       "data-scene-stage",
       "archive",
@@ -224,4 +223,44 @@ test("sharing poster is captured from the archived scene", async ({
   } finally {
     await context.close();
   }
+});
+
+test("batched visibility changes leave playback in the latest state", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.addInitScript(() => {
+    window.IntersectionObserver = class extends IntersectionObserver {
+      constructor(
+        callback: IntersectionObserverCallback,
+        options?: IntersectionObserverInit,
+      ) {
+        super((entries, observer) => {
+          const latest = entries.at(-1);
+          if (!latest?.target.hasAttribute("data-animation-player"))
+            return callback(entries, observer);
+          const previous = {
+            ...latest,
+            isIntersecting: !latest.isIntersecting,
+            intersectionRatio: latest.isIntersecting ? 0 : 1,
+          };
+          callback([previous, latest], observer);
+        }, options);
+      }
+    };
+  });
+  await page.goto("/write-ups/tvm-discord-bot");
+  const player = page
+    .getByRole("figure", { name: "Shoot lifecycle illustration" })
+    .locator("[data-animation-player]");
+  await player.scrollIntoViewIfNeeded();
+  const time = async () => Number(await player.getAttribute("data-time"));
+  const before = await time();
+  await expect.poll(time).toBeGreaterThan(before + 200);
+  await page.evaluate(() => scrollTo(0, 0));
+  await expect(player).not.toBeInViewport();
+  await page.waitForTimeout(150);
+  const stopped = await time();
+  await page.waitForTimeout(200);
+  expect(await time()).toBe(stopped);
 });

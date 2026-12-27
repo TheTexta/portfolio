@@ -171,8 +171,6 @@ html.dark {
     outline-offset: -2px;
   }
 
-  /* Keep the 18px focus frame clear of the masthead rule and ticks.
-     Extend the pointer target without enlarging the outline. */
   .header-link,
   header nav .toggle-control {
     position: relative;
@@ -193,7 +191,6 @@ html.dark {
     outline-offset: 3px;
   }
 
-  /* Frame the path including its slashes; underline the active segment. */
   .header-directory .header-link:focus-visible {
     outline: none;
   }
@@ -207,7 +204,6 @@ html.dark {
     content: "";
     position: absolute;
     inset-inline: 0;
-    /* Follow the centred line of text inside the taller click target. */
     top: calc(50% + 0.5lh);
     height: 1px;
     background: currentColor;
@@ -258,8 +254,6 @@ html.dark {
   }
 }
 
-/* Project open/close only. Switching between live previews keeps the
-   existing per-project transition names. */
 html[data-project-motion] {
   --project-travel: 420ms;
   --project-departure: 0ms;
@@ -308,8 +302,6 @@ html[data-project-motion="close"] #projects:has(> .project-list) ~ section {
     translate: 0 var(--project-content-shift);
   }
 }
-/* One live heading follows the page scroll. Only its label and gutters
-   change; the rules never fade with the page or redraw from the centre. */
 #projects .project-heading {
   view-transition-name: project-heading;
 }
@@ -358,7 +350,6 @@ html[data-project-motion="close"]::view-transition-group(project-list) {
     translate: 0 var(--project-scroll-shift, 0px);
   }
 }
-/* Crop at the bottom edge so type and images retain their proportions. */
 html[data-project-motion]::view-transition-old(project-list),
 html[data-project-motion]::view-transition-old(project-stage),
 html[data-project-motion]::view-transition-old(project-details),

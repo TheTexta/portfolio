@@ -112,8 +112,6 @@ export default function PhotoGraphInspectOverlay({
     const canvas = canvasRef.current;
     const bar = barRef.current;
     if (!target || !dialog || !image || !canvas || !bar) return;
-    // The force graph is paused. Coalesce decoded neighbours into one redraw
-    // even after the spring stops, without starting another image demand scan.
     let redraw = 0;
     let refresh = 0;
     const invalidate = () => {

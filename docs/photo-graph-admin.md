@@ -1,9 +1,9 @@
 # Photo Graph administration and maintenance
 
 Production actions require explicit authorization for the intended target.
-Do not run migrations, uploads, backfills, deletes or model activation as
-diagnostics. Preserve originals, recovery journals, provider/path identity and
-versioned features.
+Never change production data, schema, storage or model settings to diagnose
+a failure. Preserve originals, recovery journals, providers, paths and versioned
+features. See [command safety](#inspection-and-command-safety) before running a script.
 
 ## Sign-in and configuration
 
@@ -352,17 +352,18 @@ object/checksum inventory. An internal-only database socket is a warning.
 A local credential failure does not justify rotating production keys, weakening
 RLS or restoring retired services.
 
-| Command suffix after `npm run`    | Effect                                                    |
-| --------------------------------- | --------------------------------------------------------- |
-| `photo-graph:doctor`              | Non-mutating configured-service inspection.               |
-| `photo-graph:apply-schema`        | Applies SQL; may fall back to configured SSH.             |
-| `photo-graph:migrate`             | Imports legacy Firebase data into Supabase.               |
-| `photo-graph:rename-storage`      | Renames legacy bucket/normalizes paths. Not an R2 copier. |
-| `photo-graph:backfill-dimensions` | Persists missing dimensions.                              |
-| `photo-graph:fix-cache-control`   | Changes object metadata.                                  |
-| `photo-graph:extract-colors`      | Generates local versioned feature files.                  |
-| `photo-graph:backfill-colors`     | Extracts and persists features.                           |
-| `photo-graph:activate-ciede2000`  | Persists model/settings/neighbour changes.                |
+| Command suffix after `npm run`    | Effect                                                                         |
+| --------------------------------- | ------------------------------------------------------------------------------ |
+| `photo-graph:doctor`              | Non-mutating configured-service inspection.                                    |
+| `photo-graph:apply-schema`        | Applies SQL; may fall back to configured SSH.                                  |
+| `photo-graph:migrate`             | Imports legacy Firebase data into Supabase.                                    |
+| `photo-graph:copy:r2`             | Checks a local manifest. `--copy` writes to R2 and requires separate approval. |
+| `photo-graph:rename-storage`      | Renames legacy bucket/normalizes paths. Not an R2 copier.                      |
+| `photo-graph:backfill-dimensions` | Persists missing dimensions.                                                   |
+| `photo-graph:fix-cache-control`   | Changes object metadata.                                                       |
+| `photo-graph:extract-colors`      | Generates local versioned feature files.                                       |
+| `photo-graph:backfill-colors`     | Extracts and persists features.                                                |
+| `photo-graph:activate-ciede2000`  | Persists model/settings/neighbour changes.                                     |
 
 Inspect each script before use; even local-output analysis may read configured
 remote originals/data. Confirm the Supabase project, database connection and

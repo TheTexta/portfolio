@@ -46,28 +46,14 @@ export function shouldUpgradeWidth(
   return nextWidth > currentWidth;
 }
 
-export function buildOptimizedImageUrl(
+function legacyImageUrl(
   storagePath: string | undefined,
   sourceUrl: string | undefined,
   width: number,
   quality = CANVAS_IMAGE_QUALITY,
-  storageProvider?: "r2",
 ) {
   if (!storagePath) {
     return sourceUrl ?? null;
-  }
-
-  if (storageProvider === "r2") {
-    try {
-      return (
-        photoGraphMediaUrl(
-          { storageProvider, storagePath },
-          { width, quality },
-        ) ?? null
-      );
-    } catch {
-      return null;
-    }
   }
 
   try {
@@ -88,36 +74,24 @@ export function buildOptimizedImageCandidates(
   quality = CANVAS_IMAGE_QUALITY,
   storageProvider?: "r2",
 ) {
+  let optimized: string | undefined | null;
+  let original: string | undefined | null;
   if (storageProvider === "r2") {
-    // Do not fall back to an unverified URL after an invalid/private R2 path.
     try {
       const reference = { storagePath, storageProvider } as const;
-      const optimized = photoGraphMediaUrl(reference, { width, quality });
-      const original = photoGraphMediaUrl(reference);
-      return [optimized, original].filter(
-        (value, index, values): value is string =>
-          typeof value === "string" &&
-          value.length > 0 &&
-          values.indexOf(value) === index,
-      );
+      optimized = photoGraphMediaUrl(reference, { width, quality });
+      original = photoGraphMediaUrl(reference);
     } catch {
       return [];
     }
+  } else {
+    optimized = legacyImageUrl(storagePath, sourceUrl, width, quality);
+    original = sourceUrl;
   }
-
-  const optimizedUrl = buildOptimizedImageUrl(
-    storagePath,
-    sourceUrl,
-    width,
-    quality,
-    storageProvider,
-  );
-  const candidates = [optimizedUrl, sourceUrl].filter(
+  return [optimized, original].filter(
     (value, index, values): value is string =>
       typeof value === "string" &&
       value.length > 0 &&
       values.indexOf(value) === index,
   );
-
-  return candidates;
 }

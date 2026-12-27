@@ -83,8 +83,7 @@ export function usePhotoGraphZoomInspect(
         const hit = hitAt(x, y, true);
         const span = pinchSpan(touches);
         if (hit && span > 0) {
-          // D3 stores a single drag origin per node. A second drag on the
-          // same node would clear that origin twice on finger lift.
+          // force-graph stores one __initialDragPos per node, even for two touches.
           event.stopPropagation();
           pinch = { hit, span, scale: hit.scale };
         }

@@ -102,14 +102,13 @@ test("offscreen and document-hidden graphs pause without losing their canvas or 
   });
   const canvas = graph.locator("canvas").first();
   await expect(canvas).toBeVisible();
-  await expect.poll(() => paintDelta(canvas)).toBeGreaterThan(0);
+  await expect.poll(() => paintCount(canvas)).toBeGreaterThan(0);
   await graph.locator("summary").click();
   await graph
     .getByLabel("Select a photograph", { exact: true })
     .selectOption("2");
   const original = await canvas.elementHandle();
   const requests = graphRequests;
-
   await page.evaluate(() => {
     document.querySelector("main")!.style.paddingBottom = "120vh";
     window.scrollTo(0, document.body.scrollHeight);
@@ -120,9 +119,9 @@ test("offscreen and document-hidden graphs pause without losing their canvas or 
     document.dispatchEvent(new Event("visibilitychange")),
   );
   expect(await paintDelta(canvas)).toBe(0);
-
+  const offscreen = await paintCount(canvas);
   await graph.scrollIntoViewIfNeeded();
-  await expect.poll(() => paintDelta(canvas)).toBeGreaterThan(0);
+  await expect.poll(() => paintCount(canvas)).toBeGreaterThan(offscreen);
   await page.evaluate(() => {
     Object.defineProperty(document, "hidden", {
       configurable: true,
@@ -131,11 +130,12 @@ test("offscreen and document-hidden graphs pause without losing their canvas or 
     document.dispatchEvent(new Event("visibilitychange"));
   });
   await expect.poll(() => paintDelta(canvas)).toBe(0);
+  const hidden = await paintCount(canvas);
   await page.evaluate(() => {
     Reflect.deleteProperty(document, "hidden");
     document.dispatchEvent(new Event("visibilitychange"));
   });
-  await expect.poll(() => paintDelta(canvas)).toBeGreaterThan(0);
+  await expect.poll(() => paintCount(canvas)).toBeGreaterThan(hidden);
   expect(await original!.evaluate((element) => element.isConnected)).toBe(true);
   await expect(
     graph.getByLabel("Select a photograph", { exact: true }),
@@ -183,12 +183,11 @@ test("a graph response arriving offscreen initializes when the retained preview 
   context,
   page,
 }) => {
-  let release!: () => void;
-  const response = new Promise<void>((resolve) => (release = resolve));
+  const response = Promise.withResolvers<void>();
   await context.route(
     "**/api/photo-graph/graph?fixture=initial",
     async (route) => {
-      await response;
+      await response.promise;
       await route.fulfill({ json: payload });
     },
   );
@@ -205,16 +204,17 @@ test("a graph response arriving offscreen initializes when the retained preview 
       window.scrollTo(0, document.body.scrollHeight);
     });
     await expect.poll(() => paintDelta(canvas)).toBe(0);
-    release();
+    response.resolve();
     await expect(
       graph.getByLabel("Select a photograph", { exact: true }),
     ).toHaveValue("1");
     expect(await paintDelta(canvas)).toBe(0);
+    const offscreen = await paintCount(canvas);
     await graph.scrollIntoViewIfNeeded();
-    await expect.poll(() => paintDelta(canvas)).toBeGreaterThan(0);
+    await expect.poll(() => paintCount(canvas)).toBeGreaterThan(offscreen);
     await expect(graph.getByRole("status")).toHaveCount(0);
   } finally {
-    release();
+    response.resolve();
   }
 });
 
@@ -227,7 +227,6 @@ test("initial thumbnails precede larger images and all requests use the same bou
   let maximum = 0;
   let release!: () => void;
   const thumbnails = new Promise<void>((resolve) => (release = resolve));
-  // Only the first embedded 2D renderer uses transformed URLs in this fixture.
   await context.route("**/api/photo-graph/graph?fixture=initial", (route) =>
     route.fulfill({
       json: {
@@ -279,5 +278,173 @@ test("initial thumbnails precede larger images and all requests use the same bou
     );
   } finally {
     release();
+  }
+});
+
+function paintCount(canvas: Locator) {
+  return canvas.evaluate(
+    (element: HTMLCanvasElement) =>
+      (window as unknown as PaintWindow).graphPaints.get(element) ?? 0,
+  );
+}
+
+for (const mode of ["3d", "2d"]) {
+  test(`settled ${mode} stops drawing and repaints on camera input`, async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const clear = WebGL2RenderingContext.prototype.clear;
+      WebGL2RenderingContext.prototype.clear = function (mask) {
+        const counts = (window as unknown as PaintWindow).graphPaints;
+        if (this.canvas instanceof HTMLCanvasElement)
+          counts.set(this.canvas, (counts.get(this.canvas) ?? 0) + 1);
+        clear.call(this, mask);
+      };
+    });
+    await page.goto("/projects/photo-graph/experience");
+    await expect(page.locator('[data-graph-mode="3d"] canvas')).toBeVisible();
+    if (mode === "2d") {
+      await page.getByRole("button", { name: "Open graph controls" }).click();
+      await page
+        .getByRole("checkbox", { name: "3D", exact: true })
+        .press("Space");
+      await page.getByRole("button", { name: "Close graph controls" }).click();
+    }
+    const canvas = page.locator(`[data-graph-mode="${mode}"] canvas`).first();
+    await expect(canvas).toBeVisible();
+    await expect.poll(() => paintCount(canvas)).toBeGreaterThan(0);
+    const box = (await canvas.boundingBox())!;
+    await page.mouse.move(box.x + box.width * 0.92, box.y + box.height * 0.5);
+    await expect.poll(() => paintDelta(canvas)).toBe(0);
+    const before = await paintCount(canvas);
+    // Zoom out: on a narrow screen a zoom-in over a photo opens inspection.
+    await page.mouse.wheel(0, 100);
+    await expect.poll(() => paintCount(canvas)).toBeGreaterThan(before);
+    await expect.poll(() => paintDelta(canvas)).toBe(0);
+  });
+}
+
+test("failed textures outside the new view skip originals and retry on return", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "Uses desktop right-drag pan");
+  const held = Promise.withResolvers<void>();
+  const requests: string[] = [];
+  let originals = 0;
+  let released = false;
+  await page.route("**/api/photo-graph/graph", (route) =>
+    route.fulfill({
+      json: {
+        ...payload,
+        links: [],
+        nodes: payload.nodes.slice(0, 5).map((node) => ({
+          ...node,
+          storageProvider: "r2",
+          storagePath: `photography-images/${node.id}.webp`,
+          sourceUrl: `https://media.dextery.dev/photo-graph/photography-images/${node.id}.webp`,
+          z: 0,
+        })),
+      },
+    }),
+  );
+  await page.route("https://media.dextery.dev/**", (route) => {
+    originals++;
+    return route.abort();
+  });
+  await page.route("https://images.dextery.dev/**", async (route) => {
+    requests.push(new URL(route.request().url()).pathname);
+    if (!released) {
+      await held.promise;
+      return route.abort();
+    }
+    return route.fulfill({
+      contentType: "image/svg+xml",
+      body: svg,
+      headers: { "access-control-allow-origin": "*" },
+    });
+  });
+  try {
+    await page.goto("/projects/photo-graph/experience");
+    const canvas = page.locator('[data-graph-mode="3d"] canvas');
+    await expect(canvas).toBeVisible();
+    await expect.poll(() => new Set(requests).size).toBe(5);
+    const box = (await canvas.boundingBox())!;
+    // Start on empty space, because a drag over a photo moves the node.
+    const y = box.y + box.height - 30;
+    for (let i = 0; i < 3; i++) {
+      await page.mouse.move(box.x + box.width - 30, y);
+      await page.mouse.down({ button: "right" });
+      await page.mouse.move(box.x + 30, y, { steps: 4 });
+      await page.mouse.up({ button: "right" });
+    }
+    await page.waitForTimeout(350);
+    released = true;
+    held.resolve();
+    await page.waitForTimeout(250);
+    expect(originals).toBe(0);
+    const count = requests.length;
+    await page.getByRole("button", { name: "Reset", exact: true }).click();
+    await expect.poll(() => new Set(requests.slice(count)).size).toBe(5);
+  } finally {
+    held.resolve();
+  }
+});
+
+test("a settled 2D graph paints a late image and tracks a four-pixel drag", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "Desktop mouse drag below the library's click threshold");
+  const image = Promise.withResolvers<void>();
+  await page.route("**/api/photo-graph/graph?fixture=initial", (route) =>
+    route.fulfill({
+      json: {
+        ...payload,
+        nodes: [{ ...payload.nodes[0], x: 0, y: 0, sourceUrl: "/late.svg" }],
+        links: [],
+      },
+    }),
+  );
+  await page.route("**/late.svg", async (route) => {
+    await image.promise;
+    await route.fulfill({ contentType: "image/svg+xml", body: svg });
+  });
+  const requested = page.waitForRequest("**/late.svg");
+  await page.goto("/test-fixtures/photo-graph-keyboard");
+  const canvas = page
+    .getByRole("region", { name: "First embedded graph" })
+    .locator("canvas")
+    .first();
+  const left = () =>
+    canvas.evaluate((element: HTMLCanvasElement) => {
+      const { width, height, clientWidth } = element;
+      const row = element
+        .getContext("2d")!
+        .getImageData(0, height / 2, width, 1).data;
+      for (let x = 0; x < width; x++) {
+        if (row[4 * x] === 196 && row[4 * x + 1] === 59)
+          return (x * clientWidth) / width;
+      }
+      return -1;
+    });
+  try {
+    await requested;
+    await expect.poll(() => paintDelta(canvas)).toBe(0);
+    expect(await left()).toBe(-1);
+  } finally {
+    image.resolve();
+  }
+  await expect.poll(left).toBeGreaterThan(0);
+  await canvas.hover();
+  await expect.poll(() => paintDelta(canvas)).toBe(0);
+  const before = await left();
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.down();
+  try {
+    await page.mouse.move(box.x + box.width / 2 + 4, box.y + box.height / 2);
+    await expect.poll(left).toBe(before + 4);
+  } finally {
+    await page.mouse.up();
   }
 });

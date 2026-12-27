@@ -314,7 +314,6 @@ describe("reviewed Media R2 object identity", () => {
       ),
     ).toEqual({ alreadyAbsent: false });
     expect(f.state.deleteCalls).toBe(1);
-    // A later retry after a lost job-completion acknowledgement never deletes again.
     expect(
       await removeReviewedPhotoGraphR2PublishedObject(
         key,

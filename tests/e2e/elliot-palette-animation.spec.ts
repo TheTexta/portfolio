@@ -40,8 +40,6 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await expect(range).toBeEnabled();
     await page.evaluate(() => document.fonts.ready);
     await leavePlayer(player);
-    // Centre the entire capture, including the caption, so each screenshot
-    // leaves the photograph in the same viewport coordinates.
     await figure.evaluate((node) =>
       node.scrollIntoView({ block: "center", behavior: "instant" }),
     );
@@ -49,8 +47,6 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     const photograph = figure.locator("img");
     const sourceBox = await photograph.boundingBox();
     if (reducedMotion === "no-preference") {
-      // Drive the player's own animation frames, without seeking. A real
-      // runner stall can otherwise skip every frame inside the 450 ms reset.
       let elapsed = 0;
       const advanceTo = async (time: number) => {
         await page.clock.fastForward(time - elapsed);
@@ -330,8 +326,6 @@ test("article return navigation makes queued palette resizes inert and remounts 
     };
     const pending: Pending[] = [];
     const NativeResizeObserver = window.ResizeObserver;
-    // Keep native delivery while mounted, but retain one callback so the test
-    // can deterministically deliver already-queued work after route teardown.
     window.ResizeObserver = class extends NativeResizeObserver {
       private tracked?: Pending;
       private readonly deliver: () => void;

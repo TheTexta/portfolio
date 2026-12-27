@@ -8,37 +8,41 @@ web
 
 ## Product Purpose
 
-Present Dexter Young's software and multimedia projects, let visitors explore
-the work, and explain the process behind each project through write-ups.
+Developers and creators come here to see what Dexter Young builds. Let them
+scan the projects, try the work and read how Dexter made it. Write directly
+about the decisions he made and what he observed.
 
 ## Capabilities and Constraints
 
-- Project identity and links come from `app/components/projects/project-catalog.ts`.
-- Desktop About pairs the introduction with a scrollable list of every catalogue
-  write-up. On mobile the introduction comes first, followed by the project
-  gallery, the full write-up list and Contact.
-- Write-ups are plain articles with accompanying static media and an interactive
-  project preview at the top. Full project experiences retain their own URLs.
-- Photo Graph's existing write-up URL and interactive experience remain distinct.
-- Elliot's completed write-up describes the minimal interface and colour-based
-  navigation, illustrated with screenshots of the public site.
-- bur1alrites has a write-up about Allie's reactive lighting, the 3D gallery,
-  and the projector room. Its motivation and design decisions came from Dexter.
-- Photo Graph's review and result images are responsive galleries of individual
-  local photographs, with labels and ranked model rows rendered as HTML.
+Keep [About](docs/design/homepage-about.md) and the project gallery easy to
+scan. Give each [write-up](docs/design/project-write-ups.md) a continuous
+reading column. Include an opening preview only when visitors can interact
+with the project. Keep the full experience at its own URL, including Photo Graph.
 
 ## Brand Commitments
 
-Preserve the portfolio's existing monochrome, editorial, square-edged identity,
-as described in `AGENTS.md`. Project imagery supplies colour; the surrounding
-interface stays restrained.
+Use the Grailed Plus page as the reference for the portfolio. Pair Red Hat
+Display and Red Hat Text with fluid headings, compact uppercase metadata,
+thin rules and close spacing. Reserve colour for project media and status.
+
+Keep frames, cards, controls, navigation and media square. Reserve circles for
+native controls, interaction handles and avatar images. Use solid backgrounds.
+Avoid pills, decorative blur, gradients, glass and shadows. Keep expressive
+motion and texture inside the project or its opening image.
+
+Dexter's references include Grimes' "Visions", Claire Barrow,
+[YEAR0001](https://index.year0001.com), [Gloss](https://gloss.gl/),
+[Surf Gang](https://surfgang.nyc/releases/) and [TAW](https://taw.vision/).
+Use them to study composition and texture. Keep the surrounding text legible.
 
 ## Evidence on Hand
 
-Photo Graph has an existing project poster and a dated colour-model benchmark
-under `public/projects/`. Benchmark findings describe that saved experiment,
-not a live count of the archive. Elliot's design rationale was supplied by Dexter;
-its public-site screenshots have a source manifest under `public/projects/`.
-The bur1alrites article has the same public-capture provenance, and Photo Graph's
-individual gallery images retain their source checksums and benchmark ordering.
-Do not invent client feedback, process claims, or measured results.
+Dexter supplied the design rationale for Elliot's colour navigation and Allie's
+reactive lighting brief for bur1alrites. For Elliot, bur1alrites, Anya and Photo
+Graph, check `write-up/sources.json` under the project's `public/projects/`
+directory. Elliot's historical reference images differ from the public site
+captures. For Grailed Plus, use the [recorded photo credits](public/projects/grailed-plus/recorded-demo/photo-credits.json).
+
+Keep Photo Graph's [August review and November example](docs/design/photo-graph-walkthrough.md#evidence-contract-and-supporting-detail)
+separate from the live archive. Preserve the source checksums and ranking order.
+Do not invent client feedback, process claims or measured results.

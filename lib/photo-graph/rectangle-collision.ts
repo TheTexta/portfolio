@@ -1,4 +1,3 @@
-/** Geometry-only nodes: the force never reads colour features or graph topology. */
 export type RectangleCollisionNode = {
   x?: number;
   y?: number;
@@ -15,7 +14,6 @@ export type RectangleCollisionForce<T extends RectangleCollisionNode> = {
   initialize: (nodes: T[] | ArrayLike<T>) => void;
 };
 
-/** The live Photo Graph's axis-aligned rectangle collision rule. */
 export function createRectangleCollideForce<T extends RectangleCollisionNode>(
   padding = 0,
   boxScale = 1,

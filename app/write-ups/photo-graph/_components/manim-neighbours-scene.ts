@@ -195,7 +195,6 @@ export async function createManimNeighboursScene(
         const key = `${JSON.stringify(pose)}/${ink}`;
         if (key === last) return;
         last = key;
-        // Coordinates are relative to a scrolling article, never the viewport.
         bounds = element.getBoundingClientRect();
         plotBounds = plot.getBoundingClientRect();
         inputBounds = inputSlot.getBoundingClientRect();

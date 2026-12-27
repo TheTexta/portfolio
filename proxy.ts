@@ -23,7 +23,6 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  // Refresh before rendering. Each page/API still checks admin authorization.
   await supabase.auth.getClaims();
   response.headers.set("cache-control", "private, no-store");
   return response;

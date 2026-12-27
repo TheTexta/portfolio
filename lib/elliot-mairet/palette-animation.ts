@@ -13,7 +13,6 @@ export const PALETTE_LAYOUT = {
   swatches: { x: 56, y: 464, width: 560, height: 32, size: 80, step: 120 },
 } as const;
 
-/** Equal-size navigation swatches retain production selection order. */
 export function paletteSwatchLayout(count: number) {
   if (!Number.isInteger(count) || count < 1 || count > 5)
     throw new Error("A palette must contain one to five swatches.");
@@ -32,7 +31,6 @@ type SceneRecording = {
   tiles: { x: number; y: number; hex: string; group: number }[];
 };
 
-/** Pure geometry shared by the canvas and variable-count layout regressions. */
 export function layoutPaletteScene(recording: SceneRecording) {
   const { photo } = PALETTE_LAYOUT;
   const swatches = paletteSwatchLayout(recording.palette.length);

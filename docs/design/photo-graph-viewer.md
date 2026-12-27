@@ -124,29 +124,18 @@ viewer also shows a retry explanation.
 
 ## Rendering budgets and image delivery
 
-These are implementation limits, not measured performance claims:
+Load thumbnails first so visitors can see the collection before individual
+photos sharpen. Recheck demand after a pan or zoom. Preserve close-up detail
+until the combined visible textures exceed the budget. Keep original resolution
+for inspection and nearest-neighbour filtering for 3D photographs.
 
-- 2D images use one five-request queue for initial thumbnails and later upgrades.
-  Initial prioritized photographs load at no more than 192px before larger
-  visible-image requests begin. Pending upgrades deduplicate by photograph and
-  never cancel an active thumbnail; demand is rechecked before upgrades.
-- Bounded image concurrency; screen-projected texture demand, limited to a
-  3840px longest side and the GPU's limit.
-- 48 MiB retained RGBA texture budget. Small background photographs do not reduce
-  close-up resolution unless combined demand exceeds it. Under pressure,
-  dimensions scale proportionally; superseded textures shrink before upgrades
-  and offscreen allocations are evicted.
-- Native pixel ratio within a 16-megapixel drawing-buffer budget and native
-  WebGL antialiasing. Viewport/density changes resize the buffer; texture requests
-  use its actual pixel ratio.
-- Resolution tracking uses uploaded dimensions so downscaled textures can
-  upgrade after zooming without repeatedly requesting rounded image tiers.
-- 3D photograph textures use nearest-neighbour minification/magnification and
-  disabled canvas smoothing during preparation. Geometry antialiasing and memory
-  limits remain; 2D uses normal smoothing. Inspection retains original resolution.
+See the [queue settings](../../app/components/projects/photo-graph/config.ts),
+[texture sizes](../../app/components/projects/photo-graph/texture-budget.ts) and
+[drawing buffer limit](../../app/components/projects/photo-graph/render-quality.ts).
+These limits describe allocations. They do not measure frame rate.
 
-The 1536/1920/2560/3200/3840px request tiers are 3D-only. Before releasing an app
-change depending on them, verify the matching Photo Graph allowlist in
+Before any release that relies on the 3D-only widths, check every required tier
+against the Photo Graph allowlist in
 `dextery-infrastructure/cloudflare-assets/worker.mjs`. If publishing is needed,
 obtain separate deployment approval and publish the Worker first; an older
 allowlist can reject widths and cause fallback to archival originals. Do not

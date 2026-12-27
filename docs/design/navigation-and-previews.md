@@ -30,8 +30,8 @@ homepage centres the brand by itself. Articles keep the brand on the left and
 Contact on the right. The panel opens over the current reading position and
 closes on Escape, a second tap, an outside tap or a switch to desktop layout.
 Mobile follows the system theme and preserves the saved desktop preference.
-The 28px gutter ticks start 4px above the header bottom and follow the
-20/32/48px page gutters independently of the links. A second pair
+The gutter ticks follow the page margins independently of the links.
+They measure 28px on desktop and 16px on mobile. A second pair
 extends 12px below the header at the edges of the centred 913px column
 when the available width exceeds 915px. Only header links
 draw a 1px left-to-right underline over 80ms ease-out on hover or keyboard
@@ -154,6 +154,10 @@ the portfolio must validate both the sender's frame and origin. Unreported click
 fall back to the project's main site. bur1alrites video links open the selected
 video's room.
 
+Only the active preview can launch a site. Switching projects cancels a pending
+fallback, even if the visitor switches back. A retained side preview can still
+report readiness while inactive.
+
 Changing this contract requires coordinated changes in `bur1alrites`,
 `elliotmairet` and `nepobabiesruntheunderground`. Until a hosted site supports it,
 the overview still opens that project's main site. Do not bypass sender/origin
@@ -169,11 +173,11 @@ sandboxed and other previews gain neither permission. See the
 
 ## Loading, controls and scrolling
 
-Do not infer iframe failure from a timer or separate HEAD request: the frame may
-be usable while subresources load, and cross-origin errors cannot be diagnosed
-reliably by the parent. Native error events may show status but must not unmount
-the frame. A single accessible expand/open icon opens the project in a new tab.
-There is no options, reload or retry panel.
+Keep general previews mounted while their resources load. The parent cannot
+diagnose a cross-origin failure with a timer or a separate HEAD request.
+Native errors may show a status. Keep one accessible action to open the project
+in a new tab. The [Grailed Plus demo](grailed-plus-recorded-demo.md) has its
+own readiness message and retry control.
 
 Optional `ProjectPreviewControls` sit below the media: boxed preview name on the
 left, 44px open action on the right. `ProjectPreview` accepts
@@ -220,9 +224,6 @@ assessment remain manual acceptance checks, not claims established by Chromium.
   results with five photographs, a sample-data note and photo credits.
   Other sample listings are identified in frame descriptions rather than a
   separate disclaimer banner.
-  The demo remains inert until its readiness handshake; refresh deliberately with
-  `npm run grailed-plus:sync-demo` from the portfolio repository root, using
-  `../grailed-plus` as the default adjacent extension source.
 - [Elliot palette animation](elliot-palette-animation.md): recorded real OKLab
   extraction with local provenance and regeneration instructions.
 - [Discord lifecycle](discord-shoot-lifecycle.md): illustrated Create/Join/Archive

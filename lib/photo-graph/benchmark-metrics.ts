@@ -35,7 +35,6 @@ export function labelBenchmarkNeighbor(
   return {
     ...entry,
     judgment,
-    // Preserve the earlier field name, with null for genuinely unknown labels.
     judgedRelevant: judgment === "unjudged" ? null : judgment === "positive",
   };
 }

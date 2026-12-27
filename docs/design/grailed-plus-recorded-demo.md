@@ -8,17 +8,11 @@ metadata order into the order derived from recorded real MobileCLIP-S1 ONNX
 scores. Confidence groups remain intact. The public iframe downloads neither
 the model nor external photos, and does not query marketplaces.
 
-The portfolio wrapper preloads at 600 px. The shared [AnimationPlayer](animation-player.md)
-then owns three authored stages: 2.7 seconds of analysis, 1.2 seconds of recorded
-reordering and 3 seconds of completion/check. A separate 450 ms return smoothly
-restores the initial photograph positions without fading them. The horizontal
-navigation rail tracks playback continuously, but clicks and keyboard navigation
-select only the three stage starts (0, 2700 and 3900 ms). Selections interpolate
-from the current pose over 450 ms, even when interrupting a selection or reset.
-The player forwards validated `frame` messages with `timeMs` and transition
-metadata; there are no competing child stage timers. Both origins and associated
-windows are checked on both sides. Offscreen/hidden players freeze; reduced
-motion shows the final order/check and allows immediate stage selection.
+The [recorded timeline](../../public/projects/grailed-plus/recorded-demo/recorded-comparison-timeline.json)
+sets the timing for analysis, reordering and completion. The
+[shared player](animation-player.md#grailed-plus-adapter) controls playback.
+Keep the photographs visible during the return to their initial positions.
+With reduced motion, show the final order and allow immediate stage selection.
 
 Keep the scene borderless and photo-only apart from its analysis/check cues.
 The only playback UI is the shared thin rail, hover/focus stage labels and

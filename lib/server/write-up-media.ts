@@ -69,9 +69,7 @@ function publicMediaUrl(value: string, id: string, expected: string) {
       uuid.test(match[1])
     )
       return url.href;
-  } catch {
-    // Malformed or signed URLs never enter public markup or JSON.
-  }
+  } catch {}
   return undefined;
 }
 

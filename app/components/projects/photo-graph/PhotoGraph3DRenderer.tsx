@@ -44,6 +44,7 @@ import {
   fitPhotoGraph3DView,
 } from "./view-state";
 import { usePhotoGraphTextures } from "./usePhotoGraphTextures";
+import { observeProjectVisibility } from "../observe-project-visibility";
 import { usePhotoGraphHover } from "./usePhotoGraphHover";
 import { LINK_CUT, LINK_STOPS } from "./link-flow";
 import { usePhotoGraphZoomInspect } from "./usePhotoGraphZoomInspect";
@@ -88,6 +89,10 @@ export default function PhotoGraph3DRenderer({
   );
   const spritesRef = useRef(new Map<string, Sprite>());
   const rootRef = useRef<HTMLDivElement>(null);
+  const invalidate = useCallback(() => {
+    const pass = graphRef.current?.postProcessingComposer().passes[0];
+    if (pass) pass.enabled = true;
+  }, []);
   const pickPhoto = (camera: PerspectiveCamera, x: number, y: number) => {
     const ray = new Raycaster();
     ray.setFromCamera(
@@ -134,8 +139,6 @@ export default function PhotoGraph3DRenderer({
         wheelFactor: (event) =>
           0.95 ** (wheelPixels(event) * 0.01 * orbit.zoomSpeed),
         pinch(scale, x, y) {
-          // Reproject the initial midpoint on the photograph's plane, preserving
-          // the orbit orientation while the two fingers pan and zoom together.
           const distance = focal / Math.max(0.001, scale);
           const forward = camera.getWorldDirection(new Vector3());
           const offset = new Vector3(
@@ -171,12 +174,17 @@ export default function PhotoGraph3DRenderer({
     onNodeDrag,
     onNodeDragEnd,
     pointerHandlers,
-  } = usePhotoGraphHover(data, reducedMotion, (x, y) => {
-    const camera = graphRef.current?.camera();
-    return camera instanceof PerspectiveCamera && !inspecting
-      ? (pickPhoto(camera, x, y)?.node ?? null)
-      : null;
-  });
+  } = usePhotoGraphHover(
+    data,
+    reducedMotion,
+    (x, y) => {
+      const camera = graphRef.current?.camera();
+      return camera instanceof PerspectiveCamera && !inspecting
+        ? (pickPhoto(camera, x, y)?.node ?? null)
+        : null;
+    },
+    invalidate,
+  );
   const [ready, setReady] = useState(false);
   const [interacted, setInteracted] = useState(false);
   const configuredRef = useRef<string | null>(null);
@@ -189,22 +197,12 @@ export default function PhotoGraph3DRenderer({
   useLayoutEffect(() => {
     const root = rootRef.current;
     if (!root) return;
-    let intersecting = false;
-    const sync = () => setVisible(intersecting && !document.hidden);
-    const observer = new IntersectionObserver(([entry]) => {
-      intersecting = entry.isIntersecting && entry.intersectionRatio > 0;
-      sync();
-    });
-    observer.observe(root);
-    document.addEventListener("visibilitychange", sync);
-    return () => {
-      observer.disconnect();
-      document.removeEventListener("visibilitychange", sync);
-    };
+    return observeProjectVisibility(root, setVisible);
   }, []);
 
-  const { inspection, refresh } = usePhotoGraphTextures({
+  const { inspection, refresh, schedule } = usePhotoGraphTextures({
     graphRef,
+    invalidate,
     hovered: touchPreview ?? hovered,
     nodes: data.nodes,
     spritesRef,
@@ -212,10 +210,45 @@ export default function PhotoGraph3DRenderer({
     enabled: ready && visible,
   });
 
+  // The graph's frame loop also drives damping, hit tests and tooltips.
+  // Skip just the scene pass between changes, leaving inspection independent.
+  useLayoutEffect(() => {
+    const graph = graphRef.current;
+    if (!ready || !graph) return;
+    const scene = graph.scene();
+    const pass = graph.postProcessingComposer().passes[0];
+    if (!pass || !("isRenderPass" in pass)) return;
+    const afterRender = scene.onAfterRender;
+    scene.onAfterRender = function (...args) {
+      if (args[2] === graph.camera()) pass.enabled = false;
+      afterRender.apply(this, args);
+    };
+    const orbit = graph.controls() as OrbitControls;
+    orbit.addEventListener("change", invalidate);
+    const resize = new MutationObserver(invalidate);
+    resize.observe(graph.renderer().domElement, {
+      attributeFilter: ["width", "height"],
+    });
+    invalidate();
+    return () => {
+      resize.disconnect();
+      orbit.removeEventListener("change", invalidate);
+      scene.onAfterRender = afterRender;
+      pass.enabled = true;
+    };
+  }, [ready, invalidate]);
+
+  useEffect(() => {
+    // The graph batches background and link property updates asynchronously.
+    const frame = requestAnimationFrame(invalidate);
+    return () => cancelAnimationFrame(frame);
+  }, [activeDarkMode, controls.hideConnections, invalidate]);
+
   useLayoutEffect(() => {
     const graph = graphRef.current;
     if (!graph || !ready) return;
     if (visible && !inspecting) {
+      invalidate();
       graph.resumeAnimation();
       return;
     }
@@ -224,7 +257,7 @@ export default function PhotoGraph3DRenderer({
     const orbit = graph.controls() as OrbitControls;
     orbit.enableDamping = !reducedMotion;
     graph.pauseAnimation();
-  }, [inspecting, ready, reducedMotion, visible]);
+  }, [inspecting, ready, reducedMotion, visible, invalidate]);
 
   useImperativeHandle(
     inspectViewRef,
@@ -242,8 +275,6 @@ export default function PhotoGraph3DRenderer({
       if (projected.z < -1 || projected.z > 1) return null;
       const forward = camera.getWorldDirection(new Vector3());
       const start = camera.quaternion.clone();
-      // Look through the selected photo towards the centre of the whole
-      // cloud. A photo already at the centre needs no change of orientation.
       const centre = new Vector3();
       const position = new Vector3();
       for (const photo of spritesRef.current.values()) {
@@ -464,6 +495,7 @@ export default function PhotoGraph3DRenderer({
         renderer.setPixelRatio(pixelRatio);
         composer.setPixelRatio(pixelRatio);
       }
+      schedule.current?.();
       resolutionQuery?.removeEventListener("change", updateResolution);
       resolutionQuery = window.matchMedia(`(resolution: ${dpr}dppx)`);
       resolutionQuery.addEventListener("change", updateResolution);
@@ -474,7 +506,7 @@ export default function PhotoGraph3DRenderer({
       resolutionQuery?.removeEventListener("change", updateResolution);
       window.removeEventListener("resize", updateResolution);
     };
-  }, [ready, dimensions.width, dimensions.height]);
+  }, [ready, dimensions.width, dimensions.height, schedule]);
 
   useEffect(() => {
     const graph = graphRef.current;
@@ -532,6 +564,8 @@ export default function PhotoGraph3DRenderer({
   }, [data, onSaveSnapshot, sourceData, forceSettings]);
 
   const handleEngineStop = useCallback(() => {
+    invalidate();
+    schedule.current?.();
     const graph = graphRef.current;
     if (
       !ready ||
@@ -553,7 +587,15 @@ export default function PhotoGraph3DRenderer({
     } else {
       fitView();
     }
-  }, [ready, data.nodes, restoredSnapshot, retainLayout, fitView]);
+  }, [
+    ready,
+    data.nodes,
+    restoredSnapshot,
+    retainLayout,
+    fitView,
+    invalidate,
+    schedule,
+  ]);
 
   // The default renderer shares materials by colour, but equal-weight links
   // can have different hover states. Keep one material per renderer link.
@@ -653,6 +695,7 @@ export default function PhotoGraph3DRenderer({
         onEngineStop={handleEngineStop}
         onEngineTick={handleEngineStop}
         onNodeDrag={(node) => {
+          invalidate();
           setInteracted(true);
           onNodeDrag(node);
         }}

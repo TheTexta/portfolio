@@ -9,8 +9,6 @@ import type { PUBLIC_PAGES } from "@/lib/seo";
 
 export type Page = keyof typeof PUBLIC_PAGES;
 
-// Extra destinations read by the individual MDX bodies (not neighbouring
-// navigation or content inside an embedded site).
 export const articleLinks = {
   portfolio: [],
   photoGraph: ["experienceHref", "sourceHref"],
@@ -31,8 +29,6 @@ const hash = (value: unknown) =>
   createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const prose = (text: string) => text.replace(/\s+/g, " ").trim();
 
-// Strip parser locations, import declarations and comment-only expressions.
-// Keep code/math verbatim, and use the parsed JS expression rather than its formatting.
 function clean(value: unknown): unknown {
   if (Array.isArray(value)) {
     const children: unknown[] = [];
@@ -137,7 +133,6 @@ function syntax(node: ts.Node, home?: boolean): unknown {
   )
     return;
   if (home !== undefined) {
-    // Keep public keys and consumed fields, not local variable names.
     if (
       ts.isIdentifier(node) &&
       !(ts.isPropertyAssignment(node.parent) && node.parent.name === node) &&
@@ -218,7 +213,6 @@ function metadata(read: (file: string) => string) {
       previewPoster: resolve(entry.previewPosterSrc),
     };
   });
-  // RootLayout emits site JSON-LD on every canonical page.
   const profile = fields(binding(site, "SITE_PROFILE"));
   const siteData = [
     resolve(binding(site, "SITE_ORIGIN")),

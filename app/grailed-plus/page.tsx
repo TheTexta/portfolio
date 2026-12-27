@@ -39,9 +39,7 @@ function normalizeDemoOrigin(value: string | undefined) {
     if (url.protocol === "https:" || url.protocol === "http:") {
       return url.origin;
     }
-  } catch {
-    // Fall through to the production origin when an environment value is invalid.
-  }
+  } catch {}
 
   return DEFAULT_GRAILED_PLUS_DEMO_ORIGIN;
 }

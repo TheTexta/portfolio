@@ -25,7 +25,6 @@ test("About synopsis and native preview respect the article return path", async 
   isMobile,
   request,
 }) => {
-  // Compile the article before timing the first client-side navigation.
   expect((await request.get(path)).status()).toBe(200);
   await page.goto("/#about");
   await waitForProjectGallery(page);
@@ -154,11 +153,8 @@ test("sample frames share height, stack centrally and restore without drift", as
   }
 });
 
-// Observe the actual shader input, not an application-side model or an iframe's RAF.
 async function observePrint(page: Page) {
   await page.addInitScript(() => {
-    // Queue an opposite crossing before the actual one. The last entry
-    // must control both lazy initialization and offscreen suspension.
     window.IntersectionObserver = class extends IntersectionObserver {
       constructor(
         callback: IntersectionObserverCallback,

@@ -241,10 +241,6 @@ export function extractPhotoGraphColorFeatureV1({
   };
 }
 
-export function photoGraphHistogramVector(feature: PhotoGraphColorFeatureV1) {
-  return feature.histogram.map((value) => Math.sqrt(Math.max(0, value)));
-}
-
 function finiteTuple(value: unknown): OklabColor | null {
   if (
     !Array.isArray(value) ||

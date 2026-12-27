@@ -95,8 +95,6 @@ function canRestoreFocus(
     !element.getClientRects().length
   )
     return false;
-  // The clipped entry reveals on focus; the graph region is the final logical
-  // fallback even when an embedded graph is only partly inside the viewport.
   if (allowClipped) return true;
   const bounds = element.getBoundingClientRect();
   const tolerance = 0.5;
@@ -196,7 +194,6 @@ export default function PhotoGraphCanvas({
       ? (graphData.nodes.find((node) => node.id === selectedPhotoId) ??
         graphData.nodes[0])
       : undefined;
-  // Normalize on data replacement, not on renderer/camera changes.
   if (
     loadStatus === "ready" &&
     selectedPhotoId !== (selectedNode?.id ?? null)
@@ -315,7 +312,6 @@ export default function PhotoGraphCanvas({
     }
   };
   const restoreInspectFocus = useCallback(() => {
-    // Route unmount must not focus a previous page.
     if (!containerRef.current?.isConnected) return;
     const opener = inspectOpenerRef.current;
     const candidates = opener?.element

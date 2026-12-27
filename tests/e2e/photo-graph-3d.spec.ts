@@ -167,7 +167,6 @@ test("hover keeps connected hairlines uniform and fades unrelated lines in both 
     colorScheme: "light",
     reducedMotion: "no-preference",
   });
-  // Pin a chain so the end photographs are two hops apart in both projections.
   await context.route("**/api/photo-graph/graph", (route) =>
     route.fulfill({
       json: {
@@ -217,8 +216,6 @@ test("hover keeps connected hairlines uniform and fades unrelated lines in both 
           0,
         );
       return {
-        // Sample both rows where the links pass under the red photographs,
-        // clear of the fixture's diagonal stripes.
         photos: [230, 590, 690, 1050].flatMap((x) =>
           [34, 35].map((y) => pixels[(y * 1280 + x) * 3 + 2]),
         ),
@@ -600,7 +597,6 @@ for (const renderer of ["2d", "3d"] as const) {
     ).toBeVisible();
     await expect.poll(() => pixel(1160, 376)).toEqual([0, 191, 0]);
     if (renderer === "3d") {
-      // In camera space the centroid lies directly behind the selected photo.
       const view = await cameraView(page);
       expect(20 * view[0] - 30 * view[8]).toBeCloseTo(0, 3);
       expect(20 * view[1] - 30 * view[9]).toBeCloseTo(0, 3);
@@ -673,8 +669,6 @@ for (const renderer of ["2d", "3d"] as const) {
     await pinch("touchMove", 42);
     await expect.poll(width).toBeLessThan(fittedWidth - 15);
     await expect.poll(barY).toBeGreaterThan(close.y + 10);
-    // Keep both fingers down. Reversing the same pinch must recover the
-    // photograph and its controls without remounting the inspector.
     const smallWidth = await width();
     await pinch("touchMove", 78);
     await expect.poll(width).toBeGreaterThan(smallWidth + 10);
@@ -726,7 +720,6 @@ for (const renderer of ["2d", "3d"] as const) {
     await page.mouse.wheel(0, -100);
     await page.clock.runFor(32);
     await expect(dialog).toHaveCount(0);
-    // Zoom into the left-hand photograph, away from the orbit centre.
     for (let i = 0; i < 8 && !(await dialog.count()); i++) {
       await page.mouse.wheel(0, -400);
       await page.clock.runFor(32);
@@ -758,7 +751,6 @@ for (const renderer of ["2d", "3d"] as const) {
     await twoFrames(page);
     await expect(dialog).toBeVisible();
     const centred = await cameraView(page);
-    // Grab the returning photo mid-spring, after the wheel release timeout.
     const interrupted = await image.evaluate(async (image) => {
       const wheel = (deltaY: number) =>
         image.dispatchEvent(
@@ -783,14 +775,12 @@ for (const renderer of ["2d", "3d"] as const) {
     await page.mouse.wheel(0, 100);
     await expect(dialog).toHaveCount(0);
     if (renderer === "3d") {
-      // Wait for the live orbit camera to take over from the inspector.
       await twoFrames(page);
       const after = await cameraView(page);
       expect(difference(orientation(centred), orientation(after))).toBeLessThan(
         0.001,
       );
       expect(after[14]).toBeLessThan(centred[14] - 1);
-      // The left-hand photo at (-350, 0, 0) stays on the optical axis.
       expect(after[12] - 350 * after[0]).toBeCloseTo(0, 2);
       expect(after[13] - 350 * after[1]).toBeCloseTo(0, 2);
     }
@@ -860,7 +850,6 @@ for (const renderer of ["2d", "3d"] as const) {
         expect(box.y + box.height).toBe(height);
         expect(box.y).toBeGreaterThan(bounds.y + bounds.height);
       }
-      // The camera itself must zoom, not just the high-resolution DOM image.
       await image.evaluate((el) => {
         el.style.visibility = "hidden";
       });
@@ -1193,7 +1182,6 @@ test("cancelling a photograph press never inspects on late release or loses the 
           }),
         );
       });
-    // The real mouse is still held. Its movement must not re-latch dragging.
     await page.mouse.move(point.x + 2, point.y + 2);
     await page.mouse.up();
     await twoFrames(page);
@@ -1842,7 +1830,6 @@ test("horizontal trackpad scrolling adjusts only the hovered slider in both mode
     );
     const initial = Number(await slider.inputValue());
     const bounds = (await slider.boundingBox())!;
-    // The track itself is not draggable, but its field still accepts wheel input.
     await page.mouse.move(
       bounds.x + bounds.width - 4,
       bounds.y + bounds.height / 2,
@@ -2308,7 +2295,6 @@ for (const density of [1, 2]) {
           const name = args[0] && names.get(args[0]);
           const values = args[2] as Float32Array;
           if (name === "projectionMatrix") projection = values[0];
-          // Only the foreground photograph is centred on both camera axes.
           if (
             name === "modelViewMatrix" &&
             Math.abs(values[12]) < 0.01 &&
@@ -2381,7 +2367,6 @@ for (const density of [1, 2]) {
           PHOTO_GRAPH_TEXTURE_BUDGET,
         );
         if (density === 2) expect(closeUp.hero!.width).toBeGreaterThan(1280);
-        // A static crowded scene must not keep fetching its rounded tiers.
         await page.waitForTimeout(600);
         const count = requests.length;
         await page.waitForTimeout(1600);
@@ -2469,7 +2454,6 @@ test.describe("Retina rendering", () => {
     });
     const viewport = page.viewportSize()!;
     const cdp = await context.newCDPSession(page);
-    // Change density without changing CSS dimensions, like moving between screens.
     for (const deviceScaleFactor of [1, 2]) {
       await cdp.send("Emulation.setDeviceMetricsOverride", {
         ...viewport,
@@ -2628,7 +2612,6 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
           pixelDifference(before, await canvas.screenshot({ scale: "css" })),
         )
         .toBeGreaterThan(0.1);
-      // Let wheel damping finish before measuring only the reset action.
       let previous = await canvas.screenshot({ scale: "css" });
       await expect
         .poll(async () => {
@@ -3095,6 +3078,206 @@ test("completing a delayed 3D import does not replace or defocus the browser", a
   } finally {
     release();
   }
+});
+
+async function pinned3DScene(page: Page) {
+  await page.emulateMedia({ colorScheme: "light" });
+  const requests: string[] = [];
+  await page.route("**/api/photo-graph/graph", (route) => {
+    requests.push(route.request().url());
+    return route.fulfill({
+      json: {
+        nodes: [-350, 0, 350].map((x, index) => ({
+          id: String(index),
+          sourceUrl: `/__photo-graph-test.svg?id=${index}`,
+          baseSize: 100,
+          aspectRatio: 1.6,
+          hasKnownAspectRatio: true,
+          layerNoise: 0,
+          w: 160,
+          h: 100,
+          renderArea: 16000,
+          x,
+          y: 0,
+          z: 0,
+          fx: x,
+          fy: 0,
+          fz: 0,
+        })),
+        links: [{ source: "0", target: "1", value: 0.8, baseValue: 0.8 }],
+      },
+    });
+  });
+  await page.addInitScript(() => {
+    const draws = new WeakMap<HTMLCanvasElement, number>();
+    Object.assign(window, { webglDraws: draws });
+    const gl = WebGL2RenderingContext.prototype;
+    for (const method of ["drawArrays", "drawElements"] as const) {
+      const draw = gl[method];
+      gl[method] = function (this: WebGL2RenderingContext, ...args: number[]) {
+        if (this.canvas instanceof HTMLCanvasElement)
+          draws.set(this.canvas, (draws.get(this.canvas) ?? 0) + 1);
+        Reflect.apply(draw, this, args);
+      };
+    }
+  });
+  return requests;
+}
+
+function sceneDraws(canvas: Locator, frames = 0) {
+  return canvas.evaluate(async (element, frames) => {
+    if (!(element instanceof HTMLCanvasElement))
+      throw new Error("Expected the WebGL canvas");
+    if (!("webglDraws" in window) || !(window.webglDraws instanceof WeakMap))
+      throw new Error("Expected the WebGL draw probe");
+    for (let frame = 0; frame < frames; frame++)
+      await new Promise(requestAnimationFrame);
+    const count: unknown = window.webglDraws.get(element);
+    return typeof count === "number" ? count : 0;
+  }, frames);
+}
+
+async function waitForSceneIdle(canvas: Locator) {
+  await expect
+    .poll(
+      async () => {
+        const before = await sceneDraws(canvas);
+        return (await sceneDraws(canvas, 30)) - before;
+      },
+      { timeout: 15_000, message: "No WebGL draws over 30 foreground frames" },
+    )
+    .toBe(0);
+}
+
+test("retained 3D preview suspends draws offscreen and document-hidden and resumes the same view", async ({
+  page,
+}) => {
+  const requests = await pinned3DScene(page);
+  await page.goto("/write-ups/photo-graph");
+  const canvas = page
+    .locator("[data-write-up-preview]")
+    .locator('[data-graph-mode="3d"] canvas');
+  const showPreview = () =>
+    canvas.evaluate((element) =>
+      element.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
+  await showPreview();
+  await photographPoint(page);
+  const original = await canvas.elementHandle();
+  const screenshot = () => canvas.screenshot({ scale: "css" });
+  const initialView = await screenshot();
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.85, box.y + box.height / 2);
+  await page.mouse.wheel(0, 300);
+  await page.mouse.move(0, 0);
+  await expect
+    .poll(async () => pixelDifference(initialView, await screenshot()))
+    .toBeGreaterThan(0.1);
+  const retainedView = await screenshot();
+  const initialRequests = requests.length;
+  expect(initialRequests).toBeGreaterThan(0);
+
+  const setDocumentHidden = (hidden: boolean) =>
+    page.evaluate((hidden) => {
+      if (hidden) {
+        Object.defineProperties(document, {
+          hidden: { configurable: true, get: () => true },
+          visibilityState: { configurable: true, get: () => "hidden" },
+        });
+      } else {
+        Reflect.deleteProperty(document, "hidden");
+        Reflect.deleteProperty(document, "visibilityState");
+      }
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, hidden);
+
+  for (const suspension of ["offscreen", "document hidden"] as const) {
+    await test.step(suspension, async () => {
+      if (suspension === "offscreen") {
+        await canvas.evaluate((element) =>
+          window.scrollBy({
+            top: element.getBoundingClientRect().bottom + 32,
+            behavior: "instant",
+          }),
+        );
+        await expect(canvas).not.toBeInViewport();
+      } else {
+        await setDocumentHidden(true);
+      }
+      await waitForSceneIdle(canvas);
+      const suspended = await sceneDraws(canvas);
+      for (const colorScheme of ["dark", "light"] as const) {
+        await page.emulateMedia({ colorScheme });
+        await expect(page.locator("html")).toHaveCSS(
+          "color-scheme",
+          colorScheme,
+        );
+        expect(await sceneDraws(canvas, 30)).toBe(suspended);
+      }
+      if (suspension === "offscreen") await showPreview();
+      else await setDocumentHidden(false);
+      await expect.poll(() => sceneDraws(canvas)).toBeGreaterThan(suspended);
+      expect(
+        await canvas.evaluate((element, first) => element === first, original),
+      ).toBe(true);
+      await expect
+        .poll(async () => pixelDifference(retainedView, await screenshot()))
+        .toBeLessThan(0.01);
+      expect(requests).toHaveLength(initialRequests);
+    });
+  }
+  expect(errors.get(page)).toEqual([]);
+});
+
+test("settled 3D scene repaints its background and connecting line after settings toggles", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "Desktop theme switch and fixed projected line sample");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const requests = await pinned3DScene(page);
+  await enable3D(page);
+  await photographPoint(page);
+  const canvas = mode(page, "3d").locator("canvas");
+  const theme = page.getByRole("checkbox", { name: /^(Light|Dark)$/ });
+  const lines = page.getByRole("checkbox", { name: "Show connecting lines" });
+  const connectionRegion = { x: 384, y: 388, width: 32, height: 24 };
+  const sampleScene = async () => {
+    const pixels = await sharp(
+      await page.screenshot({
+        clip: connectionRegion,
+        scale: "css",
+      }),
+    )
+      .greyscale()
+      .raw()
+      .toBuffer();
+    const background = pixels[0];
+    const contrast = pixels.reduce(
+      (peak, pixel) => Math.max(peak, Math.abs(pixel - background)),
+      0,
+    );
+    return { background, lineVisible: contrast > 30 };
+  };
+  await expect
+    .poll(sampleScene)
+    .toEqual({ background: 255, lineVisible: true });
+  const initialRequests = requests.length;
+  expect(initialRequests).toBeGreaterThan(0);
+  for (const { control, background, lineVisible } of [
+    { control: theme, background: 0, lineVisible: true },
+    { control: lines, background: 0, lineVisible: false },
+    { control: lines, background: 0, lineVisible: true },
+    { control: theme, background: 255, lineVisible: true },
+  ]) {
+    await waitForSceneIdle(canvas);
+    const before = await sceneDraws(canvas);
+    await control.press("Space");
+    await expect.poll(sampleScene).toEqual({ background, lineVisible });
+    expect(await sceneDraws(canvas)).toBeGreaterThan(before);
+  }
+  expect(requests).toHaveLength(initialRequests);
+  expect(errors.get(page)).toEqual([]);
 });
 
 // Drive each wheel step from the rendered WebGL projection, without

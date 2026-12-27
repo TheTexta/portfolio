@@ -1,13 +1,7 @@
-# Grailed Plus Preview Assets
+# Grailed Plus preview assets
 
-Drop these files in this folder so the project preview renders media:
+The gallery uses `/projects/posters/grailed-plus.webp`. The preview displays
+`/grailed-plus?view=hero` or a link to the product page on narrow screens.
 
-1. `preview.webm` (preferred)
-2. `preview.mp4` (fallback)
-3. `poster.webp`
-
-The portfolio UI reads from:
-
-- `/projects/grailed-plus/preview.webm`
-- `/projects/grailed-plus/preview.mp4`
-- `/projects/grailed-plus/poster.webp`
+For the comparison animation, follow the
+[recording and credit instructions](../../../docs/design/grailed-plus-recorded-demo.md).

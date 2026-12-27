@@ -1,6 +1,6 @@
 # Photo Graph engineering write-up
 
-Surface: `/write-ups/photo-graph`. Mode: Read, with optional evidence exploration.
+The article at `/write-ups/photo-graph` explains how Dexter built the gallery.
 
 ## Editorial direction
 
@@ -36,30 +36,12 @@ with embedded navigation hidden. It requests the public graph API independently
 of the frozen examples. The full experience remains a separate link. No shared
 canvas behavior or production pipeline is changed by the article.
 
-The comparison inspector uses `ExampleProvider`, which passes through the
-server-rendered MDX without moving the prose into a client component. The fixed
-animations are independent of that inspector's selections:
-
-- **Inspect a colour comparison:** choose any two different photographs from the
-  100-photo snapshot. Photographs, average swatches, RGB and LAB values remain
-  visible alongside the CIEDE2000 result. Optional arithmetic uses the same
-  diagnostic calculation as the scalar function; CIE76 is only an optional
-  Euclidean reference. The initial pair is Performance and its nearest candidate,
-  photograph 75, rather than presenting weak Harbour as the model's main success.
-- **From colour difference to graph link:** the owner-selected fixed Manim
-  animation replaces the old neighbour-count/cutoff sliders and candidate table.
-  It constructs selections, weights and merged links from Performance and Harbour,
-  shows a reverse nomination at k=2 and an exact zero-weight cutoff boundary,
-  then restores defaults and reveals 100 photographs/252 links. The production
-  generator prepares the scenarios server-side; the shared animation player
-  supplies playback, keyboard stage selection and reduced-motion alternatives.
-  See [the animation's design and verification notes](photo-graph-neighbours-animation.md).
-
-The fixed colour and neighbour animations have playback controls rather than
-parameter editors; there is no separate force-layout demo. Changing a comparison query that equals the candidate
-swaps the pair, preserving two distinct photographs. All calculations use saved
-full-precision descriptors; rounding is display-only. Default results and map
-render without JavaScript. Keyboard controls remain native selects/range inputs.
+Dexter chose two fixed illustrations. The [colour animation](photo-graph-color-animation.md)
+compares Performance and Harbour. The [neighbour animation](photo-graph-neighbours-animation.md)
+shows a reverse nomination at k=2. At the exact cutoff, the nomination remains.
+Its zero weight prevents a link.
+Use the saved full-precision descriptors. Round only the displayed values.
+The adjustable comparison inspector runs on a local fixture route only.
 
 ## Evidence contract and supporting detail
 
@@ -89,25 +71,12 @@ cutoffs differ. The same judgments informed model selection; no held-out evaluat
 established general accuracy. The optional methodology retains its historical
 seven-image review gallery and source links.
 
-The generator is deliberate, not a build step. Its public README documents cache
-replay, browser-version sensitivity and refresh policy. No fixture was regenerated
-for this editorial change; originals and publication state remain untouched.
-
 ### Local asset regeneration
 
-Run only when deliberately refreshing the corresponding evidence, not during
-ordinary installation or builds:
-
-```bash
-node --import tsx scripts/photo-graph/freeze-worked-example.ts
-```
-
-This requires installed Playwright Chromium, reads public originals and writes
-local generated assets. Keep the ignored original cache for exact replay. The
+Only regenerate the November example for an intentional evidence update.
+Keep it out of installation and builds. Follow the
 [worked-example README](../../public/projects/photo-graph/worked-example/README.md)
-documents source mappings, checksums, raster/browser policy and explicit
-`--refresh` behavior. `fixture.json` holds the complete 4,950-pair matrix;
-that matrix stays out of the client hydration payload.
+for browser requirements, cache replay, checksums and `--refresh`.
 
 The historical August gallery is a separate preparation path:
 
@@ -125,27 +94,15 @@ requests its public graph service independently.
 
 ## Operational claims
 
-The article describes implemented upload behavior, not a new infrastructure
-rollout. The admin client saves a browser-local journal and checksums, uploads
-bytes, then registers a stable batch identity. Database reservation payloads must
-match on retry; completed batches return recorded results. Revision checks prevent
-stale graph generation from committing. Nodes, affected neighbor rows, settings
-and the batch result commit transactionally. Object publication precedes that
-commit; source cleanup follows it. Object storage is not part of the SQL
-transaction, so recovery/cleanup can remain necessary after a failure.
-
-Code evidence: `lib/photo-graph/upload-recovery.ts`,
-`app/api/admin/photo-graph/upload/route.ts`, `supabase/photo-graph-schema.sql`,
-`tests/unit/upload-route.test.ts` and `tests/unit/upload-database.test.ts`.
-This task changes none of those mechanisms or production settings.
+For [recoverable uploads](../photo-graph-admin.md#recoverable-uploads),
+distinguish the database transaction from object storage. The server publishes
+objects before committing graph changes and cleans up sources afterwards.
+A failed request can still require recovery.
 
 ## Verification
 
-Tests retain source/raster checksums, all pair/rank/default-edge outputs, CIEDE2000
-diagnostic identity, cutoff equality, deterministic ties, reverse nominations and
-isolates. Additional checks cover alternative queries, distinct selections, SSR
-defaults, arithmetic disclosures, live-preview separation, map stability under
-rule changes, keyboard use, responsive widths, themes and hydration. Pure
-server-settling and rectangle-collision checks remain relevant to the static map.
+The [walkthrough tests](../../tests/e2e/photo-graph-walkthrough.spec.ts) exercise
+pair selection and arithmetic on the fixture route. Check the public article
+separately for the live preview, recorded evidence and fixed animations.
 
 Changes stay local until publication is separately authorised.

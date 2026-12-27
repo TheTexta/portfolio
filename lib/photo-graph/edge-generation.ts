@@ -49,7 +49,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-function compareNodeIds(leftId: string, rightId: string) {
+export function compareNodeIds(leftId: string, rightId: string) {
   const leftNumber = Number(leftId);
   const rightNumber = Number(rightId);
 

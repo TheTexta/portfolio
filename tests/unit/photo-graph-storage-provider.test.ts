@@ -27,7 +27,7 @@ describe("Photo Graph provider migration", () => {
 
       const sql = await readFile(migration, "utf8");
       await db.exec(sql);
-      await db.exec(sql); // Re-applying this additive migration must be safe.
+      await db.exec(sql);
       const nodes = await db.query<{
         id: number;
         storage_path: string;
