@@ -13,7 +13,7 @@ import { PROJECT_ROUTES } from "../../app/components/projects/project-routes";
 import { SITE_ORIGIN } from "../../lib/site-config";
 import { checkout, inputs, source } from "./source.mjs";
 
-if (existsSync(".git")) checkout();
+if (existsSync(".git")) checkout(process.argv.includes("--offline"));
 const route = PROJECT_ROUTES.nepobabies;
 const output = join("public", route);
 const files = new Map<string, Buffer>();

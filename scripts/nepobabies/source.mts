@@ -31,9 +31,13 @@ export const inputs = [
 ];
 
 // A normal recursive checkout includes hundreds of MB of originals.
-export function checkout() {
+export function checkout(offline = false) {
   const pin = git("rev-parse", `:${source}`);
   if (!existsSync(`${source}/.git`)) {
+    assert(
+      !offline,
+      "Run npm run nepobabies:stage once before working offline",
+    );
     const url = git(
       "config",
       "-f",

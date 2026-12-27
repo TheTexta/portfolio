@@ -52,11 +52,19 @@ function bundle(head: string, json: string) {
     },
   );
   writeFileSync(`${directory}.upload.json`, dryRun);
-  const upload = JSON.stringify(JSON.parse(dryRun));
-  for (const file of inputs) {
-    assert(upload.includes(`"${source}/${file}"`), `Upload missing ${file}`);
-  }
-  assert(upload.includes(`"${manifest}"`), `Upload missing ${manifest}`);
+  const upload: { path: string }[] = JSON.parse(dryRun).files;
+  assert.deepEqual(
+    upload
+      .map(({ path }) => path)
+      .filter((path) => path.startsWith(`${source}/`))
+      .sort(),
+    inputs.map((file) => `${source}/${file}`).sort(),
+    "Upload must contain exactly the pinned Nepobabies inputs",
+  );
+  assert(
+    upload.some(({ path }) => path === manifest),
+    `Upload missing ${manifest}`,
+  );
   assert.equal(readFileSync(target, "utf8"), json);
   console.log(
     `Verified ${manifest}. Review ${directory}.upload.json before approval.`,

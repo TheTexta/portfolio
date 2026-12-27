@@ -6,6 +6,12 @@ const media = /^https:\/\/media\.dextery\.dev\/nepobabies\/[0-9a-f]{40}\//;
 
 test.beforeEach(async ({ context }) => {
   await context.route("https://**/*", (route) => route.abort());
+  await context.route("**/grailed-plus?view=hero", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: "<main>Adjacent preview</main>",
+    }),
+  );
   await context.route(media, (route) =>
     route.fulfill({
       path: "public/projects/posters/nepobabies.webp",
@@ -18,6 +24,8 @@ test("the project preview opens a full document even without WebGL2", async ({
   page,
   isMobile,
 }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
   await page.addInitScript(() => {
     if (location.pathname === "/projects/nepobabiesruntheunderground") {
       const getContext = HTMLCanvasElement.prototype.getContext;
@@ -44,6 +52,9 @@ test("the project preview opens a full document even without WebGL2", async ({
   await expect(launch).toHaveAttribute("href", project);
   if (isMobile) {
     await launch.tap();
+    await expect(
+      page.getByRole("link", { name: "PHOTOS", exact: true }),
+    ).toBeVisible();
   } else {
     await frame
       .contentFrame()
@@ -60,6 +71,7 @@ test("the project preview opens a full document even without WebGL2", async ({
   );
   await expect(page.locator("#background-logo-text")).toBeVisible();
   await page.reload();
+  expect(errors).toEqual([]);
   expect(
     await page.evaluate(async () => (await caches.match("/sentinel"))?.text()),
   ).toBe("intact");
@@ -74,6 +86,20 @@ test("the graph loads local D3 and keeps fetching photos after a missing image",
   page,
 }) => {
   const images = new Set<string>();
+  await page.addInitScript(() => {
+    const draw = CanvasRenderingContext2D.prototype.drawImage;
+    CanvasRenderingContext2D.prototype.drawImage = new Proxy(draw, {
+      apply(target, context, args) {
+        Reflect.apply(target, context, args);
+        if (
+          context.canvas.id === "photoCanvas" &&
+          args[0] instanceof HTMLImageElement
+        ) {
+          context.canvas.dataset.photoDrawn = "true";
+        }
+      },
+    });
+  });
   page.on("request", (request) => {
     if (media.test(request.url()) && request.url().includes("/portfolio/")) {
       images.add(request.url());
@@ -90,6 +116,10 @@ test("the graph loads local D3 and keeps fetching photos after a missing image",
   );
   await page.goto(`${project}/portfolio.html`);
   await expect.poll(() => images.size, { timeout: 15000 }).toBe(57);
+  await expect(page.locator("#photoCanvas")).toHaveAttribute(
+    "data-photo-drawn",
+    "true",
+  );
   await expect(page.locator("#progressBarContainer")).toBeHidden({
     timeout: 15000,
   });
